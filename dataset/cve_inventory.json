@@ -5,7 +5,7 @@
   "owner": "A 조서진 (seojinn0713)",
   "description": "1주차 A(#37) CVE 인벤토리. patch 객체는 1주차 공통 형식과 같은 필드. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인.",
   "status_values": {
-    "READY": "규칙 생성에 바로 사용 가능",
+    "READY": "규칙 생성에 바로 사용 가능 (수동·분류기 분류 일치 + sources/<CVE>/ 에 전·후 소스 있음)",
     "NEEDS_WORK": "추가 확인 후 사용",
     "HISTORICAL": "범위(2023~2025) 밖 참고용",
     "EXCLUDED": "지원 대상 밖 → excluded_cases.json"
@@ -108,7 +108,8 @@
       "notes": "API 앞 검사 추가형 대표 후보(scope-v2.3 기준선 B-1). MediaSession.java hunk 는 보안 검사와 무관(문서·rethrow)",
       "notion_candidate": false,
       "classifier_pattern_type": "PRECONDITION_ADDITION",
-      "pattern_type_agrees": true
+      "pattern_type_agrees": true,
+      "sources": "sources/CVE-2023-40111/"
     },
     {
       "patch": {
@@ -199,7 +200,8 @@
       "notes": "위험 API 교체형 대표 후보(scope-v2.3 기준선 C-1). 부모 커밋이 CVE-2023-40105 패치 커밋(935eb5ed)",
       "notion_candidate": false,
       "classifier_pattern_type": "API_REPLACEMENT",
-      "pattern_type_agrees": true
+      "pattern_type_agrees": true,
+      "sources": "sources/CVE-2023-40109/"
     },
     {
       "patch": {
@@ -350,13 +352,14 @@
         "7f28e3eaaf7c91c6b22ef89a9f18bfe081ba5b1e",
         "6568e40be92a15def8e0b6da9c3a18633a71cc3b"
       ],
-      "notes": "mAmInternal.enforceCallingPermission(CONTROL_KEYGUARD) 추가 = 전형적인 권한 검사 추가(T1). 커밋은 CVE 레코드 기준 1120bc7e. Notion 의 7f28e3ea·6568e40b 도 같은 Change-Id(I7ba7e56f...)의 다른 브랜치 커밋이라 모두 같은 수정",
+      "notes": "mAmInternal.enforceCallingPermission(CONTROL_KEYGUARD) 추가 = 전형적인 권한 검사 추가(perm_guard 템플릿 대상). 커밋은 CVE 레코드 기준 1120bc7e. Notion 의 7f28e3ea·6568e40b 도 같은 Change-Id(I7ba7e56f...)의 다른 브랜치 커밋이라 모두 같은 수정",
       "notion_commit": {
         "commit": "7f28e3ea / 6568e40b",
         "check": "CVE 레코드 1120bc7e 와 Change-Id 같음(I7ba7e56f...) → 같은 수정"
       },
       "classifier_pattern_type": "GUARD_ADDITION",
-      "pattern_type_agrees": true
+      "pattern_type_agrees": true,
+      "sources": "sources/CVE-2023-40094/"
     },
     {
       "patch": {
@@ -536,7 +539,8 @@
   "field_notes": {
     "pattern_type": "A(조서진)가 diff 를 보고 붙인 수동 분류. 팀 합의 전 초안",
     "classifier_pattern_type": "B 추출기(위 classifier.commit)를 같은 전·후 소스에 돌린 결과",
-    "pattern_type_agrees": "false 인 건은 주말 점검에서 팀이 확정"
+    "pattern_type_agrees": "false 인 건은 주말 점검에서 팀이 확정",
+    "sources": "전·후 원본 소스 폴더. READY 는 모두 있어야 함 (sources/verify_sources.py 로 해시 확인)"
   },
   "classifier": {
     "tool": "aosp1day extract (PR #35, feature/b-patch-extractor)",
@@ -544,5 +548,5 @@
     "checked_also": "bc9a751 (UTF-8 수정만, 15건 분류 결과 동일)",
     "input": "패치가 바꾼 Java 파일 전체 (테스트 파일 포함 여부가 결과에 영향을 준 경우는 notes 에 기록)"
   },
-  "status_rule": "수동 분류와 분류기 결과가 다르면 팀이 확정할 때까지 NEEDS_WORK (#44 리뷰, A안)"
+  "status_rule": "① 수동 분류와 분류기 결과가 다르면 팀이 확정할 때까지 NEEDS_WORK (#44 리뷰, 나연) ② READY 는 sources/<CVE>/ 에 전·후 소스가 있어야 함. 소스가 없으면 확보 전까지 NEEDS_WORK (#44 리뷰, 현아)"
 }

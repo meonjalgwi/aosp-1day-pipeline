@@ -1,10 +1,10 @@
 # 유형 커버리지 (1주차 A, #37) - 초안
 
-기준일 2026-11-28. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인했다. 상세는 [cve_inventory.json](cve_inventory.json), 제외 사례는 [excluded_cases.json](excluded_cases.json).
+기준일 2026-11-29 (11/28 작성, 11/29 #44 리뷰 반영). 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인했다. 상세는 [cve_inventory.json](cve_inventory.json), 제외 사례는 [excluded_cases.json](excluded_cases.json).
 
 - **수동 분류** = A 가 diff 를 보고 붙인 값 (팀 합의 전 초안)
 - **분류기** = B 추출기(PR #35, `aosp1day extract`, 커밋 `637af28`)를 같은 전·후 소스에 돌린 결과. `bc9a751`(UTF-8 수정)에서도 결과 동일
-- **상태 기준 (11/28 #44 리뷰 반영):** 수동 분류와 분류기 결과가 다르면 팀이 확정할 때까지 `NEEDS_WORK`
+- **상태 기준 (#44 리뷰 반영):** ① 수동 분류와 분류기 결과가 다르면 팀이 확정할 때까지 `NEEDS_WORK` ② `READY` 는 `sources/<CVE>/` 에 전·후 소스가 있어야 함 (없으면 확보 전까지 `NEEDS_WORK`)
 
 ## Notion 후보 10건 재점검 결과
 
@@ -34,13 +34,16 @@ Notion 10건: READY 2 · NEEDS_WORK 4 · HISTORICAL 3 · EXCLUDED 1
 | `API_REPLACEMENT` | CVE-2023-40109 | CVE-2024-31318 (분류 불일치) |
 | `OTHER` | - | CVE-2023-21113, CVE-2023-21244, CVE-2023-45777, CVE-2025-48549 |
 
-**유형 커버리지 = 3 / 3** (세 유형 모두 READY 1건 이상)
+- **분류 커버리지 = 3 / 3**: 세 유형 모두 READY 분류 사례가 1건 이상
+- **소스 확보 커버리지 = 3 / 3**: 세 유형 모두 READY 사례의 전·후 소스가 `sources/` 에 있음 (GUARD 3건, PRECONDITION 1건, API_REPLACEMENT 1건)
+- E2E 실행에는 C 의 템플릿(`perm_guard` · `api_guard` · `api_usage`, #39)이 추가로 필요하다.
 
 ## 1주차 지표
 
 | 지표 | 값 | 비고 |
 | --- | --- | --- |
-| 유형 커버리지 | 3/3 | |
+| 분류 커버리지 | 3/3 | 대표 사례(READY 분류) 확보 유형 수 ÷ 3 |
+| 소스 확보 커버리지 | 3/3 | READY 사례의 전·후 소스까지 확보한 유형 수 ÷ 3 (11/29 추가, `sources/` 5건) |
 | 사용 가능 CVE 비율 | 5/17 (29%) | 조사 CVE 17건(중복 제외). Notion 10건만: 2/10 |
 | 제외 사유 분포 | NATIVE_CODE 2 · NO_PUBLIC_COMMIT 1 | CVE-2025-48549 는 frameworks/av 커밋 2개만 부분 제외. HISTORICAL 3건은 제외가 아니라 참고용 |
 | 수동 분류 vs 분류기 일치 | 9/15 | 불일치 6건은 아래 팀 결정 항목 |
