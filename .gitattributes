@@ -1,0 +1,5 @@
+# sources/ 는 AOSP 원본 파일을 바이트 그대로 보관한다.
+# source.json 의 SHA-256 은 Git 에 저장된 LF 원본 기준이므로,
+# Windows 에서 core.autocrlf 가 켜져 있어도 LF 로 체크아웃되도록 고정한다.
+# 확인: python sources/verify_sources.py
+sources/** text eol=lf
