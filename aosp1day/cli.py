@@ -54,6 +54,21 @@ def build_parser() -> argparse.ArgumentParser:
     ext.add_argument("--repo", default="", help="저장소 (예: platform/frameworks/base)")
     ext.add_argument("--follow-depth", type=int, default=2, help="헬퍼 메서드를 따라갈 깊이")
 
+    # M5 규칙 생성·차분 검증 (M1~M4 미완성 상태에서도 독립 실행)
+    check = sub.add_parser(
+        "validate-rule",
+        help="M2 패턴과 before/after 소스로 M5 규칙 생성·차분 검증",
+    )
+    check.add_argument("cve_id")
+    check.add_argument("--pattern", help="패턴 JSON (기본: patterns/<CVE>.json)")
+    check.add_argument("--sources", help="source.json이 있는 폴더 (기본: sources/<CVE>)")
+    check.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
+    check.add_argument(
+        "--max-other-hits",
+        type=int,
+        help="패치 후 다른 위치 탐지가 이 값을 넘으면 WARN. 생략 시 건수만 기록",
+    )
+
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
     dash.add_argument("--port", type=int, default=8501)
@@ -101,6 +116,37 @@ def main(argv: list[str] | None = None) -> int:
                               follow_depth=args.follow_depth)
         print(f"[extract] {args.cve_id} -> {out}")
         return 0
+
+    if args.command == "validate-rule":
+        from pathlib import Path
+        from .analysis import extract_to_file
+        from .ruleengine import validate_cve
+
+        sources = Path(args.sources or f"sources/{args.cve_id}")
+        output_root = Path(args.output_root) if args.output_root else config.output_root
+        pattern = Path(args.pattern or f"patterns/{args.cve_id}.json")
+        if not pattern.is_file():
+            # READY 소스만 있으면 C가 B의 커밋을 기다리지 않고 로컬 패턴을 만들 수 있다.
+            pattern = output_root / args.cve_id / "extracted_pattern.json"
+            extract_to_file(
+                sources,
+                pattern,
+                cve_id=args.cve_id,
+            )
+        result = validate_cve(
+            args.cve_id,
+            pattern_path=pattern,
+            sources_root=sources,
+            output_root=output_root,
+            max_other_hits=args.max_other_hits,
+        )
+        print(
+            f"[validate-rule] {args.cve_id}: {result.status} {result.reason} "
+            f"before_target={result.before.target_hits} "
+            f"after_target={result.after.target_hits} "
+            f"after_other={result.after.other_hits}"
+        )
+        return 0 if result.status in {"PASS", "WARN"} else 1
 
     if args.command == "run":
         run = pipeline.run_all(args.cve_id, start=args.start, params=_params(args))
