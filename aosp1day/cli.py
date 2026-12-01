@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 
 from .config import Config
 from .pipeline import Pipeline
@@ -104,7 +105,6 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "dashboard":
         import subprocess
-        import sys
         from pathlib import Path
         app = Path(__file__).parent / "dashboard" / "app.py"
         return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.port", str(args.port)])
@@ -133,13 +133,25 @@ def main(argv: list[str] | None = None) -> int:
                 pattern,
                 cve_id=args.cve_id,
             )
-        result = validate_cve(
-            args.cve_id,
-            pattern_path=pattern,
-            sources_root=sources,
-            output_root=output_root,
-            max_other_hits=args.max_other_hits,
-        )
+        try:
+            result = validate_cve(
+                args.cve_id,
+                pattern_path=pattern,
+                sources_root=sources,
+                output_root=output_root,
+                max_other_hits=args.max_other_hits,
+            )
+        except ValueError as error:
+            if str(error).startswith("SOURCE_HASH_MISMATCH:"):
+                print(str(error), file=sys.stderr)
+                print(
+                    "입력 소스의 SHA-256이 source.json과 다릅니다. "
+                    "`python sources/verify_sources.py`로 확인하고, "
+                    "Windows 줄바꿈 문제라면 sources/README.md의 복구 방법을 참고하세요.",
+                    file=sys.stderr,
+                )
+                return 2
+            raise
         print(
             f"[validate-rule] {args.cve_id}: {result.status} {result.reason} "
             f"before_target={result.before.target_hits} "

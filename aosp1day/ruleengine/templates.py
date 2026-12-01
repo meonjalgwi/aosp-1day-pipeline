@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..analysis.guards import GuardDictionary
 from .spec import ApiShape, MatchTarget, RuleSpec, load_json
 
 
@@ -145,14 +146,27 @@ def build_rule(
         raise ValueError(f"UNSUPPORTED_PATTERN: {pattern_type or '<empty>'}")
 
     targets: list[MatchTarget] = []
+    guard_types: list[str] = []
     guard_apis: list[str] = []
+    guard_condition_apis: list[str] = []
     predicate_apis: set[str] = set()
     unsafe_apis: list[ApiShape] = []
     safe_apis: list[ApiShape] = []
 
     if template_id == "perm_guard":
         guard = vuln.get("guard") or {}
-        guard_apis = [str(api) for api in guard.get("apis", [])]
+        guard_types = [str(kind) for kind in guard.get("types", [])]
+        direct = {str(api) for api in guard.get("apis", [])}
+        conditional: set[str] = set()
+        dictionary = GuardDictionary.load()
+        for kind in guard_types:
+            type_spec = dictionary.types.get(kind, {})
+            direct.update(str(api) for api in type_spec.get("apis", []))
+            conditional.update(
+                str(api) for api in type_spec.get("condition_apis", [])
+            )
+        guard_apis = sorted(direct)
+        guard_condition_apis = sorted(conditional)
         locations = _items(guard.get("locations"))
         for index, sink in enumerate(_items(vuln.get("sink")), 1):
             matching = _matching_locations(
@@ -199,13 +213,15 @@ def build_rule(
             raise ValueError("RULE_INPUT_ERROR: api_usage requires unsafe_api")
 
     return RuleSpec(
-        schema_version="0.1",
+        schema_version="0.2",
         rule_id=f"{cve}-{template_id}",
         cve_id=cve,
         template_id=template_id,
         pattern_type=pattern_type,
         targets=targets,
+        guard_types=guard_types,
         guard_apis=guard_apis,
+        guard_condition_apis=guard_condition_apis,
         predicate_apis=sorted(predicate_apis),
         unsafe_apis=unsafe_apis,
         safe_apis=safe_apis,

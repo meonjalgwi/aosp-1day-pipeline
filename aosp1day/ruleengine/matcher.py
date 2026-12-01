@@ -104,6 +104,7 @@ def _hit(
         line=call.line,
         api=call.name,
         receiver=call.receiver,
+        snippet=call.text,
         reason=reason,
         target_id=target.id if target else "",
     )
@@ -113,6 +114,9 @@ def _match_perm_guard(
     logical_file: str, method: Method, calls: list[Call], rule: RuleSpec
 ) -> list[RuleHit]:
     guard_names = {_leaf(api) for api in rule.guard_apis}
+    conditional_guard_names = {
+        _leaf(api) for api in rule.guard_condition_apis
+    }
     sink_names = {_leaf(target.api) for target in rule.targets}
     hits: list[RuleHit] = []
     for index, call in enumerate(calls):
@@ -120,7 +124,14 @@ def _match_perm_guard(
             continue
         target = _target_for_call(rule, logical_file, method, call)
         guarded = any(
-            earlier.name in guard_names and _guard_matches_target(earlier, target)
+            (
+                earlier.name in guard_names
+                or (
+                    earlier.name in conditional_guard_names
+                    and earlier.in_condition
+                )
+            )
+            and _guard_matches_target(earlier, target)
             for earlier in calls[:index]
         )
         if not guarded:

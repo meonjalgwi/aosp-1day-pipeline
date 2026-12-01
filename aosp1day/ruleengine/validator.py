@@ -19,6 +19,14 @@ class SourcePair:
     after: Path
 
 
+@dataclass(frozen=True)
+class SourceMetadata:
+    cve: str
+    repository: str
+    commit: str
+    parent_commit: str
+
+
 def _verify_hash(path: Path, expected: str, logical_file: str, side: str) -> None:
     if not expected:
         return
@@ -31,7 +39,7 @@ def _verify_hash(path: Path, expected: str, logical_file: str, side: str) -> Non
 
 def load_source_pairs(
     sources_root: Path, expected_cve: str = ""
-) -> tuple[list[SourcePair], list[str]]:
+) -> tuple[list[SourcePair], list[str], SourceMetadata]:
     """source.json에 선언된 before/after 쌍을 읽고 Java 외 파일을 제외한다."""
 
     meta_path = sources_root / "source.json"
@@ -61,7 +69,13 @@ def load_source_pairs(
         pairs.append(SourcePair(logical, before, after))
     if not pairs:
         raise ValueError(f"NO_SUPPORTED_JAVA_SOURCES: {sources_root}")
-    return pairs, skipped
+    metadata = SourceMetadata(
+        cve=manifest_cve,
+        repository=str(meta.get("repository", "")),
+        commit=str(meta.get("commit", "")),
+        parent_commit=str(meta.get("parent_commit", "")),
+    )
+    return pairs, skipped, metadata
 
 
 def _run(pairs: list[SourcePair], side: str, rule: RuleSpec) -> RuleRun:
@@ -98,7 +112,9 @@ def validate_rule(
     rule_output_dir: Path,
     result_path: Path,
 ) -> ValidationResult:
-    pairs, skipped = load_source_pairs(sources_root, expected_cve=rule.cve_id)
+    pairs, skipped, metadata = load_source_pairs(
+        sources_root, expected_cve=rule.cve_id
+    )
     rule_path, query_path = rule.write(
         rule_output_dir, template_path(rule.template_id)
     )
@@ -123,10 +139,13 @@ def validate_rule(
         encoding="utf-8",
     )
     result = ValidationResult(
-        schema_version="0.1",
+        schema_version="0.2",
         cve_id=rule.cve_id,
         rule_id=rule.rule_id,
         template_id=rule.template_id,
+        repository=metadata.repository,
+        commit=metadata.commit,
+        parent_commit=metadata.parent_commit,
         status=status,
         reason=reason,
         before=before,

@@ -3,10 +3,11 @@
 from .matcher import match_java_file
 from .spec import RuleSpec, ValidationResult
 from .templates import build_rule
-from .validator import load_source_pairs, validate_cve, validate_rule
+from .validator import SourceMetadata, load_source_pairs, validate_cve, validate_rule
 
 __all__ = [
     "RuleSpec",
+    "SourceMetadata",
     "ValidationResult",
     "build_rule",
     "load_source_pairs",

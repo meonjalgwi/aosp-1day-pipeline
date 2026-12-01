@@ -15,8 +15,11 @@
 - [x] `api_guard`: 조기 종료 조건 없이 실행되는 Target API 탐지
 - [x] `api_usage`: 위험 API 이름·인자 형태 탐지
 - [x] `source.json`의 before/after 파일 쌍을 이용한 차분 검증
+- [x] Guard 유형을 사전의 동등 API로 확장해 다른 위치의 기존 검사 인식
 - [x] `PASS` / `WARN` / `FAIL` 판정 및 다른 위치 탐지 건수 기록
 - [x] Java 외 변경 파일(AIDL 등) 제외 내역 기록
+- [x] hit 코드 조각과 before/after 커밋 메타데이터 기록
+- [x] `ground_truth.json`의 기준선 탐지 위치 회귀 테스트
 - [ ] M5 Pipeline Stage와 통합
 - [ ] 전체 AOSP 인덱스에 적용하는 M6 모드
 

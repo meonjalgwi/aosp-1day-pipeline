@@ -45,7 +45,9 @@ class RuleSpec:
     template_id: str
     pattern_type: str
     targets: list[MatchTarget]
+    guard_types: list[str] = field(default_factory=list)
     guard_apis: list[str] = field(default_factory=list)
+    guard_condition_apis: list[str] = field(default_factory=list)
     predicate_apis: list[str] = field(default_factory=list)
     unsafe_apis: list[ApiShape] = field(default_factory=list)
     safe_apis: list[ApiShape] = field(default_factory=list)
@@ -78,6 +80,7 @@ class RuleHit:
     line: int
     api: str
     receiver: str
+    snippet: str
     reason: str
     target_id: str = ""
 
@@ -96,6 +99,9 @@ class ValidationResult:
     cve_id: str
     rule_id: str
     template_id: str
+    repository: str
+    commit: str
+    parent_commit: str
     status: str
     reason: str
     before: RuleRun
