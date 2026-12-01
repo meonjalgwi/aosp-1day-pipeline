@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -44,9 +44,12 @@ class GuardHit:
     line: int
     snippet: str
     via: list[str]      # 헬퍼를 따라간 경로, 예: ["enforceCallingPackage", "getPackageUid"]
+    receiver: str = ""
+    args: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
-        d = {"type": self.type, "api": self.api, "line": self.line, "snippet": self.snippet}
+        d = {"type": self.type, "api": self.api, "receiver": self.receiver, "args": self.args,
+             "line": self.line, "snippet": self.snippet}
         if self.via:
             d["via_helper"] = " → ".join(self.via)
         return d
@@ -60,8 +63,16 @@ class Extractor:
     # --- 진입점 ------------------------------------------------------------
 
     def extract(self, sources: Path | str, cve_id: str = "", commit: str = "", parent: str = "",
-                repository: str = "") -> dict:
+                repository: str = "", inventory: Path | str | None = None) -> dict:
         sources = Path(sources)
+        meta = _source_meta(sources)
+        if cve_id and meta.get("cve") and meta["cve"] != cve_id:
+            raise ValueError(f"SOURCE_CVE_MISMATCH: requested={cve_id} source.json={meta['cve']}")
+        cve_id = cve_id or meta.get("cve", "")
+        commit = commit or meta.get("commit", "")
+        parent = parent or meta.get("parent_commit", "")
+        repository = repository or meta.get("repository", "")
+        inv = _inventory_patch(inventory, cve_id)
         before_root, after_root = sources / "before", sources / "after"
         diffs = self._load_diffs(sources, before_root, after_root)
         java = sorted(p for p in diffs if p.endswith(".java"))
@@ -99,8 +110,9 @@ class Extractor:
                 "parent_commit": parent,
                 "repository": repository,
                 "changed_files": sorted(diffs),
-                "support_status": "",        # A 가 cve_inventory.json 에서 정함 (READY 등)
-                "exclude_reason": "",
+                # 기준은 A 의 dataset/cve_inventory.json (#46). 없으면 빈 값
+                "support_status": inv.get("support_status", ""),
+                "exclude_reason": inv.get("exclude_reason", ""),
             },
             "vuln_pattern": self._vuln_pattern(kind, guard_types, changes),
             "rule": {
@@ -298,7 +310,7 @@ class Extractor:
                             types[sub.type] = [call.name] + (sub.via or [sub.api])
             for t in self.gd.apply_suppression(set(types)):
                 hits.append(GuardHit(type=t, api=call.name, line=call.line, snippet=call.text,
-                                     via=types[t]))
+                                     via=types[t], receiver=call.receiver, args=list(call.args)))
         return hits
 
     def _sinks(self, a: Method, anchor_line: int, top: int = 5, skip: list[tuple[int, int]] = (),
@@ -328,7 +340,8 @@ class Extractor:
                 reasons.append("clearCallingIdentity 구간 안")
             if uses:
                 reasons.append("메서드 파라미터 사용: " + ", ".join(uses))
-            out.append({"call": x.name, "line": x.line, "snippet": x.text, "score": score,
+            out.append({"call": x.name, "receiver": x.receiver, "args": list(x.args),
+                        "line": x.line, "snippet": x.text, "score": score,
                         "reason": " · ".join(reasons)})
         out.sort(key=lambda s: (-s["score"], s["line"]))
         for i, s in enumerate(out[:top], 1):
@@ -357,7 +370,8 @@ class Extractor:
             return {"file": c["file"], "method": c["signature"], **kw}
 
         def top_sinks():
-            return [loc(c, call=s["call"], line=s["line"], snippet=s["snippet"], reason=s["reason"])
+            return [loc(c, call=s["call"], receiver=s["receiver"], args=s["args"], line=s["line"],
+                        snippet=s["snippet"], reason=s["reason"])
                     for c in main for s in c["sink_candidates"][:1]]
 
         if kind == "GUARD_ADDITION":
@@ -365,7 +379,8 @@ class Extractor:
                             "candidates": [loc(c, params=c["params"]) for c in main]}
             hits = [(c, g) for c in main for g in c["added_guards"] if not self.gd.is_identity_only(g["type"])]
             vp["guard"] = {"types": guard_types, "apis": sorted({g["api"] for _, g in hits}),
-                           "locations": [loc(c, **{k: g[k] for k in ("type", "api", "line", "snippet", "via_helper")
+                           "locations": [loc(c, **{k: g[k] for k in ("type", "api", "receiver", "args", "line",
+                                                                     "snippet", "via_helper")
                                                    if k in g}) for c, g in hits]}
             vp["sink"] = top_sinks()
             vp["evidence"] = [loc(c, side="after", line=g["line"], snippet=g["snippet"], what="added_guard")
@@ -378,9 +393,11 @@ class Extractor:
                               for c, x in conds]
         elif kind == "API_REPLACEMENT":
             reps = [(c, r) for c in main for r in c["replaced_calls"]]
-            vp["unsafe_api"] = [loc(c, name=r["name"], argc=r["before_argc"], line=r["before_line"], snippet=r["before"])
+            vp["unsafe_api"] = [loc(c, name=r["name"], argc=r["before_argc"], receiver=r["before_receiver"],
+                                    args=r["before_args"], line=r["before_line"], snippet=r["before"])
                                 for c, r in reps]
-            vp["safe_api"] = [loc(c, name=r["name"], argc=r["after_argc"], line=r["after_line"], snippet=r["after"])
+            vp["safe_api"] = [loc(c, name=r["name"], argc=r["after_argc"], receiver=r["after_receiver"],
+                                  args=r["after_args"], line=r["after_line"], snippet=r["after"])
                               for c, r in reps]
             vp["evidence"] = [loc(c, side="after", line=r["after_line"], snippet=r["after"], what="replaced_call")
                               for c, r in reps]
@@ -444,7 +461,9 @@ def _replaced(removed: list[Call], added: list[Call]) -> list[dict]:
         for r in rem_by.get(a.name, []):
             if len(r.args) != len(a.args):
                 out.append({"name": a.name, "before_argc": len(r.args), "after_argc": len(a.args),
-                            "before": r.text, "after": a.text, "before_line": r.line, "after_line": a.line})
+                            "before": r.text, "after": a.text, "before_line": r.line, "after_line": a.line,
+                            "before_receiver": r.receiver, "before_args": list(r.args),
+                            "after_receiver": a.receiver, "after_args": list(a.args)})
                 rem_by[a.name].remove(r)
                 break
     return out
@@ -504,6 +523,33 @@ def _lines_of(m: Method | None, lines: set[int], texts: dict[int, str]) -> str:
         return ""
     picked = [l for l in sorted(lines) if m.start_line <= l <= m.end_line]
     return "\n".join(f"{l}: {texts.get(l, '')}" for l in picked)
+
+
+DEFAULT_INVENTORY = Path(__file__).resolve().parents[2] / "dataset" / "cve_inventory.json"
+
+
+def _source_meta(sources: Path) -> dict:
+    """A 의 sources/<CVE>/source.json (커밋·부모·저장소)."""
+    f = sources / "source.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _inventory_patch(path: Path | str | None, cve_id: str) -> dict:
+    """cve_inventory.json 에서 이 CVE 의 patch 블록. 파일이 없거나 CVE 가 없으면 빈 dict."""
+    p = Path(path) if path else DEFAULT_INVENTORY
+    if not cve_id or not p.is_file():
+        return {}
+    try:
+        cases = json.loads(p.read_text(encoding="utf-8")).get("cases", [])
+    except (OSError, ValueError, AttributeError):
+        return {}
+    for c in cases:
+        if c.get("patch", {}).get("cve") == cve_id:
+            return c["patch"]
+    return {}
 
 
 def extract_to_file(sources: Path | str, out: Path | str, **kw) -> Path:
