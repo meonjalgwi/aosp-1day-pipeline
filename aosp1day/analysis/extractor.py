@@ -13,6 +13,7 @@ pattern_type 규칙 (변경 메서드 하나 기준, 위에서부터 처음 맞�
      BINDER_IDENTITY(clearCallingIdentity 류)만 늘어난 것은 Guard 추가로 보지 않는다.
   2. PRECONDITION_ADDITION - 사전에 없는 조건이지만 then 쪽이 return/throw/continue/break 인 if 가 추가됨.
   3. API_REPLACEMENT - 같은 이름의 호출이 인자 수만 바뀌어 빠지고 들어옴.
+     (이름이 바뀐 교체·오버라이드 교체·타입만 바뀐 경우는 미지원 → OTHER. 모듈 README "지원 범위와 한계")
   4. OTHER - 그 밖 (형식만 바뀐 경우 ``formatting_only`` 표시).
 CVE 전체 pattern_type 는 헬퍼가 아닌 변경 중 가장 높은 것 (GUARD_ADDITION > PRECONDITION_ADDITION > API_REPLACEMENT > OTHER).
 """
@@ -455,11 +456,21 @@ def _may_call(call: Call, caller: Method, helper: Method) -> bool:
     - receiver 없음 / this / super: 같은 파일의 메서드
     - receiver 가 헬퍼의 클래스 이름 (예: Helper.sanitizeSlice): 그 클래스의 static 메서드
     - 그 밖의 객체 호출(예: getPackageManagerInternal().getPackageUid(...))은 다른 타입일 수 있어 따라가지 않는다
+    - 인자 수가 헬퍼 파라미터 수와 맞아야 한다 (오버로드 구분, 가변 인자 허용)
     """
+    if not _arity_ok(len(call.args), helper):
+        return False
     r = call.receiver
     if r in ("", "this", "super"):
         return helper.file == caller.file
     return r.split(".")[-1] == helper.simple_cls
+
+
+def _arity_ok(argc: int, helper: Method) -> bool:
+    params = helper.params
+    if params and params[-1][0].endswith("..."):
+        return argc >= len(params) - 1
+    return argc == len(params)
 
 
 _JAVA_WORDS = {"null", "true", "false", "this", "super", "new", "instanceof", "equals", "isEmpty",

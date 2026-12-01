@@ -184,3 +184,15 @@ def test_helper_with_same_name_on_other_object_is_not_followed(tmp_path):
     d = Extractor().extract(_make(tmp_path, before, after), cve_id="T")
     g = d["vuln_pattern"]["guard"]["locations"][0]
     assert g["via_helper"] == "check → getPackageUid"
+
+
+def test_helper_overload_with_different_arity_is_not_followed(tmp_path):
+    """#35 리뷰(C): 이름이 같아도 인자 수가 다른 오버로드는 따라가지 않는다."""
+    before = "  void f(String p) {\n    mStore.put(p);\n  }"
+    after = ("  void f(String p) {\n    check(p);\n    mStore.put(p);\n  }\n"
+             "  private void check(String p) {\n    log(p);\n  }\n"
+             "  private void check(String p, int uid) {\n    enforceCallingPermission(p, null);\n  }")
+    d = Extractor().extract(_make(tmp_path, before, after), cve_id="T")
+    (f,) = [c for c in d["analysis"]["changes"] if c["signature"] == "f(String)"]
+    assert f["added_guards"] == []          # check(p) 는 1인자 버전(log) 이므로 Guard 아님
+    assert d["vuln_pattern"]["pattern_type"] != "GUARD_ADDITION"

@@ -45,3 +45,15 @@ pytest tests/test_extractor.py                                                  
 - 헬퍼는 receiver 가 없거나 `this`·헬퍼의 클래스 이름일 때만 따라간다 (`pm.getPackageUid(..)` 처럼 다른 객체 호출은 이름이 같아도 안 따라감). 익명 클래스 메서드는 `<바깥 메서드>.new <타입>#<순번>` 으로 구분한다 (#45).
 - Guard 비교는 유형 집합이 아니라 **(유형, 호출 이름) 개수**로 한다. CVE-2024-0037 `SaveUi` 처럼 같은 메서드에 같은 Guard 가 이미 있고 다른 경로에만 빠져 있던 경우를 놓치지 않기 위해서다.
 - `tests/fixtures/sources/` 는 테스트용 **발췌본**이다: 패치가 건드린 메서드만 남기고 나머지 줄은 비워 원본 줄 번호를 유지했다. A 가 전체 소스를 `sources/` 에 넣으면 같은 명령으로 `patterns/` 를 다시 만든다.
+
+### 지원 범위와 한계 (#35 리뷰 반영)
+
+| 패치 형태 | 지원 | 결과 |
+| --- | --- | --- |
+| 같은 API 의 인자 수가 바뀜 (예: `readParcelableArray(loader)` → `readParcelableArray(loader, Foo.class)`, CVE-2023-40109) | ✅ | `API_REPLACEMENT` |
+| **이름이 다른 API 로 교체** (예: `unsafeX(a)` → `safeX(a)`) | ❌ | `OTHER` |
+| **오버라이드 메서드 교체** (예: `onShellCommand` 를 덮어쓰던 것을 `handleShellCommand` 로, CVE-2024-31318) | ❌ | `OTHER` |
+| 인자 **타입만** 바뀌고 개수는 같음 | ❌ (타입 정보 없음) | `OTHER` |
+
+- 미지원 형태는 추측하지 않고 `OTHER` 로 두며, 수동 분류(`cve_inventory.json`)와의 불일치로 기록된다.
+- 확장(이름이 바뀐 교체·오버라이드 교체)은 2주차 이슈에서 다룬다. 오버라이드 교체는 "아직 옛 메서드를 덮어쓰는 서비스" 를 찾는 규칙이 필요해, C 의 `api_usage` 템플릿 모양도 함께 바뀐다.
