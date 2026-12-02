@@ -14,11 +14,14 @@
     aosp1day eval      _ --baselines baselines/          # 여러 CVE 평가 (cve_id 자리는 무시)
     aosp1day run       CVE-2024-xxxx [--start pattern]   # 전체 또는 특정 단계부터
     aosp1day dashboard [--port 8501]                     # M10 Streamlit 대시보드
+    aosp1day extract   CVE-2024-xxxx [--sources sources/<CVE>] [--out patterns/<CVE>.json]
+                                                         # M2 추출기: 패치 전·후 소스 -> 수정 패턴
 """
 
 from __future__ import annotations
 
 import argparse
+import sys
 
 from .config import Config
 from .pipeline import Pipeline
@@ -41,6 +44,31 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("cve_id")
     run.add_argument("--start", help="이 단계부터 재실행")
     run.add_argument("--source", help="CVE ID 대신 커밋 URL/해시")
+
+    # M2 추출기 (패치 전·후 소스만 있으면 단독 실행)
+    ext = sub.add_parser("extract", help="M2 패치 전·후 소스에서 수정 패턴 추출 -> patterns/<CVE>.json")
+    ext.add_argument("cve_id")
+    ext.add_argument("--sources", help="before/after 디렉터리가 있는 폴더 (기본: sources/<CVE>)")
+    ext.add_argument("--out", help="출력 파일 (기본: patterns/<CVE>.json)")
+    ext.add_argument("--commit", default="", help="패치 커밋 해시 (기록용)")
+    ext.add_argument("--parent", default="", help="부모 커밋 해시 (기록용)")
+    ext.add_argument("--repo", default="", help="저장소 (예: platform/frameworks/base)")
+    ext.add_argument("--follow-depth", type=int, default=2, help="헬퍼 메서드를 따라갈 깊이")
+
+    # M5 규칙 생성·차분 검증 (M1~M4 미완성 상태에서도 독립 실행)
+    check = sub.add_parser(
+        "validate-rule",
+        help="M2 패턴과 before/after 소스로 M5 규칙 생성·차분 검증",
+    )
+    check.add_argument("cve_id")
+    check.add_argument("--pattern", help="패턴 JSON (기본: patterns/<CVE>.json)")
+    check.add_argument("--sources", help="source.json이 있는 폴더 (기본: sources/<CVE>)")
+    check.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
+    check.add_argument(
+        "--max-other-hits",
+        type=int,
+        help="패치 후 다른 위치 탐지가 이 값을 넘으면 WARN. 생략 시 건수만 기록",
+    )
 
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
@@ -77,10 +105,60 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "dashboard":
         import subprocess
-        import sys
         from pathlib import Path
         app = Path(__file__).parent / "dashboard" / "app.py"
         return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.port", str(args.port)])
+
+    if args.command == "extract":
+        from .analysis import extract_to_file
+        out = extract_to_file(args.sources or f"sources/{args.cve_id}", args.out or f"patterns/{args.cve_id}.json",
+                              cve_id=args.cve_id, commit=args.commit, parent=args.parent, repository=args.repo,
+                              follow_depth=args.follow_depth)
+        print(f"[extract] {args.cve_id} -> {out}")
+        return 0
+
+    if args.command == "validate-rule":
+        from pathlib import Path
+        from .analysis import extract_to_file
+        from .ruleengine import validate_cve
+
+        sources = Path(args.sources or f"sources/{args.cve_id}")
+        output_root = Path(args.output_root) if args.output_root else config.output_root
+        pattern = Path(args.pattern or f"patterns/{args.cve_id}.json")
+        if not pattern.is_file():
+            # READY 소스만 있으면 C가 B의 커밋을 기다리지 않고 로컬 패턴을 만들 수 있다.
+            pattern = output_root / args.cve_id / "extracted_pattern.json"
+            extract_to_file(
+                sources,
+                pattern,
+                cve_id=args.cve_id,
+            )
+        try:
+            result = validate_cve(
+                args.cve_id,
+                pattern_path=pattern,
+                sources_root=sources,
+                output_root=output_root,
+                max_other_hits=args.max_other_hits,
+            )
+        except ValueError as error:
+            if str(error).startswith("SOURCE_HASH_MISMATCH:"):
+                print(str(error), file=sys.stderr)
+                print(
+                    "입력 소스의 SHA-256이 source.json과 다릅니다. "
+                    "`python sources/verify_sources.py`로 확인하고, "
+                    "Windows 줄바꿈 문제라면 sources/README.md의 복구 방법을 참고하세요.",
+                    file=sys.stderr,
+                )
+                return 2
+            raise
+        print(
+            f"[validate-rule] {args.cve_id}: {result.status} {result.reason} "
+            f"before_target={result.before.target_hits} "
+            f"after_target={result.after.target_hits} "
+            f"after_other={result.after.other_hits}"
+        )
+        return 0 if result.status in {"PASS", "WARN"} else 1
 
     if args.command == "run":
         run = pipeline.run_all(args.cve_id, start=args.start, params=_params(args))
