@@ -6,7 +6,7 @@
 
 ## 입력 / 출력
 
-- 입력: 규칙 파일 + `frameworks/base`
+- 입력: 규칙 파일 + `frameworks/base` (고정 커밋: [dataset/aosp_target.md](../../dataset/aosp_target.md), `scripts/fetch_aosp_target.sh`)
 - 출력: `candidates.json`
 
 ## 진행 상태

@@ -8,6 +8,11 @@ output_root: output
 rules_dir: rules
 baselines_dir: baselines
 
+scan:                   # 스캔 스냅샷 고정 (dataset/aosp_target.md). aosp_root 는 scripts/fetch_aosp_target.sh 로 받음
+  aosp_branch: android17-qpr2-release   # 2026-12-02 기준 android-latest-release 가 가리키는 브랜치
+  aosp_revision: 008444ab4b0b846a884dcbe6de97d8d5cd4e7451
+  apply_bulletins_since: ""             # 확인 후 기입 (이 월 이후 ASB 로 superseded 판정)
+
 llm:
   provider: ""          # 팀 결정 후 기입 (예: anthropic, openai)
   model: ""

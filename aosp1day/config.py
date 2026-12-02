@@ -50,6 +50,25 @@ class DeviceConfig:
 
 
 @dataclass
+class ScanConfig:
+    """스캔 스냅샷 (design §2.3, limitations L1). 값의 근거는 dataset/aosp_target.md.
+
+    M6 등에서 쓰는 나머지 필드(index_cache, top_n 등)는 해당 단계 구현 때 추가한다.
+    """
+    aosp_branch: str = "android17-qpr2-release"   # 2026-12-02 기준 android-latest-release
+    aosp_revision: str = "008444ab4b0b846a884dcbe6de97d8d5cd4e7451"   # frameworks/base 고정 커밋
+    apply_bulletins_since: str = ""   # 이 월(YYYY-MM) 이후 보안 공지로 superseded 판정. 미정
+
+    @property
+    def scan_snapshot(self) -> str:
+        """Candidate.scan_snapshot 에 넣는 표기."""
+        snap = f"android-latest-release({self.aosp_branch})@{self.aosp_revision[:8]}"
+        if self.apply_bulletins_since:
+            snap += f" + ASB {self.apply_bulletins_since}~"
+        return snap
+
+
+@dataclass
 class Config:
     aosp_root: Path = Path("aosp/frameworks/base")
     # 정적 분석(M3·M6) 범위 — aosp_root 기준 glob. feature-spec 1장 "대상 (정적 분석)"
@@ -59,6 +78,7 @@ class Config:
     baselines_dir: Path = Path("baselines")
     llm: LlmConfig = field(default_factory=LlmConfig)
     device: DeviceConfig = field(default_factory=DeviceConfig)
+    scan: ScanConfig = field(default_factory=ScanConfig)
 
     @classmethod
     def load(cls, path: str | Path = "config.yaml") -> "Config":
