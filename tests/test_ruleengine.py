@@ -453,3 +453,21 @@ def test_argument_count_fallback_handles_generics() -> None:
     from aosp1day.ruleengine.templates import _argument_count
     assert _argument_count("Holder.create(a, new Pair<A, B>(x, y))", "create") == 2
     assert _argument_count('Holder.create(a, "x,y")', "create") == 2
+
+
+def test_api_guard_uses_class_hierarchy_without_declarations(tmp_path: Path) -> None:
+    """오버로드 선언이 없어도, 상속 지도로 서로 무관한 타입임이 확인되면 제외한다."""
+    sources = _write_source_case(tmp_path, _OVERLOAD_BEFORE, _OVERLOAD_AFTER)
+    decls = tmp_path / "decls"
+    decls.mkdir()
+    (decls / "PendingIntent.java").write_text("public final class PendingIntent implements Parcelable {}\n",
+                                              encoding="utf-8")
+    (decls / "ComponentName.java").write_text("public final class ComponentName implements Parcelable {}\n",
+                                              encoding="utf-8")
+    (decls / "Parcelable.java").write_text("public interface Parcelable {}\n", encoding="utf-8")
+    pattern = _write_json(tmp_path / "pattern.json", _with_shape(
+        _api_guard_pattern(), args=["userId", "pi", "packageName"], arg_types=["", "PendingIntent", ""],
+    ))
+    result = validate_cve("CVE-TEST", pattern_path=pattern, sources_root=sources,
+                          output_root=tmp_path / "output", max_other_hits=0, decl_roots=[decls])
+    assert (result.status, result.after.other_hits) == ("PASS", 0)

@@ -72,6 +72,8 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         help="패치 후 다른 위치 탐지가 이 값을 넘으면 WARN. 생략 시 건수만 기록",
     )
+    check.add_argument("--decl-root", action="append", default=[],
+                       help="오버로드·상속 판단에 쓸 추가 소스 루트 (예: aosp/frameworks/base)")
 
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
@@ -145,6 +147,7 @@ def main(argv: list[str] | None = None) -> int:
                 sources_root=sources,
                 output_root=output_root,
                 max_other_hits=args.max_other_hits,
+                decl_roots=args.decl_root,
             )
         except ValueError as error:
             if str(error).startswith("SOURCE_HASH_MISMATCH:"):
