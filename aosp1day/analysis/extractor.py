@@ -29,7 +29,7 @@ from typing import Any
 from .diffparse import FileDiff, diff_files, parse_unified
 from .guards import GuardDictionary
 from .java_ast import Call, Method, normalize, parse_methods
-from .javatypes import is_varargs, select_overload
+from .javatypes import TypeHierarchy, is_varargs, select_overload
 
 FIX_KINDS = ("GUARD_ADDITION", "PRECONDITION_ADDITION", "API_REPLACEMENT", "OTHER")
 # 패치 유형 -> C 의 T1 템플릿 3종 (perm_guard: Guard 없는 Sink, api_guard: API 앞 검사 누락, api_usage: 위험 API 잔존)
@@ -94,6 +94,8 @@ class Extractor:
                 methods[side][rel] = parse_methods(f, rel) if f.is_file() else []
         index = {side: self._index(ms) for side, ms in methods.items()}
         self._methods = methods
+        # 오버로드 선택에 쓰는 상속 지도: 패치 소스 + 추가 선언 소스
+        self._hier = TypeHierarchy([before_root, after_root, *self.decl_roots])
 
         changes: list[dict] = []
         non_method: list[dict] = []
@@ -398,7 +400,7 @@ class Extractor:
                 overloads.append(ps)
         params = None
         if overloads:
-            best = select_overload(list(x.arg_types), overloads)
+            best = select_overload(list(x.arg_types), overloads, self._hier)
             params = overloads[best[0]] if len(best) == 1 else None
         return {"receiver_type": x.receiver_type, "arg_types": list(x.arg_types),
                 "overloads": overloads or None, "overloads_from": origin or None, "params": params,
