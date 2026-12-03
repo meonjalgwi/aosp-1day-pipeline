@@ -1,6 +1,6 @@
 # sources/ - READY CVE 패치 전·후 원본 소스
 
-1주차 A 작업(#37)의 산출물. B 추출기(`aosp1day extract <CVE>`)의 기본 입력 경로입니다.
+1주차 A 작업(#37)의 산출물, 2주차 A(#52)에서 CVE-2025-0086 추가. B 추출기(`aosp1day extract <CVE>`)의 기본 입력 경로입니다.
 `dataset/cve_inventory.json` 에서 `READY` 인 CVE 는 모두 여기에 전·후 소스가 있습니다.
 
 ## 구조
@@ -25,6 +25,7 @@ sources/<CVE>/
 | CVE-2023-40094 | GUARD_ADDITION | `1120bc7e5117` | `d21ffbe8a2ee` | ActivityTaskManagerService.java · IActivityTaskManager.aidl | ASB 2023-12 |
 | CVE-2023-40111 | PRECONDITION_ADDITION | `55d3d57cbffc` | `7ac1135a7f85` | MediaSessionRecord.java · MediaSession.java | ASB 2023-11 |
 | CVE-2023-40109 | API_REPLACEMENT | `387d258cf10a` | `935eb5ed6be3` | UsbConfiguration.java | ASB 2023-11 |
+| CVE-2025-0086 (2주차 추가) | PRECONDITION_ADDITION | `c1aa9e662464` | `7ba8c8f63f1b` | AccountManagerService.java | ASB 2025-03 |
 
 ## 해시와 줄바꿈 (Windows)
 
