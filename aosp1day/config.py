@@ -12,11 +12,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-DEFAULT_SCAN_PATHS = (
-    "services/*/java/com/android/server/**/*.java",   # services/core 외 devicepolicy·accessibility 등 포함
-    "core/java/android/**/*.aidl",                    # Binder/AIDL 진입점
-    "core/java/android/**/*.java",                    # Stub·Manager (진입점과 연결된 것만 M3에서 사용)
-)
+SERVICES_JAVA = "services/*/java/com/android/server/**/*.java"   # system_server System Service 전체
+FRAMEWORK_JAVA = "core/java/android/**/*.java"                   # Framework(API) 코드
+
+# M6 스캔 범위 — 템플릿별, aosp_root 기준 glob (PR #53 Q1~Q4 팀 결정)
+DEFAULT_PATHS_BY_TEMPLATE = {
+    "perm_guard": (SERVICES_JAVA,),
+    "api_guard": (SERVICES_JAVA,),
+    "api_usage": (SERVICES_JAVA, FRAMEWORK_JAVA),   # 대표 사례 CVE-2023-40109 가 core/java/android 에 있음
+    "default": (SERVICES_JAVA,),                    # 위에 없는 템플릿(LLM 합성 규칙 등)
+}
+# M3 Binder 진입점 분석용 .aidl (M6 스캔 대상 아님)
+DEFAULT_AIDL_PATHS = ("core/java/android/**/*.aidl",)
 
 
 @dataclass
@@ -51,18 +58,34 @@ class DeviceConfig:
 
 @dataclass
 class ScanConfig:
-    """스캔 스냅샷 (design §2.3, limitations L1). 값의 근거는 dataset/aosp_target.md.
+    """스캔 스냅샷과 범위 (design §2.3, limitations L1). 값의 근거는 dataset/aosp_target.md.
 
     M6 등에서 쓰는 나머지 필드(index_cache, top_n 등)는 해당 단계 구현 때 추가한다.
     """
-    aosp_branch: str = "android17-qpr2-release"   # 2026-12-02 기준 android-latest-release
+    source_ref: str = "android-latest-release"    # 고른 기준(manifest 브랜치). 2026-12-02 에 아래 브랜치를 가리킴
+    aosp_branch: str = "android17-qpr2-release"   # frameworks/base 실제 브랜치
     aosp_revision: str = "008444ab4b0b846a884dcbe6de97d8d5cd4e7451"   # frameworks/base 고정 커밋
     apply_bulletins_since: str = ""   # 이 월(YYYY-MM) 이후 보안 공지로 superseded 판정. 미정
+    # 템플릿별 M6 스캔 경로. config.yaml 에서 일부 템플릿만 써도 나머지는 기본값 유지
+    paths_by_template: dict[str, list[str]] = field(default_factory=dict)
+    aidl_paths: list[str] = field(default_factory=lambda: list(DEFAULT_AIDL_PATHS))
+
+    def __post_init__(self) -> None:
+        merged = {k: list(v) for k, v in DEFAULT_PATHS_BY_TEMPLATE.items()}
+        merged.update({k: list(v) for k, v in (self.paths_by_template or {}).items()})
+        self.paths_by_template = merged
+
+    def paths_for(self, template_id: str) -> list[str]:
+        """템플릿의 스캔 경로. 등록되지 않은 템플릿은 'default'."""
+        return list(self.paths_by_template.get(template_id, self.paths_by_template["default"]))
 
     @property
     def scan_snapshot(self) -> str:
-        """Candidate.scan_snapshot 에 넣는 표기."""
-        snap = f"android-latest-release({self.aosp_branch})@{self.aosp_revision[:8]}"
+        """Candidate.scan_snapshot 에 넣는 표기. 예: android-latest-release(android17-qpr2-release)@008444ab"""
+        ref = self.aosp_branch
+        if self.source_ref and self.source_ref != self.aosp_branch:
+            ref = f"{self.source_ref}({self.aosp_branch})"
+        snap = f"{ref}@{self.aosp_revision[:8]}"
         if self.apply_bulletins_since:
             snap += f" + ASB {self.apply_bulletins_since}~"
         return snap
@@ -70,9 +93,7 @@ class ScanConfig:
 
 @dataclass
 class Config:
-    aosp_root: Path = Path("aosp/frameworks/base")
-    # 정적 분석(M3·M6) 범위 — aosp_root 기준 glob. feature-spec 1장 "대상 (정적 분석)"
-    scan_paths: list[str] = field(default_factory=lambda: list(DEFAULT_SCAN_PATHS))
+    aosp_root: Path = Path("aosp/frameworks/base")   # 스캔 범위·고정 revision 은 scan 아래
     output_root: Path = Path("output")
     rules_dir: Path = Path("rules")
     baselines_dir: Path = Path("baselines")
@@ -90,10 +111,13 @@ class Config:
             import yaml  # type: ignore[import-untyped]
         except ImportError as e:
             raise RuntimeError("config.yaml 을 읽으려면 PyYAML 이 필요합니다: pip install pyyaml") from e
-        return cls.from_dict(yaml.safe_load(p.read_text()) or {})
+        return cls.from_dict(yaml.safe_load(p.read_text(encoding="utf-8")) or {})
 
     @classmethod
     def from_dict(cls, data: dict) -> "Config":
+        if "scan_paths" in data:
+            raise ValueError("scan_paths 는 scan.paths_by_template(M6) · scan.aidl_paths(M3) 로 옮겨졌습니다. "
+                             "config.example.yaml 의 scan 블록을 참고해 config.yaml 을 고쳐 주세요.")
         cfg = cls()
         for f in dataclasses.fields(cls):
             if f.name not in data:
@@ -101,6 +125,10 @@ class Config:
             value = data[f.name]
             current = getattr(cfg, f.name)
             if dataclasses.is_dataclass(current):
+                if value is None:          # "scan:" 처럼 섹션만 쓰고 값이 비면 기본값
+                    continue
+                if not isinstance(value, dict):
+                    raise ValueError(f"config.{f.name} 는 key: value 형태여야 합니다 (받은 값: {value!r})")
                 setattr(cfg, f.name, type(current)(**value))
             elif isinstance(current, Path):
                 setattr(cfg, f.name, Path(value))
