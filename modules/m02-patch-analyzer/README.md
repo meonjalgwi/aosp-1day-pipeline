@@ -78,3 +78,46 @@ Guard·Sink·Target API·unsafe/safe API 항목에는 C 가 "같은 API 의 같�
 - 오버로드 선택은 Java 규칙을 단순화했다: 인자별 적합도(같은 타입 > 박싱 > 원시 확대 변환 > 하위 타입(가까울수록 높음) > Object)를 더해 최고 점수를 고르고, 동점이면 `params` 를 `null` 로 둔다 (놓치지 않는 쪽).
 - 상속 관계는 `TypeHierarchy` 가 패치 소스와 `--decl-root` 트리의 `extends`·`implements` 를 모아 확인한다. 자주 쓰는 표준 라이브러리 타입(`String`, `List`, `Map`, 예외 등)은 표로 넣어 두었다. 상위 체인이 트리에 없는 타입은 "모름" 으로 두고 후보에서 빼지 않는다.
 - 남는 한계: 제네릭 타입 인자(`List<A>` vs `List<B>`)는 구분하지 않고, 람다·메서드 참조·대부분의 메서드 반환값 타입은 추정하지 않는다.
+
+## 2주차 B - Guard 사전 v0.2: "어떻게 막는지"
+
+Guard 사전은 v0.1 까지 "어떤 경계를 지키는지"(유형 7개)만 있었다. v0.2 는 API 마다 **어떻게 막는지**를 더한다. C 가 "Guard 와 Sink 가 같은 변수를 쓰는지" 를 Guard 종류별로 다르게 판정할 수 있게 하려는 것이다 (#40 B 할 일).
+
+| 축 | 값 | 뜻 |
+| --- | --- | --- |
+| `mode` | `caller` | 호출자 자체(권한·UID)를 검사. 검사 뒤의 Sink 전부를 보호 |
+| | `value_check` | 특정 인자 값(uid·패키지·userId·URI 등)을 검사. 그 값을 그대로 쓰는 Sink 만 보호 |
+| | `sanitizer` | 검사한 안전한 값을 돌려줌. 반환값(과 단순 대입·별칭)을 쓰는 Sink 만 보호 |
+| | `identity` | Binder 신원 구간 전환(`clearCallingIdentity`). 보호가 아니라 경계 기록 |
+| `effect` | `throws` | 실패하면 예외. 호출만으로 막힘 (`enforce*`) |
+| | `returns_result` | 결과만 돌려줌. 조건문에서 보고 조기 종료해야 막힘 (`check*`, `is*`) |
+| | `returns_value` | 검사한 값을 돌려줌 (sanitizer) |
+| `subject` | 인자 번호 또는 `receiver` | `value_check`·`sanitizer` 가 검사하는 인자 |
+
+> **⚠ `config/guard_semantics.json` 은 다시 만들어야 하는 파일입니다.** 손으로 고치지 말고 아래 경우에 스크립트를 다시 실행하세요.
+> - `config/guard_dictionary.json` 의 API 를 추가·삭제·수정했을 때
+> - 스캔 대상 AOSP revision 이 바뀌었을 때 (예: #53 에서 `android17-qpr2-release` 로 고정되면 그 트리로 다시 생성)
+>
+> ```bash
+> python scripts/build_guard_semantics.py --aosp-root aosp/frameworks/base --revision <브랜치@커밋>
+> ```
+> 사전과 어긋나면 `tests/test_guard_semantics.py` 가 실패해서 알려 줍니다.
+
+- **사람이 손으로 정하지 않는다.** [`scripts/build_guard_semantics.py`](../../scripts/build_guard_semantics.py) 가 AOSP 소스에서 사전 API 의 실제 선언(파라미터 이름·타입, 반환 타입)을 모아 [`config/guard_semantics.json`](../../config/guard_semantics.json) 을 만든다.
+  - 현재 파일: `android14-release` frameworks/base 기준, API 59개·선언 190개 (테스트·목 코드 제외)
+  - 규칙: 파라미터 이름이 신원·대상(uid, pid, user, package, uri, attributionSource ...)이면 `subject`. 반환 타입이 `void` 면 `throws`, 아니면 `returns_result`. `sanitizers` 에 적힌 API 는 `sanitizer`
+  - 다시 만들기: `python scripts/build_guard_semantics.py --aosp-root aosp/frameworks/base --revision <브랜치@커밋>`
+- 고정 revision 에 아직 없는(나중 보안 패치로 생긴) API 는 사전의 `extra_signatures` 에 출처와 함께 적었다 (`validateIconUserBoundary`, `checkGrantUriPermission_ignoreNonSystem`).
+- frameworks/base 에서 선언·호출을 찾지 못한 `checkCallingPackage`, `isUidOwnedByPackage` 는 v0.2 에서 뺐다 (`removed` 에 기록).
+
+패턴의 `guard.locations` 에 아래 값이 들어간다.
+
+| 필드 | 내용 |
+| --- | --- |
+| `mode` · `effect` | 위 표. 호출 인자 수·타입으로 선언(오버로드)을 고른다 |
+| `subject_args` | 검사 대상 인자의 실제 식 (예: 40105 `["agentPackageName", "callingUid"]`) |
+| `used_as` | 반환값 쓰임: `statement`(버림) · `condition`(조건식) · `value`(대입·인자) |
+| `effective` | `returns_result` 인데 결과를 버리면 `false` (보호 아님) |
+
+- 헬퍼 안에서 Guard 를 찾은 경우(`via_helper`)는 헬퍼 선언으로 정한다: 결과를 조건문에서 보면 `value_check`, 결과 값을 쓰면 `sanitizer`. 예: CVE-2024-0037 `sanitizeSlice(...) == null` → `value_check`, `template = sanitizeRemoteView(...)` → `sanitizer`.
+- 판정 로직(Guard 추가 여부, 패턴 유형)은 바꾸지 않았다. 대표 5건의 `pattern_type`·Sink·Target API 는 그대로이고, Guard 항목에 필드만 추가된다.
