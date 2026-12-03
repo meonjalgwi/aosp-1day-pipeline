@@ -13,6 +13,7 @@ pattern_type 규칙 (변경 메서드 하나 기준, 위에서부터 처음 맞�
      BINDER_IDENTITY(clearCallingIdentity 류)만 늘어난 것은 Guard 추가로 보지 않는다.
   2. PRECONDITION_ADDITION - 사전에 없는 조건이지만 then 쪽이 return/throw/continue/break 인 if 가 추가됨.
   3. API_REPLACEMENT - 같은 이름의 호출이 인자 수만 바뀌어 빠지고 들어옴.
+     (이름이 바뀐 교체·오버라이드 교체·타입만 바뀐 경우는 미지원 → OTHER. 모듈 README "지원 범위와 한계")
   4. OTHER - 그 밖 (형식만 바뀐 경우 ``formatting_only`` 표시).
 CVE 전체 pattern_type 는 헬퍼가 아닌 변경 중 가장 높은 것 (GUARD_ADDITION > PRECONDITION_ADDITION > API_REPLACEMENT > OTHER).
 """
@@ -21,13 +22,14 @@ from __future__ import annotations
 
 import json
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from .diffparse import FileDiff, diff_files, parse_unified
 from .guards import GuardDictionary
 from .java_ast import Call, Method, normalize, parse_methods
+from .javatypes import TypeHierarchy, is_varargs, select_overload
 
 FIX_KINDS = ("GUARD_ADDITION", "PRECONDITION_ADDITION", "API_REPLACEMENT", "OTHER")
 # 패치 유형 -> C 의 T1 템플릿 3종 (perm_guard: Guard 없는 Sink, api_guard: API 앞 검사 누락, api_usage: 위험 API 잔존)
@@ -43,24 +45,43 @@ class GuardHit:
     line: int
     snippet: str
     via: list[str]      # 헬퍼를 따라간 경로, 예: ["enforceCallingPackage", "getPackageUid"]
+    receiver: str = ""
+    args: list[str] = field(default_factory=list)
+    arg_types: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
-        d = {"type": self.type, "api": self.api, "line": self.line, "snippet": self.snippet}
+        d = {"type": self.type, "api": self.api, "receiver": self.receiver, "args": self.args,
+             "arg_types": self.arg_types,
+             "line": self.line, "snippet": self.snippet}
         if self.via:
             d["via_helper"] = " → ".join(self.via)
         return d
 
 
 class Extractor:
-    def __init__(self, dictionary: GuardDictionary | None = None, follow_depth: int = 2) -> None:
+    def __init__(self, dictionary: GuardDictionary | None = None, follow_depth: int = 2,
+                 decl_roots: list[Path | str] = ()) -> None:
         self.gd = dictionary or GuardDictionary.load()
         self.follow_depth = follow_depth
+        # 피호출 클래스 선언을 찾을 추가 소스 (예: scripts/fetch_aosp_target.sh 로 받은 aosp/frameworks/base).
+        # 패치 소스에는 바뀐 파일만 있어서, 다른 파일에 있는 오버로드 선언은 여기서 찾는다.
+        self.decl_roots = [Path(r) for r in decl_roots]
+        self._decl_files: dict[str, list[tuple[Path, Path]]] | None = None
+        self._decl_cache: dict[Path, list[Method]] = {}
 
     # --- 진입점 ------------------------------------------------------------
 
     def extract(self, sources: Path | str, cve_id: str = "", commit: str = "", parent: str = "",
-                repository: str = "") -> dict:
+                repository: str = "", inventory: Path | str | None = None) -> dict:
         sources = Path(sources)
+        meta = _source_meta(sources)
+        if cve_id and meta.get("cve") and meta["cve"] != cve_id:
+            raise ValueError(f"SOURCE_CVE_MISMATCH: requested={cve_id} source.json={meta['cve']}")
+        cve_id = cve_id or meta.get("cve", "")
+        commit = commit or meta.get("commit", "")
+        parent = parent or meta.get("parent_commit", "")
+        repository = repository or meta.get("repository", "")
+        inv = _inventory_patch(inventory, cve_id)
         before_root, after_root = sources / "before", sources / "after"
         diffs = self._load_diffs(sources, before_root, after_root)
         java = sorted(p for p in diffs if p.endswith(".java"))
@@ -72,6 +93,9 @@ class Extractor:
                 f = root / rel
                 methods[side][rel] = parse_methods(f, rel) if f.is_file() else []
         index = {side: self._index(ms) for side, ms in methods.items()}
+        self._methods = methods
+        # 오버로드 선택에 쓰는 상속 지도: 패치 소스 + 추가 선언 소스
+        self._hier = TypeHierarchy([before_root, after_root, *self.decl_roots])
 
         changes: list[dict] = []
         non_method: list[dict] = []
@@ -98,8 +122,9 @@ class Extractor:
                 "parent_commit": parent,
                 "repository": repository,
                 "changed_files": sorted(diffs),
-                "support_status": "",        # A 가 cve_inventory.json 에서 정함 (READY 등)
-                "exclude_reason": "",
+                # 기준은 A 의 dataset/cve_inventory.json (#46). 없으면 빈 값
+                "support_status": inv.get("support_status", ""),
+                "exclude_reason": inv.get("exclude_reason", ""),
             },
             "vuln_pattern": self._vuln_pattern(kind, guard_types, changes),
             "rule": {
@@ -239,6 +264,9 @@ class Extractor:
         c["added_calls"] = [_call(x) for x in add_calls]
         c["removed_calls"] = [_call(x) for x in rem_calls]
         c["replaced_calls"] = _replaced(rem_calls, add_calls)
+        for r, (rb, ra) in zip(c["replaced_calls"], _replaced_pairs(rem_calls, add_calls)):
+            r["before_shape"] = self._shape(rb, "before", b)
+            r["after_shape"] = self._shape(ra, "after", a)
 
         gb = self._guards(b, index["before"]) if b else []
         ga = self._guards(a, index["after"]) if a else []
@@ -297,7 +325,8 @@ class Extractor:
                             types[sub.type] = [call.name] + (sub.via or [sub.api])
             for t in self.gd.apply_suppression(set(types)):
                 hits.append(GuardHit(type=t, api=call.name, line=call.line, snippet=call.text,
-                                     via=types[t]))
+                                     via=types[t], receiver=call.receiver, args=list(call.args),
+                                     arg_types=list(call.arg_types)))
         return hits
 
     def _sinks(self, a: Method, anchor_line: int, top: int = 5, skip: list[tuple[int, int]] = (),
@@ -327,12 +356,68 @@ class Extractor:
                 reasons.append("clearCallingIdentity 구간 안")
             if uses:
                 reasons.append("메서드 파라미터 사용: " + ", ".join(uses))
-            out.append({"call": x.name, "line": x.line, "snippet": x.text, "score": score,
+            out.append({"call": x.name, "receiver": x.receiver, "args": list(x.args),
+                        **self._shape(x, "after", a),
+                        "line": x.line, "snippet": x.text, "score": score,
                         "reason": " · ".join(reasons)})
         out.sort(key=lambda s: (-s["score"], s["line"]))
         for i, s in enumerate(out[:top], 1):
             s["rank"] = i
         return out[:top]
+
+    def _shape(self, x: Call, side: str, caller: Method | None) -> dict:
+        """호출 형태: 인자 타입 추정과, 패치 소스 안에서 찾은 같은 이름 오버로드 선언.
+
+        C 가 "같은 API 의 같은 오버로드" 만 후보로 보도록 넘기는 값이다.
+        - ``overloads``: 피호출 클래스의 같은 이름 메서드 파라미터 타입 목록. 선언을 못 찾으면 null
+        - ``params``: 그중 이 호출이 고른 오버로드. 타입을 몰라 여러 개가 동점이면 null
+        - ``varargs``: ``params`` 가 가변 인자(T...)로 끝나는가. ``params`` 가 null 이면 null
+        """
+        name = x.name[4:] if x.name.startswith("new ") else x.name
+        own = x.receiver in ("", "this", "super") and not x.name.startswith("new ")
+        decls = []
+        for ms in self._methods.get(side, {}).values():
+            for m in ms:
+                if m.name != name:
+                    continue
+                if own:
+                    if caller is not None and m.file == caller.file and \
+                            (caller.cls == m.cls or caller.cls.startswith(m.cls + ".")):
+                        decls.append(m)
+                elif x.receiver_type and m.simple_cls == x.receiver_type:
+                    decls.append(m)
+        origin = "patch_sources" if decls else ""
+        if not decls and not own and x.receiver_type:
+            for root, f in self._decl_file_paths().get(x.receiver_type + ".java", []):
+                found = [m for m in self._parse_decl(f) if m.name == name and m.simple_cls == x.receiver_type]
+                if found:
+                    decls, origin = found, f"decl_root:{f.relative_to(root).as_posix()}"
+                    break
+        overloads = []
+        for m in decls:
+            ps = [t for t, _ in m.params]
+            if ps not in overloads:
+                overloads.append(ps)
+        params = None
+        if overloads:
+            best = select_overload(list(x.arg_types), overloads, self._hier)
+            params = overloads[best[0]] if len(best) == 1 else None
+        return {"receiver_type": x.receiver_type, "arg_types": list(x.arg_types),
+                "overloads": overloads or None, "overloads_from": origin or None, "params": params,
+                "varargs": is_varargs(params) if params is not None else None}
+
+    def _decl_file_paths(self) -> dict[str, list[tuple[Path, Path]]]:
+        if self._decl_files is None:
+            self._decl_files = defaultdict(list)
+            for root in self.decl_roots:
+                for f in sorted(root.rglob("*.java")):
+                    self._decl_files[f.name].append((root, f))
+        return self._decl_files
+
+    def _parse_decl(self, f: Path) -> list[Method]:
+        if f not in self._decl_cache:
+            self._decl_cache[f] = parse_methods(f, f.as_posix())
+        return self._decl_cache[f]
 
     def _mark_helpers(self, changes: list[dict]) -> None:
         """다른 변경에서 새로 호출되는 추가 메서드는 helper 로 표시."""
@@ -356,7 +441,9 @@ class Extractor:
             return {"file": c["file"], "method": c["signature"], **kw}
 
         def top_sinks():
-            return [loc(c, call=s["call"], line=s["line"], snippet=s["snippet"], reason=s["reason"])
+            return [loc(c, call=s["call"], receiver=s["receiver"], args=s["args"],
+                        **{k: s[k] for k in SHAPE_KEYS}, line=s["line"],
+                        snippet=s["snippet"], reason=s["reason"])
                     for c in main for s in c["sink_candidates"][:1]]
 
         if kind == "GUARD_ADDITION":
@@ -364,7 +451,8 @@ class Extractor:
                             "candidates": [loc(c, params=c["params"]) for c in main]}
             hits = [(c, g) for c in main for g in c["added_guards"] if not self.gd.is_identity_only(g["type"])]
             vp["guard"] = {"types": guard_types, "apis": sorted({g["api"] for _, g in hits}),
-                           "locations": [loc(c, **{k: g[k] for k in ("type", "api", "line", "snippet", "via_helper")
+                           "locations": [loc(c, **{k: g[k] for k in ("type", "api", "receiver", "args", "arg_types", "line",
+                                                                     "snippet", "via_helper")
                                                    if k in g}) for c, g in hits]}
             vp["sink"] = top_sinks()
             vp["evidence"] = [loc(c, side="after", line=g["line"], snippet=g["snippet"], what="added_guard")
@@ -377,9 +465,13 @@ class Extractor:
                               for c, x in conds]
         elif kind == "API_REPLACEMENT":
             reps = [(c, r) for c in main for r in c["replaced_calls"]]
-            vp["unsafe_api"] = [loc(c, name=r["name"], argc=r["before_argc"], line=r["before_line"], snippet=r["before"])
+            vp["unsafe_api"] = [loc(c, name=r["name"], argc=r["before_argc"], receiver=r["before_receiver"],
+                                    args=r["before_args"], **r["before_shape"],
+                                    line=r["before_line"], snippet=r["before"])
                                 for c, r in reps]
-            vp["safe_api"] = [loc(c, name=r["name"], argc=r["after_argc"], line=r["after_line"], snippet=r["after"])
+            vp["safe_api"] = [loc(c, name=r["name"], argc=r["after_argc"], receiver=r["after_receiver"],
+                                  args=r["after_args"], **r["after_shape"],
+                                  line=r["after_line"], snippet=r["after"])
                               for c, r in reps]
             vp["evidence"] = [loc(c, side="after", line=r["after_line"], snippet=r["after"], what="replaced_call")
                               for c, r in reps]
@@ -434,7 +526,11 @@ def _prefer_lines(picked: list[GuardHit], all_after: list[GuardHit], added_lines
     return out
 
 
-def _replaced(removed: list[Call], added: list[Call]) -> list[dict]:
+SHAPE_KEYS = ("receiver_type", "arg_types", "overloads", "overloads_from", "params", "varargs")
+
+
+def _replaced_pairs(removed: list[Call], added: list[Call]) -> list[tuple[Call, Call]]:
+    """_replaced 와 같은 순서의 (before 호출, after 호출) 쌍."""
     out = []
     rem_by = defaultdict(list)
     for r in removed:
@@ -442,11 +538,18 @@ def _replaced(removed: list[Call], added: list[Call]) -> list[dict]:
     for a in added:
         for r in rem_by.get(a.name, []):
             if len(r.args) != len(a.args):
-                out.append({"name": a.name, "before_argc": len(r.args), "after_argc": len(a.args),
-                            "before": r.text, "after": a.text, "before_line": r.line, "after_line": a.line})
+                out.append((r, a))
                 rem_by[a.name].remove(r)
                 break
     return out
+
+
+def _replaced(removed: list[Call], added: list[Call]) -> list[dict]:
+    return [{"name": a.name, "before_argc": len(r.args), "after_argc": len(a.args),
+             "before": r.text, "after": a.text, "before_line": r.line, "after_line": a.line,
+             "before_receiver": r.receiver, "before_args": list(r.args),
+             "after_receiver": a.receiver, "after_args": list(a.args)}
+            for r, a in _replaced_pairs(removed, added)]
 
 
 def _may_call(call: Call, caller: Method, helper: Method) -> bool:
@@ -455,11 +558,21 @@ def _may_call(call: Call, caller: Method, helper: Method) -> bool:
     - receiver 없음 / this / super: 같은 파일의 메서드
     - receiver 가 헬퍼의 클래스 이름 (예: Helper.sanitizeSlice): 그 클래스의 static 메서드
     - 그 밖의 객체 호출(예: getPackageManagerInternal().getPackageUid(...))은 다른 타입일 수 있어 따라가지 않는다
+    - 인자 수가 헬퍼 파라미터 수와 맞아야 한다 (오버로드 구분, 가변 인자 허용)
     """
+    if not _arity_ok(len(call.args), helper):
+        return False
     r = call.receiver
     if r in ("", "this", "super"):
         return helper.file == caller.file
     return r.split(".")[-1] == helper.simple_cls
+
+
+def _arity_ok(argc: int, helper: Method) -> bool:
+    params = helper.params
+    if params and params[-1][0].endswith("..."):
+        return argc >= len(params) - 1
+    return argc == len(params)
 
 
 _JAVA_WORDS = {"null", "true", "false", "this", "super", "new", "instanceof", "equals", "isEmpty",
@@ -495,8 +608,36 @@ def _lines_of(m: Method | None, lines: set[int], texts: dict[int, str]) -> str:
     return "\n".join(f"{l}: {texts.get(l, '')}" for l in picked)
 
 
+DEFAULT_INVENTORY = Path(__file__).resolve().parents[2] / "dataset" / "cve_inventory.json"
+
+
+def _source_meta(sources: Path) -> dict:
+    """A 의 sources/<CVE>/source.json (커밋·부모·저장소)."""
+    f = sources / "source.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _inventory_patch(path: Path | str | None, cve_id: str) -> dict:
+    """cve_inventory.json 에서 이 CVE 의 patch 블록. 파일이 없거나 CVE 가 없으면 빈 dict."""
+    p = Path(path) if path else DEFAULT_INVENTORY
+    if not cve_id or not p.is_file():
+        return {}
+    try:
+        cases = json.loads(p.read_text(encoding="utf-8")).get("cases", [])
+    except (OSError, ValueError, AttributeError):
+        return {}
+    for c in cases:
+        if c.get("patch", {}).get("cve") == cve_id:
+            return c["patch"]
+    return {}
+
+
 def extract_to_file(sources: Path | str, out: Path | str, **kw) -> Path:
-    data = Extractor(follow_depth=kw.pop("follow_depth", 2)).extract(sources, **kw)
+    data = Extractor(follow_depth=kw.pop("follow_depth", 2),
+                     decl_roots=kw.pop("decl_roots", ())).extract(sources, **kw)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
