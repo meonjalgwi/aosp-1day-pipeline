@@ -235,3 +235,21 @@ def test_structured_receiver_and_args():
     vp = Extractor().extract(SOURCES / "CVE-2023-40109", cve_id="CVE-2023-40109")["vuln_pattern"]
     assert len(vp["unsafe_api"][0]["args"]) == vp["unsafe_api"][0]["argc"]
     assert len(vp["safe_api"][0]["args"]) == vp["safe_api"][0]["argc"]
+
+
+def test_call_shape_with_declarations():
+    """오버로드 선언을 찾으면 target 이 고른 오버로드(params)와 가변 인자 여부를 남긴다."""
+    ex = Extractor(decl_roots=[ROOT / "tests" / "fixtures" / "decls"])
+    t = ex.extract(SOURCES / "CVE-2023-40111", cve_id="CVE-2023-40111")["vuln_pattern"]["target_api"][0]
+    assert t["receiver_type"] == "MediaButtonReceiverHolder"
+    assert t["arg_types"] == ["int", "PendingIntent", "String"]
+    assert sorted(t["overloads"]) == [["int", "ComponentName"], ["int", "PendingIntent", "String"]]
+    assert t["overloads_from"].startswith("decl_root:services/core/")
+    assert t["params"] == ["int", "PendingIntent", "String"] and t["varargs"] is False
+
+
+def test_call_shape_without_declarations():
+    """선언을 못 찾으면 overloads·params·varargs 는 null (C 는 인자 수로만 비교)."""
+    t = Extractor().extract(SOURCES / "CVE-2023-40111", cve_id="CVE-2023-40111")["vuln_pattern"]["target_api"][0]
+    assert t["arg_types"] == ["int", "PendingIntent", "String"]
+    assert t["overloads"] is None and t["params"] is None and t["varargs"] is None

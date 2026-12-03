@@ -50,6 +50,8 @@ class Call:
     line: int
     text: str
     in_condition: bool
+    receiver_type: str = ""     # receiver 식의 정적 타입 추정 (javatypes). 모르면 ""
+    arg_types: list[str] = field(default_factory=list)   # 인자별 정적 타입 추정. 모르면 ""
 
 
 @dataclass
@@ -241,11 +243,15 @@ def _iter_calls(root: Node, src: bytes):
         n = stack.pop()
         if n.type == "method_invocation":
             args_node = n.child_by_field_name("arguments")
-            args = [normalize(_txt(src, a)) for a in args_node.named_children] if args_node else []
+            from .javatypes import expr_type, receiver_type
+            arg_nodes = args_node.named_children if args_node else []
+            obj = n.child_by_field_name("object")
             yield Call(name=_txt(src, n.child_by_field_name("name")),
-                       receiver=normalize(_txt(src, n.child_by_field_name("object"))),
-                       args=args, line=n.start_point[0] + 1,
-                       text=normalize(_txt(src, n)), in_condition=_in_condition(n))
+                       receiver=normalize(_txt(src, obj)),
+                       args=[normalize(_txt(src, a)) for a in arg_nodes], line=n.start_point[0] + 1,
+                       text=normalize(_txt(src, n)), in_condition=_in_condition(n),
+                       receiver_type=receiver_type(obj, src),
+                       arg_types=[expr_type(a, src) for a in arg_nodes])
         stack.extend(reversed(n.children))
 
 
@@ -255,10 +261,13 @@ def _iter_creations(root: Node, src: bytes):
         n = stack.pop()
         if n.type == "object_creation_expression" and not any(c.type == "class_body" for c in n.children):
             args_node = n.child_by_field_name("arguments")
-            args = [normalize(_txt(src, a)) for a in args_node.named_children] if args_node else []
-            yield Call(name="new " + _simple_type(_txt(src, n.child_by_field_name("type"))), receiver="",
-                       args=args, line=n.start_point[0] + 1, text=normalize(_txt(src, n)),
-                       in_condition=_in_condition(n))
+            from .javatypes import expr_type
+            arg_nodes = args_node.named_children if args_node else []
+            typ = _simple_type(_txt(src, n.child_by_field_name("type")))
+            yield Call(name="new " + typ, receiver="",
+                       args=[normalize(_txt(src, a)) for a in arg_nodes], line=n.start_point[0] + 1,
+                       text=normalize(_txt(src, n)), in_condition=_in_condition(n),
+                       receiver_type=typ, arg_types=[expr_type(a, src) for a in arg_nodes])
         stack.extend(reversed(n.children))
 
 

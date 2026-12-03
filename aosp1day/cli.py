@@ -54,6 +54,8 @@ def build_parser() -> argparse.ArgumentParser:
     ext.add_argument("--repo", default="", help="저장소. 비면 sources/<CVE>/source.json")
     ext.add_argument("--inventory", help="support_status 를 읽을 CVE 인벤토리 (기본: dataset/cve_inventory.json)")
     ext.add_argument("--follow-depth", type=int, default=2, help="헬퍼 메서드를 따라갈 깊이")
+    ext.add_argument("--decl-root", action="append", default=[],
+                     help="오버로드 선언을 찾을 추가 소스 루트 (예: aosp/frameworks/base). 여러 번 지정 가능")
 
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
@@ -100,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         out = extract_to_file(args.sources or f"sources/{args.cve_id}", args.out or f"patterns/{args.cve_id}.json",
                               cve_id=args.cve_id, commit=args.commit, parent=args.parent, repository=args.repo,
                               inventory=args.inventory,
-                              follow_depth=args.follow_depth)
+                              follow_depth=args.follow_depth, decl_roots=args.decl_root)
         print(f"[extract] {args.cve_id} -> {out}")
         return 0
 

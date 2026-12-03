@@ -1,0 +1,364 @@
+"""호출 인자의 정적 타입을 파일 하나 안에서 가볍게 추정하고, 오버로드를 고른다.
+
+전체 타입 검사기가 아니다. 같은 이름·같은 인자 수의 오버로드를 구분하는 데 필요한 만큼만 본다.
+
+- 인자 타입: 리터럴, ``new T``, 캐스트, 메서드 파라미터, 지역 변수, 같은 파일의 필드,
+  같은 클래스 메서드의 반환 타입. 모르면 ``""`` (와일드카드).
+- 오버로드 선택: Java 의 "가장 구체적인 메서드" 규칙을 단순화했다. 인자마다 적합도
+  (같은 타입 > 박싱 > 확대 변환 > Object) 를 더해 가장 높은 오버로드를 고르고, 동점이면 모호한 것으로 본다. 클래스 상속 관계는 모르므로 서로 다른
+  참조 타입은 "호환 가능성 있음" 으로만 센다.
+"""
+
+from __future__ import annotations
+
+from .java_ast import Call, Node, _iter_calls, _parser, _simple_type, _txt, normalize
+
+_PRIMS = ("byte", "short", "char", "int", "long", "float", "double", "boolean")
+_BOX = {"Byte": "byte", "Short": "short", "Character": "char", "Integer": "int", "Long": "long",
+        "Float": "float", "Double": "double", "Boolean": "boolean"}
+# 확대 변환 (JLS 5.1.2) 대상
+_WIDEN = {
+    "byte": {"short", "int", "long", "float", "double"},
+    "short": {"int", "long", "float", "double"},
+    "char": {"int", "long", "float", "double"},
+    "int": {"long", "float", "double"},
+    "long": {"float", "double"},
+    "float": {"double"},
+}
+_NUM_RANK = ["int", "long", "float", "double"]
+_SCOPE_STOP = ("method_declaration", "constructor_declaration", "lambda_expression", "class_body",
+               "static_initializer")
+
+
+# --- 인자 타입 추정 ------------------------------------------------------------
+
+def _decl_type(src: bytes, type_node: Node | None, declarator: Node | None = None) -> str:
+    t = _simple_type(_txt(src, type_node)) if type_node is not None else ""
+    if declarator is not None:  # int a[] 처럼 이름 쪽에 붙은 배열 차원
+        dims = declarator.child_by_field_name("dimensions")
+        if dims is not None:
+            t += _txt(src, dims).replace(" ", "")
+    return t
+
+
+def _contains(outer: Node, inner: Node) -> bool:
+    return outer.start_byte <= inner.start_byte and inner.end_byte <= outer.end_byte
+
+
+def _lookup_local(name: str, at: Node, src: bytes) -> str | None:
+    """at 에서 보이는 지역 변수·파라미터의 타입. 가장 가까운 선언을 쓴다."""
+    cur = at
+    while cur.parent is not None:
+        p = cur.parent
+        # 같은 블록에서 at 보다 앞에 나온 선언
+        for sib in p.named_children:
+            if sib.start_byte >= cur.start_byte:
+                break
+            t = _declared_in(sib, name, src)
+            if t is not None:
+                return t
+        # for (T x : ...) / for (T x = ...; ...) / catch (T e) / try (T r = ...) / 람다 파라미터
+        if p.type == "enhanced_for_statement" and _txt(src, p.child_by_field_name("name")) == name:
+            return _decl_type(src, p.child_by_field_name("type"))
+        if p.type == "for_statement":
+            for init in p.children_by_field_name("init"):
+                t = _declared_in(init, name, src)
+                if t is not None:
+                    return t
+        if p.type == "catch_clause":
+            for c in p.named_children:
+                if c.type == "catch_formal_parameter" and _txt(src, c.child_by_field_name("name")) == name:
+                    ct = next((x for x in c.named_children if x.type == "catch_type"), None)
+                    return "" if ct is None or "|" in _txt(src, ct) else _simple_type(_txt(src, ct))
+        if p.type == "try_with_resources_statement":
+            res = p.child_by_field_name("resources")
+            for r in (res.named_children if res is not None else []):
+                if r.type == "resource" and _txt(src, r.child_by_field_name("name")) == name:
+                    return _var_type(r, r.child_by_field_name("value"), src)
+        if p.type in ("method_declaration", "constructor_declaration", "lambda_expression"):
+            plist = p.child_by_field_name("parameters")
+            for prm in (plist.named_children if plist is not None else []):
+                if prm.type == "formal_parameter" and _txt(src, prm.child_by_field_name("name")) == name:
+                    return _decl_type(src, prm.child_by_field_name("type"), prm)
+                if prm.type == "spread_parameter":
+                    for c in prm.named_children:
+                        if c.type == "variable_declarator" and _txt(src, c.child_by_field_name("name")) == name:
+                            ty = next((x for x in prm.named_children if x.type != "variable_declarator"
+                                       and "type" in x.type), None)
+                            return _simple_type(_txt(src, ty)) + "[]" if ty is not None else ""
+                if prm.type == "identifier" and _txt(src, prm) == name:  # 타입 없는 람다 파라미터
+                    return ""
+            if p.type != "lambda_expression":
+                return None
+        if p.type == "class_body":
+            return None
+        cur = p
+    return None
+
+
+def _var_type(holder: Node, value: Node | None, src: bytes) -> str:
+    t = _decl_type(src, holder.child_by_field_name("type"))
+    if t == "var":
+        return expr_type(value, src) if value is not None else ""
+    return t
+
+
+def _declared_in(stmt: Node, name: str, src: bytes) -> str | None:
+    if stmt.type != "local_variable_declaration":
+        return None
+    for d in stmt.children_by_field_name("declarator"):
+        if _txt(src, d.child_by_field_name("name")) == name:
+            t = _decl_type(src, stmt.child_by_field_name("type"), d)
+            if t == "var":
+                v = d.child_by_field_name("value")
+                return expr_type(v, src) if v is not None else ""
+            return t
+    return None
+
+
+def _enclosing_class_bodies(at: Node) -> list[Node]:
+    out, cur = [], at.parent
+    while cur is not None:
+        if cur.type in ("class_body", "enum_body", "interface_body"):
+            out.append(cur)
+        cur = cur.parent
+    return out
+
+
+def _lookup_field(name: str, at: Node, src: bytes) -> str | None:
+    for body in _enclosing_class_bodies(at):
+        for m in body.named_children:
+            if m.type in ("field_declaration", "constant_declaration"):
+                for d in m.children_by_field_name("declarator"):
+                    if _txt(src, d.child_by_field_name("name")) == name:
+                        return _decl_type(src, m.child_by_field_name("type"), d)
+    return None
+
+
+def _enclosing_class_name(at: Node, src: bytes) -> str:
+    cur = at.parent
+    while cur is not None:
+        if cur.type in ("class_declaration", "enum_declaration", "record_declaration", "interface_declaration"):
+            return _txt(src, cur.child_by_field_name("name"))
+        cur = cur.parent
+    return ""
+
+
+def _same_class_return(call: Node, src: bytes) -> str:
+    """receiver 가 없거나 this 인 호출: 같은 클래스에 이름·인자 수가 맞는 메서드가 하나면 그 반환 타입."""
+    obj = call.child_by_field_name("object")
+    if obj is not None and obj.type != "this":
+        return ""
+    name = _txt(src, call.child_by_field_name("name"))
+    args = call.child_by_field_name("arguments")
+    argc = len(args.named_children) if args is not None else 0
+    found = set()
+    for body in _enclosing_class_bodies(call)[:1]:
+        for m in body.named_children:
+            if m.type == "method_declaration" and _txt(src, m.child_by_field_name("name")) == name:
+                plist = m.child_by_field_name("parameters")
+                params = [p for p in (plist.named_children if plist is not None else [])
+                          if p.type in ("formal_parameter", "spread_parameter")]
+                if len(params) == argc:
+                    found.add(_simple_type(_txt(src, m.child_by_field_name("type"))))
+    return found.pop() if len(found) == 1 else ""
+
+
+def _numeric_join(a: str, b: str) -> str:
+    a, b = _BOX.get(a, a), _BOX.get(b, b)
+    if a in _PRIMS and b in _PRIMS and a != "boolean" and b != "boolean":
+        ra = _NUM_RANK.index(a) if a in _NUM_RANK else 0
+        rb = _NUM_RANK.index(b) if b in _NUM_RANK else 0
+        return _NUM_RANK[max(ra, rb)]
+    return ""
+
+
+def expr_type(n: Node | None, src: bytes) -> str:
+    """식의 정적 타입 (단순 이름). 모르면 ``""``. ``null`` 도 ``""`` (어느 참조 타입과도 맞음)."""
+    if n is None:
+        return ""
+    t = n.type
+    if t in ("string_literal", "text_block"):
+        return "String"
+    if t == "character_literal":
+        return "char"
+    if t in ("decimal_integer_literal", "hex_integer_literal", "octal_integer_literal", "binary_integer_literal"):
+        return "long" if _txt(src, n)[-1:] in "lL" else "int"
+    if t in ("decimal_floating_point_literal", "hex_floating_point_literal"):
+        return "float" if _txt(src, n)[-1:] in "fF" else "double"
+    if t in ("true", "false"):
+        return "boolean"
+    if t == "class_literal":
+        return "Class"
+    if t == "this":
+        return _enclosing_class_name(n, src)
+    if t == "object_creation_expression":
+        return _simple_type(_txt(src, n.child_by_field_name("type")))
+    if t == "array_creation_expression":
+        base = _simple_type(_txt(src, n.child_by_field_name("type")))
+        dims = sum(1 for c in n.named_children if c.type in ("dimensions_expr", "dimensions")
+                   for _ in range(max(1, _txt(src, c).count("["))))
+        return base + "[]" * max(1, dims)
+    if t == "cast_expression":
+        return _simple_type(_txt(src, n.child_by_field_name("type")))
+    if t == "parenthesized_expression":
+        return expr_type(n.named_children[0] if n.named_children else None, src)
+    if t == "identifier":
+        name = _txt(src, n)
+        local = _lookup_local(name, n, src)
+        if local is not None:
+            return local
+        fld = _lookup_field(name, n, src)
+        return fld if fld is not None else ""
+    if t == "field_access":
+        obj = n.child_by_field_name("object")
+        if obj is not None and obj.type == "this":
+            fld = _lookup_field(_txt(src, n.child_by_field_name("field")), n, src)
+            return fld or ""
+        return ""
+    if t == "array_access":
+        arr = expr_type(n.child_by_field_name("array"), src)
+        return arr[:-2] if arr.endswith("[]") else ""
+    if t == "method_invocation":
+        return _same_class_return(n, src)
+    if t == "instanceof_expression":
+        return "boolean"
+    if t == "unary_expression":
+        op = _txt(src, n.child_by_field_name("operator"))
+        return "boolean" if op == "!" else expr_type(n.child_by_field_name("operand"), src)
+    if t == "binary_expression":
+        op = _txt(src, n.child_by_field_name("operator"))
+        if op in ("==", "!=", "<", ">", "<=", ">=", "&&", "||"):
+            return "boolean"
+        lt = expr_type(n.child_by_field_name("left"), src)
+        rt = expr_type(n.child_by_field_name("right"), src)
+        if op == "+" and "String" in (lt, rt):
+            return "String"
+        return _numeric_join(lt, rt)
+    if t == "ternary_expression":
+        a = expr_type(n.child_by_field_name("consequence"), src)
+        b = expr_type(n.child_by_field_name("alternative"), src)
+        return a if a == b else ""
+    return ""
+
+
+def receiver_type(obj: Node | None, src: bytes) -> str:
+    """receiver 식의 타입. 대문자로 시작하는 알 수 없는 이름은 정적 호출의 클래스 이름으로 본다."""
+    if obj is None:
+        return ""
+    t = expr_type(obj, src)
+    if t:
+        return t
+    if obj.type in ("identifier", "scoped_identifier", "field_access"):
+        last = _txt(src, obj).split(".")[-1]
+        if last[:1].isupper() and _lookup_local(last, obj, src) is None and _lookup_field(last, obj, src) is None:
+            return last
+    return ""
+
+
+# --- 오버로드 선택 --------------------------------------------------------------
+
+def is_varargs(params: list[str]) -> bool:
+    return bool(params) and params[-1].endswith("...")
+
+
+def arity_ok(argc: int, params: list[str]) -> bool:
+    """가변 인자(T...) 면 고정 인자 수 이상, 아니면 정확히 같아야 한다."""
+    if is_varargs(params):
+        return argc >= len(params) - 1
+    return argc == len(params)
+
+
+def _compat(arg: str, param: str) -> int | None:
+    """인자 하나의 적합도. 클수록 구체적, None 은 확실히 안 맞음.
+
+    4=같은 타입, 3=박싱·언박싱, 2=원시 타입 확대 변환, 1=Object/Number 로 받음,
+    0=모름(어느 한쪽 타입을 모르거나, 상속 관계를 모르는 서로 다른 참조 타입).
+    """
+    if not arg or not param:
+        return 0
+    if arg == param:
+        return 4
+    a_prim, p_prim = _BOX.get(arg, arg), _BOX.get(param, param)
+    if a_prim == p_prim:
+        return 3
+    if param == "Object" or (param == "Number" and a_prim in _NUM_RANK + ["byte", "short"]):
+        return 1
+    if a_prim in _PRIMS or p_prim in _PRIMS:     # 원시 타입이 끼면 확대 변환만 허용
+        if a_prim in _PRIMS and p_prim in _PRIMS:
+            return 2 if p_prim in _WIDEN.get(a_prim, set()) else None
+        return None
+    if arg.endswith("[]") != param.endswith("[]"):
+        return None
+    if arg == "String" or param == "String":     # String 은 final
+        return None
+    return 0
+
+
+def _fit(arg_types: list[str], params: list[str]) -> int | None:
+    """오버로드 하나에 대한 적합 점수. 안 맞으면 None."""
+    if not arity_ok(len(arg_types), params):
+        return None
+    score = 0
+    fixed = params[:-1] if is_varargs(params) else params
+    for a, p in zip(arg_types, fixed):
+        c = _compat(a, p)
+        if c is None:
+            return None
+        score += c
+    if is_varargs(params):
+        elem = params[-1][:-3]
+        rest = arg_types[len(fixed):]
+        if len(rest) == 1 and rest[0] == elem + "[]":   # 배열을 그대로 넘긴 경우
+            return score + 4
+        for a in rest:
+            c = _compat(a, elem)
+            if c is None:
+                return None
+            score += c
+    return score
+
+
+def select_overload(arg_types: list[str], overloads: list[list[str]]) -> list[int]:
+    """호출이 고를 수 있는 오버로드 번호들. 하나면 확정, 여러 개면 모호(타입을 몰라서 동점)."""
+    scored = [(i, _fit(arg_types, p)) for i, p in enumerate(overloads)]
+    ok = [(i, s) for i, s in scored if s is not None]
+    if not ok:
+        return []
+    best = max(s for _, s in ok)
+    return [i for i, s in ok if s == best]
+
+
+def same_overload(arg_types: list[str], target_params: list[str],
+                  overloads: list[list[str]] | None) -> bool:
+    """이 호출이 target_params 오버로드를 부를 수 있는가.
+
+    오버로드 목록을 모르면 인자 수(가변 인자 고려)만 본다. 목록을 알면 가장 잘 맞는 후보에
+    target 이 들어 있어야 한다 (동점이면 놓치지 않도록 같은 것으로 본다).
+    """
+    if not overloads:
+        return arity_ok(len(arg_types), target_params)
+    if target_params not in overloads:
+        overloads = overloads + [target_params]
+    best = select_overload(arg_types, overloads)
+    return overloads.index(target_params) in best
+
+
+# --- 코드 조각에서 호출 다시 읽기 -----------------------------------------------
+
+def calls_in_snippet(snippet: str) -> list[Call]:
+    """패턴의 ``snippet`` 같은 식 조각을 Tree-sitter 로 다시 읽는다 (제네릭·람다·문자열 안 쉼표 안전).
+
+    구조화된 ``args`` 가 없는 예전 패턴의 인자 수 복원용이다.
+    """
+    body = snippet.strip().rstrip(";")
+    src = f"class __S {{ void __m() {{ Object __x = {body}; }} }}".encode("utf-8")
+    tree = _parser().parse(src)
+    if tree.root_node.has_error:
+        src = f"class __S {{ void __m() {{ {body}; }} }}".encode("utf-8")
+        tree = _parser().parse(src)
+    return list(_iter_calls(tree.root_node, src))
+
+
+__all__ = ["expr_type", "receiver_type", "arity_ok", "is_varargs", "select_overload", "same_overload",
+           "calls_in_snippet", "normalize"]
