@@ -3,7 +3,7 @@
   "status": "draft",
   "updated_at": "2026-12-04",
   "owner": "A 조서진 (seojinn0713)",
-  "description": "1주차 A(#37) CVE 인벤토리, 2주차 A(#52)에서 상태·보류 사유·공지 메타데이터 정리. patch 객체는 1주차 공통 형식과 같은 필드. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인.",
+  "description": "1주차 A(#37) CVE 인벤토리, 2주차 A(#40)에서 상태·보류 사유·공지 메타데이터 정리. patch 객체는 1주차 공통 형식과 같은 필드. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인.",
   "status_values": {
     "READY": "규칙 생성에 바로 사용 가능 (수동·분류기 분류 일치 + sources/<CVE>/ 에 전·후 소스 있음)",
     "NEEDS_WORK": "추가 확인 후 사용",
@@ -11,10 +11,10 @@
     "EXCLUDED": "지원 대상 밖 → excluded_cases.json"
   },
   "pending": [
-    "분류 불일치 3건(CVE-2024-31318·CVE-2023-45777·CVE-2025-48549) 확정 - #52 PR 논의사항",
-    "CVE-2023-21244 대표 커밋, CVE-2023-21113 대체 기준선 커밋, 분류기 입력의 테스트 파일 포함 여부 - #52 PR 논의사항",
-    "CVE-2024-0037 공지 시점(NVD 2024-02 / ASB 2025-02 목록) - 회고 검증(M11) 시간 순서에 영향, #52 PR 논의사항",
-    "수동 정답 위치(manual_answer) 3건을 baselines/ground_truth.json 으로 옮길지 - #52 PR 논의사항"
+    "분류 불일치 3건(CVE-2024-31318·CVE-2023-45777·CVE-2025-48549) 확정 - 2주차 A 데이터셋 PR 논의사항(Q1~Q5)",
+    "CVE-2023-21244 대표 커밋, CVE-2023-21113 대체 기준선 커밋, 분류기 입력의 테스트 파일 포함 여부 - 2주차 A 데이터셋 PR 논의사항(Q1~Q5)",
+    "CVE-2024-0037 공지 시점(NVD 2024-02 / ASB 2025-02 목록) - 회고 검증(M11) 시간 순서에 영향, 2주차 A 데이터셋 PR 논의사항(Q1~Q5)",
+    "수동 정답 위치(manual_answer) 3건을 baselines/ground_truth.json 으로 옮길지 - 2주차 A 데이터셋 PR 논의사항(Q1~Q5)"
   ],
   "cases": [
     {
@@ -275,7 +275,7 @@
       ],
       "precondition": "!type.equals(mAccountType) 이면 onError 후 return",
       "target_api": "new Account(name, type) → 토큰 저장",
-      "notes": "B담당 정리에서는 AUTH_PERMISSION 으로 봤지만 diff 는 권한 검사가 아니라 인증자 응답의 계정 타입 확인 → PRECONDITION_ADDITION / [11/28 #44 리뷰] 수동 분류와 분류기 결과가 달라 팀 확정 전까지 READY → NEEDS_WORK. 분류기 쪽 원인(익명 클래스 메서드 구분)은 #45 에서 수정 예정. #48(fix/45-method-identity, ea44e7c)로 돌려 보면 PRECONDITION_ADDITION 으로 수동 분류와 일치 → #48 머지 후 READY 재검토 가능 / [12/4 #52] main(ad7547c) 재분류 결과 PRECONDITION_ADDITION 으로 수동 분류와 일치, sources/CVE-2025-0086/ 추가 → status_rule ①② 충족으로 READY",
+      "notes": "B담당 정리에서는 AUTH_PERMISSION 으로 봤지만 diff 는 권한 검사가 아니라 인증자 응답의 계정 타입 확인 → PRECONDITION_ADDITION / [11/28 #44 리뷰] 수동 분류와 분류기 결과가 달라 팀 확정 전까지 READY → NEEDS_WORK. 분류기 쪽 원인(익명 클래스 메서드 구분)은 #45 에서 수정 예정. #48(fix/45-method-identity, ea44e7c)로 돌려 보면 PRECONDITION_ADDITION 으로 수동 분류와 일치 → #48 머지 후 READY 재검토 가능 / [12/4 #40 A] main(ad7547c) 재분류 결과 PRECONDITION_ADDITION 으로 수동 분류와 일치, sources/CVE-2025-0086/ 추가 → status_rule ①② 충족으로 READY",
       "notion_candidate": true,
       "notion_commit": {
         "check": "B담당 정리(조서진 Notion 내용) 커밋과 동일"
@@ -313,7 +313,7 @@
         ],
         "non_method_changes": [],
         "detection_locations": null,
-        "notes": "대표 회귀 세트(#40 대표 CVE 5건) 밖이라 탐지 위치는 비워 둠. 회귀 세트에 넣기로 하면(#52 PR Q1) 작성"
+        "notes": "대표 회귀 세트(#40 대표 CVE 5건) 밖이라 탐지 위치는 비워 둠. 회귀 세트에 넣기로 하면(2주차 A 데이터셋 PR Q1) 작성"
       },
       "advisory": {
         "bulletin": "2025-03-01",
@@ -908,7 +908,7 @@
     "sources": "전·후 원본 소스 폴더. READY 는 모두 있어야 함 (sources/verify_sources.py 로 해시 확인)",
     "hold_reasons": "NEEDS_WORK·HISTORICAL 인 이유 (hold_reason_codes). READY·EXCLUDED 는 없음. EXCLUDED 사유는 excluded_cases.json 의 exclude_reason",
     "advisory": "READY 건의 공지 정보 (schemas.CveRecord 의 bulletin·bulletin_url·severity·type·component·affected_versions 와 같은 이름). 값은 ASB 공지 표 기준이고(affected_versions 는 'Updated AOSP versions'), OSV(ASB-A-<bug>) 와 Bug·공지일·대상 버전을 대조함. OSV 는 -next 브랜치를 더 적고, type·severity 는 ASB 표에만 있음",
-    "manual_answer": "READY 건의 수동 정답 위치(파일·메서드·줄, #52·#40). 형식과 필드 이름은 baselines/ground_truth.json 의 manual.changed_methods·non_method_changes·detection_locations 를 따르고, 검사 추가형·API 교체형의 added_conditions·replaced_calls 는 추출기(analysis.changes) 필드 이름을 쓴다. 줄 번호는 sources/<CVE>/{before,after}/ 원본 기준(메서드 범위는 앞 주석·어노테이션 포함, 추출기와 같은 기준). 기준선 2건은 ground_truth.json 을 가리킨다. ground_truth.json 과 같이 팀 합의 전 초안(#40 기준선 정답 합의)"
+    "manual_answer": "READY 건의 수동 정답 위치(파일·메서드·줄, #40 A). 형식과 필드 이름은 baselines/ground_truth.json 의 manual.changed_methods·non_method_changes·detection_locations 를 따르고, 검사 추가형·API 교체형의 added_conditions·replaced_calls 는 추출기(analysis.changes) 필드 이름을 쓴다. 줄 번호는 sources/<CVE>/{before,after}/ 원본 기준(메서드 범위는 앞 주석·어노테이션 포함, 추출기와 같은 기준). 기준선 2건은 ground_truth.json 을 가리킨다. ground_truth.json 과 같이 팀 합의 전 초안(#40 기준선 정답 합의)"
   },
   "classifier": {
     "tool": "aosp1day extract (main)",

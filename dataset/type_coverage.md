@@ -1,4 +1,4 @@
-# 유형 커버리지 (1주차 A #37 → 2주차 A #52)
+# 유형 커버리지 (1주차 A #37 → 2주차 A #40)
 
 기준일 2026-12-04. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인했다. 상세는 [cve_inventory.json](cve_inventory.json), 제외 사례는 [excluded_cases.json](excluded_cases.json).
 
@@ -9,7 +9,7 @@
 ## 2주차에 바뀐 것
 
 - **CVE-2025-0086 → READY.** main 분류기 결과가 OTHER → PRECONDITION_ADDITION 으로 바뀌어 수동 분류와 일치(#48 메서드 구분 수정 효과)했고, `sources/CVE-2025-0086/` 을 추가해 상태 기준 ①② 를 모두 충족했다. 나머지 14건의 분류기 결과는 1주차와 같다.
-- **READY 건 수동 정답 위치 추가** (`manual_answer`, #52 "패치·소스 메타데이터 보완 (수동 정답 위치: 파일·메서드·줄)"): `baselines/ground_truth.json` 에 정답이 없던 CVE-2023-40094·40111·40109·2025-0086 의 변경 메서드 범위, 추가된 Guard·조건·교체 API 줄, 탐지 위치(패치 전 탐지·패치 후 미탐지 줄)를 `ground_truth.json` 과 같은 형식으로 적었다. 기준선 2건은 `ground_truth.json` 을 가리킨다. 대표 회귀 세트 5건 모두 C 검증기 탐지 위치와 수동 정답이 같은 것을 `tests/test_dataset.py` 로 확인한다.
+- **READY 건 수동 정답 위치 추가** (`manual_answer`, #40 A "패치·소스 메타데이터 보완 (수동 정답 위치: 파일·메서드·줄)"): `baselines/ground_truth.json` 에 정답이 없던 CVE-2023-40094·40111·40109·2025-0086 의 변경 메서드 범위, 추가된 Guard·조건·교체 API 줄, 탐지 위치(패치 전 탐지·패치 후 미탐지 줄)를 `ground_truth.json` 과 같은 형식으로 적었다. 기준선 2건은 `ground_truth.json` 을 가리킨다. 대표 회귀 세트 5건 모두 C 검증기 탐지 위치와 수동 정답이 같은 것을 `tests/test_dataset.py` 로 확인한다.
 - **READY 건에 공지 메타데이터 추가** (`advisory`): 공지일·컴포넌트·유형·심각도·대상 AOSP 버전·Bug ID. ASB 공지 표와 OSV 를 교차 확인했다.
 - **NEEDS_WORK·HISTORICAL 건에 보류 사유 코드 추가** (`hold_reasons`, 코드 정의는 `hold_reason_codes`).
 - **CVE-2024-0037 공지 시점 불일치 발견** (아래 메모).

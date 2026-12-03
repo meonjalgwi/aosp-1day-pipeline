@@ -1,6 +1,6 @@
 # sources/ - READY CVE 패치 전·후 원본 소스
 
-1주차 A 작업(#37)의 산출물, 2주차 A(#52)에서 CVE-2025-0086 추가. B 추출기(`aosp1day extract <CVE>`)의 기본 입력 경로입니다.
+1주차 A 작업(#37)의 산출물, 2주차 A(#40)에서 CVE-2025-0086 추가. B 추출기(`aosp1day extract <CVE>`)의 기본 입력 경로입니다.
 `dataset/cve_inventory.json` 에서 `READY` 인 CVE 는 모두 여기에 전·후 소스가 있습니다.
 
 ## 구조

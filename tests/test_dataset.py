@@ -1,4 +1,4 @@
-"""dataset/ 인벤토리가 상태 기준(#44)과 2주차 정리(#52) 규칙을 지키는지 확인."""
+"""dataset/ 인벤토리가 상태 기준(#44)과 2주차 정리(#40 A) 규칙을 지키는지 확인."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def test_mismatch_means_not_ready():
             assert "CLASSIFICATION_MISMATCH" in c["hold_reasons"], cve
 
 
-# --- 수동 정답 위치 (#52 "READY 메타데이터 보완: 파일·메서드·줄") -------------------
+# --- 수동 정답 위치 (#40 A "READY 메타데이터 보완: 파일·메서드·줄") -------------------
 
 GROUND_TRUTH = json.loads(
     (ROOT / "baselines" / "ground_truth.json").read_text(encoding="utf-8")
