@@ -1,6 +1,24 @@
 {
-  "version": "0.1",
-  "description": "Guard 사전 초안. 보안 목적이 같으면 같은 유형으로 정규화한다. apis = 호출 자체가 보안 검사인 API, condition_apis = 조건식(if·비교) 안에서 쓰일 때만 검사로 보는 API. 이름은 메서드 단순 이름(Receiver 제외)으로 맞춘다.",
+  "version": "0.2",
+  "description": "Guard 사전. 보안 목적이 같으면 같은 유형으로 정규화한다. apis = 호출 자체가 보안 검사인 API, condition_apis = 조건식(if·비교) 안에서 쓰일 때만 검사로 보는 API. 이름은 메서드 단순 이름(Receiver 제외)으로 맞춘다. API 마다 '어떻게 막는지'(mode·effect·subject)는 AOSP 선언에서 뽑은 guard_semantics.json 에 있다.",
+  "semantics_file": "config/guard_semantics.json",
+  "semantics_regenerate": {
+    "when": "guard_dictionary.json 의 API 를 추가·삭제·수정했을 때, 또는 스캔 대상 AOSP revision 이 바뀌었을 때 (예: #53 android17-qpr2-release)",
+    "command": "python scripts/build_guard_semantics.py --aosp-root aosp/frameworks/base --revision <브랜치@커밋>",
+    "note": "guard_semantics.json 은 이 명령이 AOSP 선언에서 만든 파일이라 손으로 고치지 않는다. 사전과 어긋나면 tests/test_guard_semantics.py 가 실패한다."
+  },
+  "modes": {
+    "caller": "호출자 자체(권한·UID)를 검사. 검사 뒤의 Sink 전부를 보호",
+    "value_check": "특정 인자 값(uid·패키지·userId·URI 등, subject)을 검사. 그 값을 그대로 쓰는 Sink 만 보호",
+    "sanitizer": "검사한 안전한 값을 돌려줌. 반환값(과 단순 대입·별칭)을 쓰는 Sink 만 보호",
+    "identity": "Binder 호출자 신원 구간 전환. 보호가 아니라 경계 기록"
+  },
+  "effects": {
+    "throws": "실패하면 예외. 호출만으로 막힘",
+    "returns_result": "결과만 돌려줌. 조건문에서 확인하고 조기 종료해야 막힘 (결과를 버리면 보호 아님)",
+    "returns_value": "검사한 값을 돌려줌 (sanitizer)",
+    "none": "막지 않음 (identity)"
+  },
   "priority": [
     "UID_PACKAGE_BINDING",
     "URI_USER_BOUNDARY",
@@ -28,7 +46,9 @@
         "isPermissionGranted"
       ],
       "condition_apis": [],
-      "legacy_names": ["PERMISSION"]
+      "legacy_names": [
+        "PERMISSION"
+      ]
     },
     "CALLER_UID": {
       "purpose": "호출자 UID/AppId 를 특정 값(시스템·shell·자기 자신)과 직접 비교",
@@ -44,7 +64,9 @@
         "getCallingAppId",
         "getAppId"
       ],
-      "legacy_names": ["UID"]
+      "legacy_names": [
+        "UID"
+      ]
     },
     "UID_PACKAGE_BINDING": {
       "purpose": "호출자가 넘긴 패키지 이름이 실제로 호출자 UID 소유인지 확인",
@@ -55,13 +77,15 @@
         "verifyCallingPackage",
         "enforceCallingPackage",
         "isSameApp",
-        "isCallerPackage",
-        "checkCallingPackage",
-        "isUidOwnedByPackage"
+        "isCallerPackage"
       ],
       "condition_apis": [],
-      "suppresses": ["CALLER_UID"],
-      "legacy_names": ["PACKAGE"]
+      "suppresses": [
+        "CALLER_UID"
+      ],
+      "legacy_names": [
+        "PACKAGE"
+      ]
     },
     "APP_OPS": {
       "purpose": "AppOps 허용 여부 확인·기록",
@@ -80,7 +104,9 @@
         "startProxyOp"
       ],
       "condition_apis": [],
-      "legacy_names": ["APPOPS"]
+      "legacy_names": [
+        "APPOPS"
+      ]
     },
     "CROSS_USER": {
       "purpose": "다른 사용자(userId)를 대상으로 한 요청에 교차 사용자 권한을 요구",
@@ -97,7 +123,14 @@
       "condition_apis": [
         "getCallingUserId"
       ],
-      "legacy_names": ["CROSS_USER"]
+      "legacy_names": [
+        "CROSS_USER"
+      ],
+      "sanitizers": [
+        "handleIncomingUser",
+        "resolveCallingUserId",
+        "resolveCallingUserEnforcingPermissions"
+      ]
     },
     "URI_USER_BOUNDARY": {
       "purpose": "앱이 넘긴 URI 가 현재 사용자 영역 것인지(또는 읽을 권한이 있는지) 확인",
@@ -112,7 +145,54 @@
         "validateIconUserBoundary"
       ],
       "condition_apis": [],
-      "legacy_names": ["URI_USER"]
+      "legacy_names": [
+        "URI_USER"
+      ],
+      "sanitizers": [
+        "validateIconUserBoundary"
+      ],
+      "extra_signatures": {
+        "validateIconUserBoundary": [
+          {
+            "params": [
+              [
+                "Icon",
+                "icon"
+              ]
+            ],
+            "returns": "Icon",
+            "source": "services/print/java/com/android/server/print/PrintManagerService.java (2023-07 보안 패치 'Resolve custom printer icon boundary exploit' 이후)"
+          }
+        ],
+        "checkGrantUriPermission_ignoreNonSystem": [
+          {
+            "params": [
+              [
+                "int",
+                "sourceUid"
+              ],
+              [
+                "String",
+                "targetPkg"
+              ],
+              [
+                "Uri",
+                "uri"
+              ],
+              [
+                "int",
+                "modeFlags"
+              ],
+              [
+                "int",
+                "userId"
+              ]
+            ],
+            "returns": "int",
+            "source": "core/java/android/app/IUriGrantsManager.aidl, UriGrantsManagerService (android14-release 이후 추가)"
+          }
+        ]
+      }
     },
     "BINDER_IDENTITY": {
       "purpose": "Binder 호출자 신원 구간을 바꿈(clearCallingIdentity). 검사 자체가 아니라 신원 경계이므로 추가되면 기록하되, 이것만으로는 GUARD_ADDITION 으로 보지 않는다",
@@ -127,8 +207,40 @@
     }
   },
   "ignore_calls": [
-    "d", "v", "i", "w", "e", "wtf", "println", "printStackTrace",
-    "append", "toString", "valueOf", "format", "equals", "hashCode"
+    "d",
+    "v",
+    "i",
+    "w",
+    "e",
+    "wtf",
+    "println",
+    "printStackTrace",
+    "append",
+    "toString",
+    "valueOf",
+    "format",
+    "equals",
+    "hashCode"
   ],
-  "ignore_receivers": ["Slog", "Log", "EventLog", "Trace", "pw", "sb"]
+  "ignore_receivers": [
+    "Slog",
+    "Log",
+    "EventLog",
+    "Trace",
+    "pw",
+    "sb"
+  ],
+  "removed": {
+    "reason": "frameworks/base(android14-release) 에서 선언·호출을 찾지 못해 v0.2 에서 뺌",
+    "apis": [
+      {
+        "api": "checkCallingPackage",
+        "type": "UID_PACKAGE_BINDING"
+      },
+      {
+        "api": "isUidOwnedByPackage",
+        "type": "UID_PACKAGE_BINDING"
+      }
+    ]
+  }
 }
