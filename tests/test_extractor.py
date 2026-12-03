@@ -10,14 +10,15 @@ import pytest
 from aosp1day.analysis import Extractor
 
 ROOT = Path(__file__).resolve().parents[1]
-FIXTURES = ROOT / "tests" / "fixtures" / "sources"
+FIXTURES = ROOT / "tests" / "fixtures" / "sources"   # 기준선 밖 회귀용 발췌본 (CVE-2025-0086)
+SOURCES = ROOT / "sources"                            # A 의 전체 전·후 소스 (#44)
 TRUTH = {c["patch"]["cve"]: c for c in json.loads((ROOT / "baselines" / "ground_truth.json").read_text(encoding="utf-8"))["cases"]}
 
 
 @pytest.fixture(scope="module")
 def results():
     ex = Extractor()
-    return {cve: ex.extract(FIXTURES / cve, cve_id=cve) for cve in TRUTH}
+    return {cve: ex.extract(SOURCES / cve, cve_id=cve) for cve in TRUTH}
 
 
 def _by_sig(d):
@@ -184,3 +185,71 @@ def test_helper_with_same_name_on_other_object_is_not_followed(tmp_path):
     d = Extractor().extract(_make(tmp_path, before, after), cve_id="T")
     g = d["vuln_pattern"]["guard"]["locations"][0]
     assert g["via_helper"] == "check → getPackageUid"
+
+
+def test_helper_overload_with_different_arity_is_not_followed(tmp_path):
+    """#35 리뷰(C): 이름이 같아도 인자 수가 다른 오버로드는 따라가지 않는다."""
+    before = "  void f(String p) {\n    mStore.put(p);\n  }"
+    after = ("  void f(String p) {\n    check(p);\n    mStore.put(p);\n  }\n"
+             "  private void check(String p) {\n    log(p);\n  }\n"
+             "  private void check(String p, int uid) {\n    enforceCallingPermission(p, null);\n  }")
+    d = Extractor().extract(_make(tmp_path, before, after), cve_id="T")
+    (f,) = [c for c in d["analysis"]["changes"] if c["signature"] == "f(String)"]
+    assert f["added_guards"] == []          # check(p) 는 1인자 버전(log) 이므로 Guard 아님
+    assert d["vuln_pattern"]["pattern_type"] != "GUARD_ADDITION"
+
+
+# --- #46·#47: 전체 소스·인벤토리 기준 -----------------------------------------
+
+READY = ["CVE-2023-40105", "CVE-2024-0037", "CVE-2023-40111", "CVE-2023-40109", "CVE-2023-40094"]
+EXPECTED_TYPE = {"CVE-2023-40105": "GUARD_ADDITION", "CVE-2024-0037": "GUARD_ADDITION",
+                 "CVE-2023-40094": "GUARD_ADDITION", "CVE-2023-40111": "PRECONDITION_ADDITION",
+                 "CVE-2023-40109": "API_REPLACEMENT"}
+
+
+@pytest.mark.parametrize("cve", READY)
+def test_ready_cases_match_inventory(cve):
+    """READY 5건: patch 정보는 source.json·인벤토리에서 채우고, 유형은 A 수동 분류와 같다."""
+    inv = {c["patch"]["cve"]: c for c in json.loads((ROOT / "dataset" / "cve_inventory.json").read_text(encoding="utf-8"))["cases"]}
+    meta = json.loads((SOURCES / cve / "source.json").read_text(encoding="utf-8"))
+    d = Extractor().extract(SOURCES / cve, cve_id=cve)
+    assert d["patch"]["commit"] == meta["commit"]
+    assert d["patch"]["parent_commit"] == meta["parent_commit"]
+    assert d["patch"]["repository"] == meta["repository"]
+    assert d["patch"]["support_status"] == "READY"
+    assert d["vuln_pattern"]["pattern_type"] == EXPECTED_TYPE[cve] == inv[cve]["pattern_type"]
+
+
+def test_source_cve_mismatch_is_rejected():
+    with pytest.raises(ValueError, match="SOURCE_CVE_MISMATCH"):
+        Extractor().extract(SOURCES / "CVE-2023-40105", cve_id="CVE-2024-0037")
+
+
+def test_structured_receiver_and_args():
+    """C 템플릿이 snippet 문자열을 다시 파싱하지 않도록 receiver·args 를 구조화해서 넘긴다 (#49 리뷰)."""
+    vp = Extractor().extract(SOURCES / "CVE-2023-40105", cve_id="CVE-2023-40105")["vuln_pattern"]
+    g = vp["guard"]["locations"][0]
+    assert (g["receiver"], g["args"]) == ("", ["agentPackageName", "callingUid"])
+    s = vp["sink"][0]
+    assert (s["receiver"], s["args"]) == ("bm", ["userId", "agentPackageName", "agent"])
+    vp = Extractor().extract(SOURCES / "CVE-2023-40109", cve_id="CVE-2023-40109")["vuln_pattern"]
+    assert len(vp["unsafe_api"][0]["args"]) == vp["unsafe_api"][0]["argc"]
+    assert len(vp["safe_api"][0]["args"]) == vp["safe_api"][0]["argc"]
+
+
+def test_call_shape_with_declarations():
+    """오버로드 선언을 찾으면 target 이 고른 오버로드(params)와 가변 인자 여부를 남긴다."""
+    ex = Extractor(decl_roots=[ROOT / "tests" / "fixtures" / "decls"])
+    t = ex.extract(SOURCES / "CVE-2023-40111", cve_id="CVE-2023-40111")["vuln_pattern"]["target_api"][0]
+    assert t["receiver_type"] == "MediaButtonReceiverHolder"
+    assert t["arg_types"] == ["int", "PendingIntent", "String"]
+    assert sorted(t["overloads"]) == [["int", "ComponentName"], ["int", "PendingIntent", "String"]]
+    assert t["overloads_from"].startswith("decl_root:services/core/")
+    assert t["params"] == ["int", "PendingIntent", "String"] and t["varargs"] is False
+
+
+def test_call_shape_without_declarations():
+    """선언을 못 찾으면 overloads·params·varargs 는 null (C 는 인자 수로만 비교)."""
+    t = Extractor().extract(SOURCES / "CVE-2023-40111", cve_id="CVE-2023-40111")["vuln_pattern"]["target_api"][0]
+    assert t["arg_types"] == ["int", "PendingIntent", "String"]
+    assert t["overloads"] is None and t["params"] is None and t["varargs"] is None

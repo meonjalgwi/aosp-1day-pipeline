@@ -9,7 +9,8 @@
   "conventions": {
     "rule": "정답의 rule 은 '기대값'이다: before_target_match=true, after_target_match=false 가 PASS 조건. after_other_match_count 는 이번 주 수집만 하므로 null.",
     "list_fields": "sink · precondition · target_api · unsafe_api · safe_api 는 위치가 여러 곳일 수 있어 리스트로 쓴다.",
-    "source": "source.kind: BINDER_PARAM(Binder 진입점 파라미터) | APP_OBJECT(다른 앱이 채운 객체)"
+    "source": "source.kind: BINDER_PARAM(Binder 진입점 파라미터) | APP_OBJECT(다른 앱이 채운 객체)",
+    "support_status": "patch.support_status·exclude_reason 의 기준은 A 의 dataset/cve_inventory.json. 이 파일은 그 값을 따른다 (#46)"
   },
   "cases": [
     {
