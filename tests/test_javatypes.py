@@ -76,3 +76,9 @@ def test_primitive_widening_and_boxing():
 def test_calls_in_snippet_counts_top_level_args(snippet, argc):
     c = next(c for c in calls_in_snippet(snippet) if c.name == "create")
     assert len(c.args) == argc
+
+
+def test_fixed_arity_overload_wins_over_varargs():
+    ovs = [["String", "String..."], ["String"]]
+    assert select_overload(["String"], ovs) == [1]
+    assert select_overload(["String", "String", "String"], ovs) == [0]

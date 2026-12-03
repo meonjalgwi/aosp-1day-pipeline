@@ -325,6 +325,10 @@ def select_overload(arg_types: list[str], overloads: list[list[str]]) -> list[in
     ok = [(i, s) for i, s in scored if s is not None]
     if not ok:
         return []
+    # Java 는 가변 인자 없이 맞는 오버로드가 있으면 가변 인자 오버로드를 고르지 않는다 (JLS 15.12.2)
+    fixed = [(i, s) for i, s in ok if not is_varargs(overloads[i])]
+    if fixed:
+        ok = fixed
     best = max(s for _, s in ok)
     return [i for i, s in ok if s == best]
 
@@ -344,6 +348,28 @@ def same_overload(arg_types: list[str], target_params: list[str],
     return overloads.index(target_params) in best
 
 
+def call_shape_matches(call_types: list[str], *, argc: int | None = None, arg_types: list[str] | None = None,
+                       overloads: list[list[str]] | None = None, params: list[str] | None = None) -> bool:
+    """규칙의 호출 형태(M2 패턴 값)와 실제 호출이 같은 오버로드인가. C matcher 용.
+
+    1. ``params`` (M2 가 고른 오버로드) 가 있으면: 이 호출도 같은 오버로드를 고르는가
+    2. ``overloads`` 만 있으면(동점이라 하나로 못 고름): 둘이 고를 수 있는 오버로드가 겹치는가
+    3. 선언을 모르면: 인자 수가 같고, 위치별 타입이 확실히 안 맞는 곳(원시 vs 참조, String vs 다른 타입)이 없는가
+    """
+    if params:
+        return same_overload(call_types, params, overloads)
+    if overloads and arg_types:
+        mine = set(select_overload(arg_types, overloads))
+        if mine:
+            return bool(mine & set(select_overload(call_types, overloads)))
+    if argc is not None and len(call_types) != argc:
+        return False
+    if arg_types and len(arg_types) == len(call_types):
+        return all(_compat(c, t) is not None or _compat(t, c) is not None
+                   for c, t in zip(call_types, arg_types))
+    return True
+
+
 # --- 코드 조각에서 호출 다시 읽기 -----------------------------------------------
 
 def calls_in_snippet(snippet: str) -> list[Call]:
@@ -361,4 +387,5 @@ def calls_in_snippet(snippet: str) -> list[Call]:
 
 
 __all__ = ["expr_type", "receiver_type", "arity_ok", "is_varargs", "select_overload", "same_overload",
+           "call_shape_matches",
            "calls_in_snippet", "normalize"]
