@@ -19,3 +19,7 @@ aosp/
 # 비밀값
 .env
 .env.*
+
+# M10 대시보드 대표 결과 (#54)
+!examples/output/
+!examples/output/*/rules/
