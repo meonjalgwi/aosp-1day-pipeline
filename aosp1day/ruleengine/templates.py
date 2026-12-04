@@ -59,6 +59,45 @@ def _call_arguments(snippet: str, api: str) -> str:
     return snippet[start:]
 
 
+def _argument_count(snippet: str, api: str) -> int | None:
+    """패턴의 호출 조각에서 최상위 인자 수를 복원한다.
+
+    M2가 구조화한 ``argc``/``args``가 없는 기존 패턴도 지원하기 위한
+    호환 경로다. 중첩 호출과 문자열 안의 쉼표는 인자 구분자로 세지 않는다.
+    """
+
+    arguments = _call_arguments(snippet, api)
+    if not arguments and not re.search(rf"\b{re.escape(api)}\s*\(\s*\)", snippet):
+        return None
+    if not arguments.strip():
+        return 0
+
+    depth = 0
+    count = 1
+    quote = ""
+    escaped = False
+    pairs = {"(": ")", "[": "]", "{": "}"}
+    closers = set(pairs.values())
+    for char in arguments:
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+            continue
+        if char in {'"', "'"}:
+            quote = char
+        elif char in pairs:
+            depth += 1
+        elif char in closers:
+            depth = max(0, depth - 1)
+        elif char == "," and depth == 0:
+            count += 1
+    return count
+
+
 def _tokens(text: str) -> list[str]:
     # 문자열 리터럴의 단어는 데이터 흐름 토큰이 아니다.
     text = re.sub(r'"(?:\\.|[^"\\])*"', " ", text)
@@ -108,12 +147,21 @@ def _target(
         predicate_apis.update(_predicate_apis(text))
         predicate_tokens.update(set(_tokens(text)) & target_tokens)
 
+    structured_args = item.get("args")
+    if argc is None:
+        if isinstance(item.get("argc"), int):
+            argc = int(item["argc"])
+        elif isinstance(structured_args, list):
+            argc = len(structured_args)
+        else:
+            argc = _argument_count(snippet, api)
+
     return MatchTarget(
         id=f"target-{index}",
         file=file,
         method=method,
         api=api,
-        receiver=_receiver(snippet, api),
+        receiver=str(item.get("receiver", "")) or _receiver(snippet, api),
         argc=argc,
         guard_argument_token_sets=guard_token_sets,
         predicate_apis=sorted(predicate_apis),
