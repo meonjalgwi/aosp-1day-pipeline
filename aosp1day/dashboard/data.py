@@ -89,6 +89,26 @@ class CveEntry:
     commit: str = ""
     role: str = ""
     subject: str = ""
+    guard_type: str = ""
+    changed_methods: list[str] = field(default_factory=list)
+    advisory: dict = field(default_factory=dict)
+    # PR #57 의 공지 메타데이터 (cases[].advisory). merge 전에는 비어 있다.
+
+    @property
+    def severity(self) -> str:
+        return self.advisory.get("severity", "")
+
+    @property
+    def affected_versions(self) -> list[str]:
+        return list(self.advisory.get("affected_versions", []) or [])
+
+    @property
+    def component(self) -> str:
+        return self.advisory.get("component", "")
+
+    @property
+    def advisory_bulletin(self) -> str:
+        return self.advisory.get("bulletin", "")
 
     @property
     def conflict(self) -> bool:
@@ -133,6 +153,9 @@ def load_cve_list(root: Path | None = None) -> list[CveEntry]:
         entry.commit = patch.get("commit", "")
         entry.role = case.get("role", "")
         entry.subject = case.get("commit_subject", "")
+        entry.guard_type = case.get("guard_type", "") or ""
+        entry.changed_methods = list(case.get("changed_methods", []) or [])
+        entry.advisory = dict(case.get("advisory", {}) or {})
 
     excluded = _read_json(base / EXCLUDED_FILE) or {}
     reason_codes = excluded.get("reason_codes", {})
@@ -504,3 +527,24 @@ def label_progress(candidates: list[dict] | None) -> LabelProgress | None:
         return None
     labeled = sum(1 for c in candidates if c.get("label", "unreviewed") != "unreviewed")
     return LabelProgress(labeled=labeled, total=len(candidates))
+
+
+# --------------------------------------------------------------------------- 기준 공지
+
+
+def bulletin_note(entry: CveEntry) -> str | None:
+    """인벤토리 bulletin 과 advisory.bulletin(PR #57)이 다를 때 ⓘ 에 넣을 설명. 같거나 한쪽이 없으면 None.
+
+    화면의 '기준 공지' 칸은 인벤토리 bulletin 을 쓰고, 다르면 이 설명을 ⓘ 로 붙인다.
+    TODO(#57): retro_cutoff_at 같은 회고 기준 필드가 생기면 개요의 회고 검증 카드는
+    bulletin 이 아니라 그 필드를 쓴다 (이 함수는 '기준 공지' 표시용으로만 남긴다).
+    """
+    inv = entry.bulletin
+    adv = entry.advisory_bulletin
+    if not inv or not adv or adv.startswith(inv):
+        return None
+    return (
+        f"- 인벤토리 bulletin: **{inv}** — CVE 레코드(NVD) 기준\n"
+        f"- advisory.bulletin: **{adv}** — ASB 공지 표 기준\n\n"
+        "회고 검증 기준 날짜는 PR #57 에서 정리 중"
+    )

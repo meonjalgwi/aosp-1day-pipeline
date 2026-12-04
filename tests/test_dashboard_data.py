@@ -282,3 +282,50 @@ def test_candidates_and_progress(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     progress = data.label_progress(cands)
     assert (progress.labeled, progress.total, progress.ratio) == (1, 2, 0.5)
     assert data.label_progress([]).ratio == 0.0
+
+
+# ----------------------------------------------------------------- advisory (PR #57) · 기준 공지
+
+
+def _inventory_with_advisory(tmp_path: Path, cve: str, advisory: dict) -> Path:
+    shutil.copytree(ROOT / "dataset", tmp_path / "dataset")
+    path = tmp_path / "dataset/cve_inventory.json"
+    inv = json.loads(path.read_text(encoding="utf-8"))
+    for case in inv["cases"]:
+        if case["patch"]["cve"] == cve:
+            case["advisory"] = advisory
+    path.write_text(json.dumps(inv, ensure_ascii=False), encoding="utf-8")
+    return tmp_path
+
+
+def test_entry_fields_without_advisory() -> None:
+    entry = {e.cve_id: e for e in data.load_cve_list()}["CVE-2023-40105"]
+    assert entry.guard_type == "UID_PACKAGE_BINDING"
+    assert "ActivityManagerService.backupAgentCreated (modified)" in entry.changed_methods
+    # PR #57 merge 전(advisory 없음)에는 빈 값 → 화면은 "–", 기준 공지 ⓘ 없음
+    if not entry.advisory:
+        assert (entry.severity, entry.component, entry.affected_versions) == ("", "", [])
+        assert data.bulletin_note(entry) is None
+
+
+def test_entry_fields_with_advisory(tmp_path: Path) -> None:
+    root = _inventory_with_advisory(
+        tmp_path,
+        "CVE-2023-40105",
+        {"bulletin": "2023-11-01", "component": "Framework", "severity": "High", "affected_versions": ["13", "14"]},
+    )
+    entry = {e.cve_id: e for e in data.load_cve_list(root=root)}["CVE-2023-40105"]
+    assert entry.severity == "High"
+    assert entry.component == "Framework"
+    assert entry.affected_versions == ["13", "14"]
+    assert data.bulletin_note(entry) is None  # 2023-11 과 2023-11-01 은 같은 공지
+
+
+def test_bulletin_note_when_values_differ(tmp_path: Path) -> None:
+    root = _inventory_with_advisory(tmp_path, "CVE-2024-0037", {"bulletin": "2025-02-01"})
+    entry = {e.cve_id: e for e in data.load_cve_list(root=root)}["CVE-2024-0037"]
+    note = data.bulletin_note(entry)
+    assert note is not None
+    assert "2024-02" in note and "CVE 레코드(NVD) 기준" in note
+    assert "2025-02-01" in note and "ASB 공지 표 기준" in note
+    assert "회고 검증 기준 날짜는 PR #57 에서 정리 중" in note
