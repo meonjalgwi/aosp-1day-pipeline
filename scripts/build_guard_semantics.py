@@ -43,14 +43,15 @@ OUT = ROOT / "config" / "guard_semantics.json"
 _NOT_SUBJECT = re.compile(
     r"(?i)^(perm(ission)?(name|s|trees)?|permname|op|appop|message|msg|reason|what|func(tion)?|method(name)?|"
     r"name|(mode)?flags|exported|require\w*|check\w*|startifmodedefault|\w*datadelivery|skipproxyoperation|"
-    r"printlog|allow\w*|token|callertoken|context|service|action|\w*attributiontag|i|dumppackage)$")
+    r"printlog|allow\w*|token|callertoken|context|service|action|\w*attributiontag|i|dumppackage|"
+    r"caller|tag|pw|prefix)$")   # caller·tag 는 로그용 이름 문자열 (예: enforceNotIsolatedCaller(String caller))
 # 신원·대상을 가리키는 인자
 _SUBJECT = re.compile(r"(?i)(uid|pid|user|package|pkg|uri|url|attributionsource|identity|caller|owner|"
                       r"component|icon|grant|source|target)")
 
 
 # 이름에 "호출자" 가 드러나는 API (인자가 없어도 호출자 자체를 검사)
-_CALLER_API = re.compile(r"Calling|Caller|Shell|SystemOrRoot|Self")
+_CALLER_API = re.compile(r"Calling|Caller|Shell|SystemOrRoot|Self|Permission")
 _PERM = re.compile(r"(?i)^perm(ission)?(name)?$")
 
 

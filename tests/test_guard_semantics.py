@@ -85,3 +85,27 @@ def test_generator_reads_declarations(tmp_path):
     assert (one("checkCallingPermission")["mode"], one("checkCallingPermission")["effect"]) == ("caller", "returns_result")
     assert one("checkPermission")["subject"] == [1, 2]
     assert one("handleIncomingUser")["mode"] == "sanitizer"
+
+
+def test_normalized_apis_are_in_dictionary_and_semantics():
+    """정규화로 넣은 API 는 사전·동작 방식에 모두 있고, 제외한 API 는 사전에 없다."""
+    data = json.loads((ROOT / "config" / "guard_dictionary.json").read_text(encoding="utf-8"))
+    sem = json.loads((ROOT / "config" / "guard_semantics.json").read_text(encoding="utf-8"))["apis"]
+    norm = data["normalization"]
+    for e in norm["added"]:
+        assert e["api"] in data["types"][e["type"]][e["as"]], e
+        assert sem[e["api"]]["signatures"], e
+    listed = {a for t in data["types"].values() for a in t["apis"] + t.get("condition_apis", [])}
+    assert not listed & {e["api"] for e in norm["excluded"]}
+
+
+@pytest.mark.parametrize("api,mode,effect", [
+    ("enforceNotIsolatedCaller", "caller", "throws"),       # String caller 는 로그용 이름이라 검사 대상 아님
+    ("checkDumpPermission", "caller", "returns_result"),
+    ("enforceTaskPermission", "caller", "throws"),
+    ("checkCallerIsSameApp", "value_check", "throws"),
+])
+def test_normalized_api_behavior(api, mode, effect):
+    sem = json.loads((ROOT / "config" / "guard_semantics.json").read_text(encoding="utf-8"))["apis"]
+    sigs = sem[api]["signatures"]
+    assert any(s["mode"] == mode and s["effect"] == effect for s in sigs), sigs

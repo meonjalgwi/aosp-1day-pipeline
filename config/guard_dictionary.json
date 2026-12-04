@@ -43,7 +43,14 @@
         "checkCallingOrSelfPermissionForDataDelivery",
         "checkPermissionForDataDelivery",
         "enforcePermissionTree",
-        "isPermissionGranted"
+        "isPermissionGranted",
+        "checkPermissionForPreflight",
+        "checkCallingOrSelfPermissionForPreflight",
+        "checkCallingPermissionForPreflight",
+        "checkDumpPermission",
+        "enforceTaskPermission",
+        "enforceCallingPermissionForManagement",
+        "hasCallingOrSelfPermission"
       ],
       "condition_apis": [],
       "legacy_names": [
@@ -57,12 +64,15 @@
         "enforceShell",
         "isCallerSystem",
         "isCallerShell",
-        "isSystemUid"
+        "isSystemUid",
+        "enforceNotIsolatedCaller",
+        "checkCallerIsSystem"
       ],
       "condition_apis": [
         "getCallingUid",
         "getCallingAppId",
-        "getAppId"
+        "getAppId",
+        "getCallingPid"
       ],
       "legacy_names": [
         "UID"
@@ -77,7 +87,10 @@
         "verifyCallingPackage",
         "enforceCallingPackage",
         "isSameApp",
-        "isCallerPackage"
+        "isCallerPackage",
+        "checkCallerIsSameApp",
+        "assertPackageMatchesCallingUid",
+        "enforceCallFromPackage"
       ],
       "condition_apis": [],
       "suppresses": [
@@ -121,7 +134,8 @@
         "isSameUser"
       ],
       "condition_apis": [
-        "getCallingUserId"
+        "getCallingUserId",
+        "getCallingUserHandle"
       ],
       "legacy_names": [
         "CROSS_USER"
@@ -142,7 +156,12 @@
         "checkUriPermission",
         "checkCallingUriPermission",
         "enforceCallingUriPermission",
-        "validateIconUserBoundary"
+        "validateIconUserBoundary",
+        "checkCallingOrSelfUriPermission",
+        "enforceCallingOrSelfUriPermission",
+        "enforceUriPermission",
+        "enforceReadPermissionInner",
+        "enforceWritePermissionInner"
       ],
       "condition_apis": [],
       "legacy_names": [
@@ -205,6 +224,208 @@
       "identity_only": true,
       "legacy_names": []
     }
+  },
+  "normalization": {
+    "rule": "android14-release frameworks/base(테스트 제외)에서 이름이 검사 함수 모양(enforce·check·verify·assert·is…Allowed 등)이고 본문이 사전 Guard 를 호출하는 메서드 344개를 찾은 뒤, (1) android.* 공용 API 이거나 (2) 서비스 공용 래퍼로 호출이 많은(대략 15곳 이상) 것을 안쪽 Guard 유형으로 정규화했다. 서비스 한 곳에서만 쓰는 래퍼는 추출기의 헬퍼 추적(깊이 2)이 잡으므로 넣지 않는다.",
+    "added": [
+      {
+        "api": "checkPermissionForPreflight",
+        "type": "PERMISSION",
+        "as": "apis",
+        "call_sites": 50,
+        "declared_in": [
+          "PermissionChecker.java"
+        ],
+        "inner_guard": "PERMISSION"
+      },
+      {
+        "api": "checkCallingOrSelfPermissionForPreflight",
+        "type": "PERMISSION",
+        "as": "apis",
+        "call_sites": 6
+      },
+      {
+        "api": "checkCallingPermissionForPreflight",
+        "type": "PERMISSION",
+        "as": "apis",
+        "call_sites": 4
+      },
+      {
+        "api": "checkDumpPermission",
+        "type": "PERMISSION",
+        "as": "apis",
+        "call_sites": 90,
+        "declared_in": [
+          "DumpUtils.java",
+          "MediaServerUtils.java"
+        ],
+        "inner_guard": "PERMISSION"
+      },
+      {
+        "api": "enforceTaskPermission",
+        "type": "PERMISSION",
+        "as": "apis",
+        "call_sites": 58,
+        "declared_in": [
+          "ActivityTaskManagerService.java"
+        ],
+        "inner_guard": "PERMISSION"
+      },
+      {
+        "api": "enforceCallingPermissionForManagement",
+        "type": "PERMISSION",
+        "as": "apis",
+        "call_sites": 44,
+        "declared_in": [
+          "AmbientContextManagerService.java",
+          "AppPredictionManagerService.java",
+          "AutofillManagerService.java"
+        ],
+        "inner_guard": "PERMISSION"
+      },
+      {
+        "api": "hasCallingOrSelfPermission",
+        "type": "PERMISSION",
+        "as": "apis",
+        "call_sites": 80,
+        "declared_in": [
+          "DevicePolicyManagerService.java"
+        ],
+        "inner_guard": "PERMISSION"
+      },
+      {
+        "api": "enforceNotIsolatedCaller",
+        "type": "CALLER_UID",
+        "as": "apis",
+        "call_sites": 53,
+        "declared_in": [
+          "ActivityManagerService.java",
+          "ActivityTaskManagerService.java",
+          "UriGrantsManagerService.java"
+        ],
+        "inner_guard": "CALLER_UID"
+      },
+      {
+        "api": "checkCallerIsSystem",
+        "type": "CALLER_UID",
+        "as": "apis",
+        "call_sites": 35,
+        "declared_in": [
+          "GrammaticalInflectionService.java",
+          "LocaleManagerService.java",
+          "MediaRoute2ProviderService.java"
+        ],
+        "inner_guard": "CALLER_UID"
+      },
+      {
+        "api": "getCallingPid",
+        "type": "CALLER_UID",
+        "as": "condition_apis",
+        "call_sites": 797
+      },
+      {
+        "api": "checkCallerIsSameApp",
+        "type": "UID_PACKAGE_BINDING",
+        "as": "apis",
+        "call_sites": 22,
+        "declared_in": [
+          "NotificationManagerService.java",
+          "PeopleService.java",
+          "UsageStatsService.java"
+        ],
+        "inner_guard": "UID_PACKAGE_BINDING"
+      },
+      {
+        "api": "assertPackageMatchesCallingUid",
+        "type": "UID_PACKAGE_BINDING",
+        "as": "apis",
+        "call_sites": 15,
+        "declared_in": [
+          "ActivityTaskManagerService.java"
+        ],
+        "inner_guard": "UID_PACKAGE_BINDING"
+      },
+      {
+        "api": "enforceCallFromPackage",
+        "type": "UID_PACKAGE_BINDING",
+        "as": "apis",
+        "call_sites": 21,
+        "declared_in": [
+          "AppWidgetServiceImpl.java"
+        ],
+        "inner_guard": "UID_PACKAGE_BINDING"
+      },
+      {
+        "api": "checkCallingOrSelfUriPermission",
+        "type": "URI_USER_BOUNDARY",
+        "as": "apis",
+        "call_sites": 9,
+        "declared_in": [
+          "ContextImpl.java"
+        ],
+        "inner_guard": "URI_USER_BOUNDARY"
+      },
+      {
+        "api": "enforceCallingOrSelfUriPermission",
+        "type": "URI_USER_BOUNDARY",
+        "as": "apis",
+        "call_sites": 5
+      },
+      {
+        "api": "enforceUriPermission",
+        "type": "URI_USER_BOUNDARY",
+        "as": "apis",
+        "call_sites": 11,
+        "declared_in": [
+          "ContextImpl.java"
+        ],
+        "inner_guard": "URI_USER_BOUNDARY"
+      },
+      {
+        "api": "enforceReadPermissionInner",
+        "type": "URI_USER_BOUNDARY",
+        "as": "apis",
+        "call_sites": 7,
+        "declared_in": [
+          "ContentProvider.java"
+        ],
+        "inner_guard": "CROSS_USER"
+      },
+      {
+        "api": "enforceWritePermissionInner",
+        "type": "URI_USER_BOUNDARY",
+        "as": "apis",
+        "call_sites": 11,
+        "declared_in": [
+          "ContentProvider.java"
+        ],
+        "inner_guard": "URI_USER_BOUNDARY"
+      },
+      {
+        "api": "getCallingUserHandle",
+        "type": "CROSS_USER",
+        "as": "condition_apis",
+        "call_sites": 79
+      }
+    ],
+    "excluded": [
+      {
+        "api": "hasPermission",
+        "reason": "서비스마다 뜻이 다른 같은 이름 메서드 17개 (권한·접근성·자격증명 등). 이름만으로 유형을 정할 수 없음"
+      },
+      {
+        "api": "checkSelfPermission",
+        "reason": "호출자가 아니라 시스템 자신의 권한을 검사. 호출자 경계 Guard 아님"
+      },
+      {
+        "api": "getUserId",
+        "reason": "호출 2,400곳 이상의 일반 getter. condition_apis 로 넣으면 조건식 안 userId 비교를 전부 Guard 로 셈"
+      },
+      {
+        "api": "checkSignatures",
+        "reason": "서명 일치 검사. 호출자 경계가 아니라 패키지 간 신뢰 확인"
+      }
+    ]
   },
   "ignore_calls": [
     "d",
