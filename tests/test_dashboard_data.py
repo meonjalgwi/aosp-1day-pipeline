@@ -368,3 +368,23 @@ def test_bulletin_note_when_values_differ(tmp_path: Path) -> None:
     assert "2024-02" in note and "CVE 레코드(NVD) 기준" in note
     assert "2025-02-01" in note and "ASB 공지 표 기준" in note
     assert "회고 검증 기준 날짜는 PR #57 에서 정리 중" in note
+
+
+# ----------------------------------------------------------------- 제외 기록 (excluded_cases.json)
+
+
+def test_exclusions_keep_detail_and_scope_separate() -> None:
+    """detail 은 원문 그대로, scope 는 따로 (예전처럼 'scope. detail' 로 합치지 않음)."""
+    entries = {e.cve_id: e for e in data.load_cve_list()}
+    excluded = json.loads((ROOT / "dataset/excluded_cases.json").read_text(encoding="utf-8"))
+    raw = {c["cve"]: c for c in excluded["cases"]}
+    for cve, case in raw.items():
+        [s] = entries[cve].exclusions
+        assert s.reason == case["exclude_reason"]
+        assert s.detail == case.get("detail", "")
+        assert s.scope == case.get("scope", "")
+    assert entries["CVE-2023-40105"].exclusions == []
+    # 48549 는 inventory 기록 + excluded 기록
+    both = entries["CVE-2025-48549"]
+    assert [s.source_file for s in both.statuses] == ["cve_inventory.json", "excluded_cases.json"]
+    assert both.exclusions[0].scope

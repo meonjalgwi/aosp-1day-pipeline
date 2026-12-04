@@ -124,7 +124,7 @@ def _info_cells(at: AppTest) -> dict[str, tuple[str, str | None]]:
     assert labels == INFO_LABELS, [c.value for c in at.caption]
     md = list(at.markdown)
     start = [m.value for m in md].index("**숫자 카드**") + 1
-    cells = md[start : start + len(INFO_LABELS)]
+    cells = [m for m in md[start:] if "제외 사유" not in m.value][: len(INFO_LABELS)]
     return {label: (m.value, m.help or None) for label, m in zip(INFO_LABELS, cells)}
 
 
@@ -173,3 +173,79 @@ def test_overview_placeholders() -> None:
     assert any("화면 준비 중" in c.value for c in at.caption)  # 숫자 카드 자리
     assert len(at.metric) == 0
     assert [t.label for t in at.tabs] == ["패치 정보", "diff"]
+
+
+# ----------------------------------------------------------------- 개요: 제외 정보 (excluded_cases.json)
+
+
+FAKE_EXCLUDED = {
+    "cve": "CVE-0000-0001",
+    "commit": "",
+    "repository": "platform/test",
+    "support_status": "EXCLUDED",
+    "exclude_reason": "NATIVE_CODE",
+    "detail": "테스트용 제외 설명",
+}
+
+
+def _add_excluded(root: Path, case: dict) -> None:
+    path = root / "dataset/excluded_cases.json"
+    exc = json.loads(path.read_text(encoding="utf-8"))
+    exc["cases"].append(case)
+    path.write_text(json.dumps(exc, ensure_ascii=False), encoding="utf-8")
+
+
+def _add_inventory(root: Path, cve: str) -> None:
+    path = root / "dataset/cve_inventory.json"
+    inv = json.loads(path.read_text(encoding="utf-8"))
+    inv["cases"].append({
+        "patch": {"cve": cve, "commit": "", "repository": "platform/test", "changed_files": [],
+                  "support_status": "NEEDS_WORK", "exclude_reason": ""},
+        "pattern_type": "OTHER",
+        "guard_type": "TEST_GUARD",
+        "bulletin": "2099-01",
+        "changed_methods": ["Test.method (modified)"],
+    })
+    path.write_text(json.dumps(inv, ensure_ascii=False), encoding="utf-8")
+
+
+def _exclusion_md(at: AppTest) -> list[str]:
+    return [m.value for m in at.markdown if "제외 사유" in m.value]
+
+
+def test_patch_info_excluded_only(tmp_repo: Path) -> None:
+    """excluded_cases.json 에만 있는 CVE: 제외 사유·설명 + inventory 칸은 모두 '–'."""
+    _add_excluded(tmp_repo, FAKE_EXCLUDED)
+    at = _run("views/overview.py", "CVE-0000-0001")
+    assert not at.exception, [e.value for e in at.exception]
+    lines = _exclusion_md(at)
+    assert len(lines) == 1
+    assert "NATIVE_CODE" in lines[0] and "C/C++ 네이티브 수정" in lines[0]
+    assert "범위" not in lines[0]  # scope 없음
+    assert any(c.value == "테스트용 제외 설명" for c in at.caption)
+    cells = _info_cells(at)
+    assert all(v == "–" for v, _ in cells.values()), cells
+
+
+def test_patch_info_inventory_and_excluded(tmp_repo: Path) -> None:
+    """두 파일에 다 있는 CVE: inventory 칸은 그대로 + 제외 정보(범위 포함)를 추가로 표시."""
+    _add_inventory(tmp_repo, "CVE-0000-0002")
+    _add_excluded(tmp_repo, {**FAKE_EXCLUDED, "cve": "CVE-0000-0002", "scope": "테스트 범위만 제외"})
+    at = _run("views/overview.py", "CVE-0000-0002")
+    assert not at.exception, [e.value for e in at.exception]
+    lines = _exclusion_md(at)
+    assert len(lines) == 1
+    assert "NATIVE_CODE" in lines[0] and "테스트 범위만 제외" in lines[0]
+    assert any(c.value == "테스트용 제외 설명" for c in at.caption)
+    cells = _info_cells(at)
+    assert cells["유형"][0] == "OTHER"
+    assert cells["검사 분류"][0] == "TEST_GUARD"
+    assert cells["공지"][0] == "2099-01"
+    assert cells["취약 메서드"][0] == "Test.method (modified)"
+    # 상태 충돌 표시도 그대로
+    assert any("상태 충돌" in m.value for m in at.markdown)
+
+
+def test_patch_info_no_exclusion_for_ready() -> None:
+    at = _run("views/overview.py", "CVE-2023-40105")
+    assert _exclusion_md(at) == []

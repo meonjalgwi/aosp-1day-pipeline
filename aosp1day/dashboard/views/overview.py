@@ -21,6 +21,7 @@ with ui.card("숫자 카드", key="kpi_placeholder"):
 
 
 ROW_HEIGHTS = (170, 96)   # 1행(취약 메서드 목록이 길 수 있음) / 2행. 넘치면 칸 안에서만 스크롤
+ROW_HEIGHTS_WITH_EXCLUSION = (106, 96)   # 제외 정보 상자가 위에 있을 때: 1행을 줄여 탭 높이 안에 맞춤
 
 
 def _cell(label: str, value: str, help: str | None = None, height: int = 96) -> None:
@@ -30,7 +31,20 @@ def _cell(label: str, value: str, help: str | None = None, height: int = 96) -> 
         st.markdown(value or EMPTY, help=help)
 
 
+def _exclusion(s: data.StatusEntry) -> None:
+    """excluded_cases.json 기록: 제외 사유(exclude_reason) + 설명(detail), 있으면 범위(scope)."""
+    with st.container(border=True, gap="small"):
+        reason = f"{s.reason} ({s.reason_text})" if s.reason_text else (s.reason or EMPTY)
+        line = f":red-badge[:material/block: 제외] **제외 사유** {reason}"
+        if s.scope:
+            line += f" · :gray[범위] {s.scope}"
+        st.markdown(line)
+        st.caption(s.detail or EMPTY)
+
+
 def _patch_info(e: data.CveEntry) -> None:
+    for s in e.exclusions:
+        _exclusion(s)
     if not e.advisory:
         st.caption(":material/info: advisory 는 PR #57 병합 후 표시")
     note = data.bulletin_note(e)
@@ -44,7 +58,8 @@ def _patch_info(e: data.CveEntry) -> None:
         ("취약점 종류", e.advisory_type, None),
         ("심각도", e.severity, None),
     ]
-    for row, height in zip((cells[:4], cells[4:]), ROW_HEIGHTS):
+    heights = ROW_HEIGHTS_WITH_EXCLUSION if e.exclusions else ROW_HEIGHTS
+    for row, height in zip((cells[:4], cells[4:]), heights):
         with st.container(horizontal=True, gap="small"):
             for label, value, help in row:
                 _cell(label, value, help, height)

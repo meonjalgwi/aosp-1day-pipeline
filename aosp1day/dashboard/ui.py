@@ -218,6 +218,7 @@ def conflict_note(entry: data.CveEntry) -> None:
     detail = "\n".join(
         f"- **{s.source_file}**: {s.status}"
         + (f" · {s.reason}" if s.reason else "")
+        + (f" — {s.scope}" if s.scope else "")
         + (f" — {s.detail}" if s.detail else "")
         for s in entry.statuses
     )

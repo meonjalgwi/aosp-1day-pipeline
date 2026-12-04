@@ -76,7 +76,8 @@ class StatusEntry:
     status: str               # READY | NEEDS_WORK | HISTORICAL | EXCLUDED
     reason: str = ""          # exclude_reason 코드 (예: NATIVE_CODE)
     reason_text: str = ""     # reason_codes 설명 (예: C/C++ 네이티브 수정)
-    detail: str = ""          # 사람이 쓴 설명 (notes / detail / scope)
+    detail: str = ""          # 사람이 쓴 설명 (inventory notes / excluded detail)
+    scope: str = ""           # excluded scope (부분 제외 범위 등, 있는 경우만)
 
 
 @dataclass
@@ -128,6 +129,11 @@ class CveEntry:
     def status_label(self) -> str:
         return " / ".join(dict.fromkeys(self.status_values))
 
+    @property
+    def exclusions(self) -> list[StatusEntry]:
+        """excluded_cases.json 에 적힌 기록 (없으면 빈 목록)."""
+        return [s for s in self.statuses if s.source_file == EXCLUDED_FILE.name]
+
 
 def load_cve_list(root: Path | None = None) -> list[CveEntry]:
     """inventory 와 excluded 를 합친 CVE 목록. 상태 순서 → CVE ID 순으로 정렬.
@@ -170,16 +176,14 @@ def load_cve_list(root: Path | None = None) -> list[CveEntry]:
             continue
         entry = entries.setdefault(cve, CveEntry(cve_id=cve))
         reason = case.get("exclude_reason", "")
-        detail = case.get("detail", "")
-        if case.get("scope"):
-            detail = f"{case['scope']}. {detail}" if detail else case["scope"]
         entry.statuses.append(
             StatusEntry(
                 source_file=EXCLUDED_FILE.name,
                 status=case.get("support_status", "EXCLUDED"),
                 reason=reason,
                 reason_text=reason_codes.get(reason, ""),
-                detail=detail,
+                detail=case.get("detail", ""),
+                scope=case.get("scope", ""),
             )
         )
         entry.repository = entry.repository or case.get("repository", "")
