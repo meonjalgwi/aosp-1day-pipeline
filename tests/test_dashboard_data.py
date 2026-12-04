@@ -135,14 +135,38 @@ def test_rule_result_ignores_path_values_in_json(tmp_path: Path) -> None:
     }
 
 
-def test_other_hits_without_limit_is_not_a_pass() -> None:
-    """max_other_hits 가 null 이면 ③ 을 통과로 단정하지 않는다 (#40 N값 미정)."""
-    result = data.load_rule_result("CVE-2023-40111")
+@pytest.mark.parametrize("cve", OFFICIAL)
+def test_other_hits_without_limit_is_not_a_pass(cve: str) -> None:
+    """max_other_hits 가 null 이면 ③ 을 통과로 단정하지 않는다 (#40 N값 미정).
+
+    PR #55 이후 대표 결과 5건은 모두 패치 후 다른 위치 0건.
+    """
+    result = data.load_rule_result(cve)
     assert result.raw["max_other_hits"] is None
-    assert result.other.count == 1
+    assert result.other.count == 0
     assert result.other.limit is None
     assert result.other.state == "no_limit"
-    assert result.other.label == "1건 (상한 미정)"
+    assert result.other.label == "0건 (상한 미정)"
+
+
+def test_other_hits_n_without_limit_from_file(tmp_path: Path) -> None:
+    """실제 데이터에 1건 이상 사례가 없어도 'N건 (상한 미정)' 경로를 검사한다.
+
+    repo 의 결과를 tmp_path 로 복사한 뒤 after.other_hits 만 바꾼 가짜 validation_result.json.
+    """
+    src = ROOT / "examples/output/CVE-2023-40111"
+    dst = tmp_path / "examples/output/CVE-2023-40111"
+    shutil.copytree(src, dst)
+    path = dst / "validation_result.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["after"]["other_hits"] = 2
+    raw["max_other_hits"] = None
+    path.write_text(json.dumps(raw), encoding="utf-8")
+
+    result = data.load_rule_result("CVE-2023-40111", root=tmp_path)
+    assert result.other.count == 2
+    assert result.other.state == "no_limit"
+    assert result.other.label == "2건 (상한 미정)"
 
 
 def test_other_hits_with_limit() -> None:
