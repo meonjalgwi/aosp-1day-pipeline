@@ -322,23 +322,38 @@ def _inventory_with_advisory(tmp_path: Path, cve: str, advisory: dict) -> Path:
     return tmp_path
 
 
-def test_entry_fields_without_advisory() -> None:
-    entry = {e.cve_id: e for e in data.load_cve_list()}["CVE-2023-40105"]
+def _inventory_without_advisory(tmp_path: Path) -> Path:
+    """advisory 를 모두 뺀 가짜 inventory (PR #57 merge 여부와 무관하게 '없음' 경우를 검사)."""
+    shutil.copytree(ROOT / "dataset", tmp_path / "dataset")
+    path = tmp_path / "dataset/cve_inventory.json"
+    inv = json.loads(path.read_text(encoding="utf-8"))
+    for case in inv["cases"]:
+        case.pop("advisory", None)
+    path.write_text(json.dumps(inv, ensure_ascii=False), encoding="utf-8")
+    return tmp_path
+
+
+def test_entry_fields_without_advisory(tmp_path: Path) -> None:
+    root = _inventory_without_advisory(tmp_path)
+    entry = {e.cve_id: e for e in data.load_cve_list(root=root)}["CVE-2023-40105"]
     assert entry.guard_type == "UID_PACKAGE_BINDING"
     assert "ActivityManagerService.backupAgentCreated (modified)" in entry.changed_methods
-    # PR #57 merge 전(advisory 없음)에는 빈 값 → 화면은 "–", 기준 공지 ⓘ 없음
-    if not entry.advisory:
-        assert (entry.severity, entry.component, entry.affected_versions) == ("", "", [])
-        assert data.bulletin_note(entry) is None
+    # advisory 없음 → 모두 빈 값 (화면은 "–"), 기준 공지 ⓘ 없음
+    assert entry.advisory == {}
+    assert (entry.severity, entry.component, entry.affected_versions) == ("", "", [])
+    assert (entry.advisory_bulletin, entry.advisory_type) == ("", "")
+    assert data.bulletin_note(entry) is None
 
 
 def test_entry_fields_with_advisory(tmp_path: Path) -> None:
     root = _inventory_with_advisory(
         tmp_path,
         "CVE-2023-40105",
-        {"bulletin": "2023-11-01", "component": "Framework", "severity": "High", "affected_versions": ["13", "14"]},
+        {"bulletin": "2023-11-01", "component": "Framework", "type": "EoP", "severity": "High",
+         "affected_versions": ["13", "14"]},
     )
     entry = {e.cve_id: e for e in data.load_cve_list(root=root)}["CVE-2023-40105"]
+    assert entry.advisory_type == "EoP"
     assert entry.severity == "High"
     assert entry.component == "Framework"
     assert entry.affected_versions == ["13", "14"]

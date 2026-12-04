@@ -111,6 +111,11 @@ class CveEntry:
         return self.advisory.get("bulletin", "")
 
     @property
+    def advisory_type(self) -> str:
+        """ASB 공지 표의 취약점 종류 (예: EoP, ID)."""
+        return self.advisory.get("type", "")
+
+    @property
     def conflict(self) -> bool:
         """두 파일에 서로 다른 상태로 적혀 있으면 True. 하나를 임의로 고르지 않는다."""
         return len({s.status for s in self.statuses}) > 1

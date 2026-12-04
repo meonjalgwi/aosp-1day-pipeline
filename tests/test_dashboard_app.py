@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import json
+import shutil
 from pathlib import Path
 
 import pytest
 
+st = pytest.importorskip("streamlit")
 st_testing = pytest.importorskip("streamlit.testing.v1")
 AppTest = st_testing.AppTest
+
+from aosp1day.dashboard import data  # noqa: E402  (streamlit 이 있을 때만 import)
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "aosp1day" / "dashboard" / "app.py"
@@ -81,3 +86,90 @@ def test_picking_cve_in_popover_updates_selection() -> None:
     assert not at.exception
     assert at.session_state["cve_id"] == "CVE-2023-40109"
     assert any("CVE-2023-40109" in c.value for c in at.caption)
+
+
+# ----------------------------------------------------------------- 개요: 패치 정보 탭
+
+
+INFO_LABELS = ["컴포넌트", "취약 메서드", "유형", "영향 버전", "검사 분류", "공지", "취약점 종류", "심각도"]
+ADVISORY_NOTE = "advisory 는 PR #57 병합 후 표시"
+
+
+@pytest.fixture
+def tmp_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """dataset/ 만 복사한 가짜 리포 루트. repo 에는 아무것도 만들지 않는다."""
+    shutil.copytree(ROOT / "dataset", tmp_path / "dataset")
+    monkeypatch.setattr(data, "REPO_ROOT", tmp_path)
+    st.cache_data.clear()
+    yield tmp_path
+    st.cache_data.clear()
+
+
+def _set_advisory(root: Path, cve: str, advisory: dict | None) -> None:
+    path = root / "dataset/cve_inventory.json"
+    inv = json.loads(path.read_text(encoding="utf-8"))
+    for case in inv["cases"]:
+        case.pop("advisory", None)
+        if advisory is not None and case["patch"]["cve"] == cve:
+            case["advisory"] = advisory
+    path.write_text(json.dumps(inv, ensure_ascii=False), encoding="utf-8")
+
+
+def _info_cells(at: AppTest) -> dict[str, tuple[str, str | None]]:
+    """정보 칸 이름 → (값 markdown, 도움말).
+
+    칸 이름은 caption 으로 순서대로 8개, 값은 숫자 카드 자리 제목 바로 다음 markdown 8개.
+    """
+    labels = [c.value for c in at.caption if c.value in INFO_LABELS]
+    assert labels == INFO_LABELS, [c.value for c in at.caption]
+    md = list(at.markdown)
+    start = [m.value for m in md].index("**숫자 카드**") + 1
+    cells = md[start : start + len(INFO_LABELS)]
+    return {label: (m.value, m.help or None) for label, m in zip(INFO_LABELS, cells)}
+
+
+def test_patch_info_without_advisory(tmp_repo: Path) -> None:
+    _set_advisory(tmp_repo, "CVE-2023-40105", None)
+    at = _run("views/overview.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    assert any(ADVISORY_NOTE in c.value for c in at.caption)
+    cells = _info_cells(at)
+    for label in ("컴포넌트", "영향 버전", "취약점 종류", "심각도"):
+        assert cells[label][0] == "–", label
+    assert cells["유형"][0] == "GUARD_ADDITION"
+    assert cells["검사 분류"][0] == "UID_PACKAGE_BINDING"
+    assert cells["공지"] == ("2023-11", None)
+    assert "backupAgentCreated" in cells["취약 메서드"][0]
+
+
+def test_patch_info_with_advisory(tmp_repo: Path) -> None:
+    _set_advisory(
+        tmp_repo,
+        "CVE-2024-0037",
+        {"bulletin": "2025-02-01", "component": "Framework", "type": "ID", "severity": "High",
+         "affected_versions": ["12", "13"]},
+    )
+    at = _run("views/overview.py", "CVE-2024-0037")
+    assert not at.exception, [e.value for e in at.exception]
+    assert not any(ADVISORY_NOTE in c.value for c in at.caption)
+    cells = _info_cells(at)
+    assert cells["컴포넌트"][0] == "Framework"
+    assert cells["영향 버전"][0] == "12, 13"
+    assert cells["취약점 종류"][0] == "ID"
+    assert cells["심각도"][0] == "High"
+    value, help_text = cells["공지"]
+    assert value == "2024-02"
+    assert "CVE 레코드(NVD) 기준" in help_text and "ASB 공지 표 기준" in help_text
+    assert "회고 검증 기준 날짜는 PR #57 에서 정리 중" in help_text
+
+
+def test_overview_placeholders() -> None:
+    """숫자 카드 줄은 자리만, 회고 평가 요약은 '평가 전', diff 탭은 '화면 준비 중'. 가짜 숫자 없음."""
+    at = _run("views/overview.py")
+    values = [m.value for m in at.markdown]
+    assert "**숫자 카드**" in values
+    assert "**회고 평가 요약**" in values
+    assert any("평가 전" in v for v in values)
+    assert any("화면 준비 중" in c.value for c in at.caption)  # 숫자 카드 자리
+    assert len(at.metric) == 0
+    assert [t.label for t in at.tabs] == ["패치 정보", "diff"]
