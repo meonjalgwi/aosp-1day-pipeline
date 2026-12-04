@@ -6,6 +6,12 @@
 # aosp1day/dashboard/static/ 의 Pretendard 글꼴을 /app/static/ 으로 제공
 enableStaticServing = true
 
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false
+
 [theme]
 base = "light"
 primaryColor = "#5b5bd6"              # 강조(보라)
