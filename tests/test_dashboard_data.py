@@ -1,0 +1,284 @@
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from aosp1day.dashboard import data
+
+ROOT = Path(__file__).resolve().parents[1]
+OFFICIAL = ["CVE-2023-40094", "CVE-2023-40105", "CVE-2023-40109", "CVE-2023-40111", "CVE-2024-0037"]
+
+
+# ----------------------------------------------------------------- CVE 목록
+
+
+def test_cve_list_has_one_row_per_cve() -> None:
+    """기록은 18줄(inventory 15 + excluded 3)이지만 서로 다른 CVE 는 17개 → 17줄."""
+    entries = data.load_cve_list()
+    assert len(entries) == 17
+    assert len({e.cve_id for e in entries}) == 17
+    assert sum(len(e.statuses) for e in entries) == 18
+    assert [e.cve_id for e in entries].count("CVE-2025-48549") == 1
+
+
+def test_status_counts() -> None:
+    counts = data.status_counts(data.load_cve_list())
+    # 48549 는 NEEDS_WORK·EXCLUDED 양쪽에 한 번씩 센다
+    assert counts == {"READY": 5, "NEEDS_WORK": 7, "HISTORICAL": 3, "EXCLUDED": 3}
+
+
+def test_cve_list_merges_inventory_and_excluded() -> None:
+    entries = {e.cve_id: e for e in data.load_cve_list()}
+    inventory = json.loads((ROOT / "dataset/cve_inventory.json").read_text(encoding="utf-8"))
+    excluded = json.loads((ROOT / "dataset/excluded_cases.json").read_text(encoding="utf-8"))
+    expected = {c["patch"]["cve"] for c in inventory["cases"]} | {c["cve"] for c in excluded["cases"]}
+    assert set(entries) == expected
+
+    native = entries["CVE-2023-40091"]
+    assert native.status_values == ["EXCLUDED"]
+    assert native.statuses[0].reason == "NATIVE_CODE"
+    assert native.statuses[0].reason_text  # reason_codes 설명이 붙는다
+
+    assert entries["CVE-2021-0327"].status_values == ["HISTORICAL"]
+    for cve in OFFICIAL:
+        assert entries[cve].status_values == ["READY"]
+        assert not entries[cve].conflict
+
+
+def test_cve_with_two_statuses_keeps_both_and_flags_conflict() -> None:
+    entry = {e.cve_id: e for e in data.load_cve_list()}["CVE-2025-48549"]
+    assert entry.conflict
+    assert sorted(entry.status_values) == ["EXCLUDED", "NEEDS_WORK"]
+    files = {s.source_file: s for s in entry.statuses}
+    assert files["cve_inventory.json"].status == "NEEDS_WORK"
+    assert files["excluded_cases.json"].reason == "NATIVE_CODE"
+    assert entry.status_label == "NEEDS_WORK / EXCLUDED"
+
+
+def test_cve_list_is_sorted_by_status_then_id() -> None:
+    entries = data.load_cve_list()
+    ranks = [data.STATUS_ORDER.index(e.statuses[0].status) for e in entries]
+    assert ranks == sorted(ranks)
+
+
+def test_cve_list_missing_files_returns_empty(tmp_path: Path) -> None:
+    assert data.load_cve_list(root=tmp_path) == []
+
+
+# ----------------------------------------------------------------- 취약 패턴
+
+
+@pytest.mark.parametrize(
+    ("cve", "ptype", "roles"),
+    [
+        ("CVE-2023-40105", "GUARD_ADDITION", ["Source", "Guard", "Sink"]),
+        ("CVE-2023-40111", "PRECONDITION_ADDITION", ["Precondition", "Target API"]),
+        ("CVE-2023-40109", "API_REPLACEMENT", ["Unsafe API", "Safe API"]),
+    ],
+)
+def test_pattern_roles_for_three_types(cve: str, ptype: str, roles: list[str]) -> None:
+    got_type, got_roles = data.pattern_roles(data.load_pattern(cve))
+    assert got_type == ptype
+    assert got_roles is not None
+    assert [r.name for r in got_roles] == roles
+    assert all(r.items for r in got_roles), [r.name for r in got_roles if not r.items]
+
+
+def test_guard_role_keeps_type_and_api() -> None:
+    _, roles = data.pattern_roles(data.load_pattern("CVE-2023-40105"))
+    guard = next(r for r in roles if r.name == "Guard")
+    assert guard.items[0]["types"] == ["UID_PACKAGE_BINDING"]
+    assert guard.items[0]["apis"] == ["enforceCallingPackage"]
+
+
+def test_all_official_patterns_load() -> None:
+    for cve in OFFICIAL:
+        ptype, roles = data.pattern_roles(data.load_pattern(cve))
+        assert roles is not None, cve
+
+
+def test_pattern_missing_or_unsupported() -> None:
+    assert data.load_pattern("CVE-0000-0000") is None
+    assert data.pattern_roles(None) == ("", None)
+    assert data.pattern_roles({"vuln_pattern": {"pattern_type": "OTHER"}}) == ("OTHER", None)
+
+
+# ----------------------------------------------------------------- 탐지 규칙
+
+
+@pytest.mark.parametrize("cve", OFFICIAL)
+def test_rule_result_found_by_folder_structure(cve: str) -> None:
+    result = data.load_rule_result(cve)
+    assert result is not None
+    assert result.status == "PASS"
+    assert result.before_detected and result.after_clean
+    kinds = sorted(f.kind for f in result.rule_files)
+    assert kinds == ["json", "scm"]
+
+
+def test_rule_result_ignores_path_values_in_json(tmp_path: Path) -> None:
+    """JSON 의 rule_file 이 엉뚱한 곳을 가리켜도 폴더 구조로 찾는다."""
+    src = ROOT / "examples/output/CVE-2023-40105"
+    dst = tmp_path / "examples/output/CVE-2023-40105"
+    shutil.copytree(src, dst)
+    raw = json.loads((dst / "validation_result.json").read_text(encoding="utf-8"))
+    raw["rule_file"] = "/nowhere/x.json"
+    raw["query_file"] = "/nowhere/x.scm"
+    (dst / "validation_result.json").write_text(json.dumps(raw), encoding="utf-8")
+    result = data.load_rule_result("CVE-2023-40105", root=tmp_path)
+    assert {f.name for f in result.rule_files} == {
+        "CVE-2023-40105-perm_guard.json",
+        "CVE-2023-40105-perm_guard.scm",
+    }
+
+
+def test_other_hits_without_limit_is_not_a_pass() -> None:
+    """max_other_hits 가 null 이면 ③ 을 통과로 단정하지 않는다 (#40 N값 미정)."""
+    result = data.load_rule_result("CVE-2023-40111")
+    assert result.raw["max_other_hits"] is None
+    assert result.other.count == 1
+    assert result.other.limit is None
+    assert result.other.state == "no_limit"
+    assert result.other.label == "1건 (상한 미정)"
+
+
+def test_other_hits_with_limit() -> None:
+    assert data.OtherHitsCheck(count=1, limit=3).state == "within"
+    assert data.OtherHitsCheck(count=4, limit=3).state == "over"
+    assert data.OtherHitsCheck(count=0, limit=0).label == "0건 / 상한 0"
+
+
+def test_rule_result_missing() -> None:
+    assert data.load_rule_result("CVE-2025-0086") is None
+
+
+# ----------------------------------------------------------------- 기준선 정답 일치
+
+
+def test_baseline_match_same_as_ruleengine_test() -> None:
+    """test_ruleengine.py::test_baseline_detection_locations_match_ground_truth 와 같은 결과 (2/2)."""
+    match = data.baseline_match()
+    assert match is not None
+    assert (match.matched, match.total) == (2, 2)
+    assert match.per_cve == {"CVE-2023-40105": True, "CVE-2024-0037": True}
+    truth = json.loads((ROOT / "baselines/ground_truth.json").read_text(encoding="utf-8"))
+    assert match.is_draft == (truth["status"] != "agreed")
+
+
+def _copy_baseline_inputs(tmp_path: Path) -> None:
+    shutil.copytree(ROOT / "examples/output", tmp_path / "examples/output")
+    (tmp_path / "baselines").mkdir()
+    shutil.copy(ROOT / "baselines/ground_truth.json", tmp_path / "baselines/ground_truth.json")
+
+
+def test_baseline_draft_label_disappears_when_agreed(tmp_path: Path) -> None:
+    _copy_baseline_inputs(tmp_path)
+    path = tmp_path / "baselines/ground_truth.json"
+    truth = json.loads(path.read_text(encoding="utf-8"))
+
+    truth["status"] = "draft"
+    path.write_text(json.dumps(truth), encoding="utf-8")
+    assert data.baseline_match(root=tmp_path).label == "기준선 정답 일치 2/2 · 정답 초안(draft)"
+
+    truth["status"] = "agreed"
+    path.write_text(json.dumps(truth), encoding="utf-8")
+    assert data.baseline_match(root=tmp_path).label == "기준선 정답 일치 2/2"
+
+
+def test_baseline_mismatch_when_line_differs(tmp_path: Path) -> None:
+    _copy_baseline_inputs(tmp_path)
+    path = tmp_path / "baselines/ground_truth.json"
+    truth = json.loads(path.read_text(encoding="utf-8"))
+    truth["cases"][0]["manual"]["detection_locations"]["before_hits"][0]["sink_line"] += 1
+    path.write_text(json.dumps(truth), encoding="utf-8")
+    match = data.baseline_match(root=tmp_path)
+    assert (match.matched, match.total) == (1, 2)
+
+
+def test_baseline_without_rule_result(tmp_path: Path) -> None:
+    (tmp_path / "baselines").mkdir()
+    shutil.copy(ROOT / "baselines/ground_truth.json", tmp_path / "baselines/ground_truth.json")
+    match = data.baseline_match(root=tmp_path)
+    assert (match.matched, match.total) == (0, 2)
+    assert set(match.per_cve.values()) == {None}
+    assert data.baseline_match(root=tmp_path / "none") is None
+
+
+# ----------------------------------------------------------------- 패치 정보
+
+
+def test_source_and_snippet() -> None:
+    src = data.load_source("CVE-2023-40105")
+    assert src is not None
+    assert src.diff and src.diff.startswith("diff --git")
+    file = "services/core/java/com/android/server/am/ActivityManagerService.java"
+    start, text = src.snippet("after", file, 12938, context=2)
+    assert start == 12936
+    assert "enforceCallingPackage(agentPackageName, callingUid)" in text
+    assert src.snippet("after", "no/such/File.java", 1) is None
+    assert data.load_source("CVE-2023-40091") is None
+
+
+# ----------------------------------------------------------------- 아직 없는 산출물
+
+
+def test_optional_artifacts_missing_return_none(tmp_path: Path) -> None:
+    for name in data.OPTIONAL_ARTIFACTS:
+        assert data.load_optional("CVE-2023-40105", name, root=tmp_path) is None
+    assert data.load_eval(root=tmp_path) is None
+    assert data.load_candidates("CVE-2023-40105", root=tmp_path) is None
+    assert data.label_progress(None) is None
+
+
+def _write_both(tmp_path: Path, name: str = "report.md") -> None:
+    for folder, value in (("output", "local"), ("examples/output", "example")):
+        p = tmp_path / folder / "CVE-X"
+        p.mkdir(parents=True)
+        (p / name).write_text(value, encoding="utf-8")
+
+
+def test_optional_reads_examples_only_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """기본은 examples/output/ 만 읽는다 (#54). 로컬 output/ 는 사람마다 달라서 쓰지 않음."""
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    _write_both(tmp_path)
+    assert data.load_optional("CVE-X", "report.md", root=tmp_path) == "example"
+
+    only_local = tmp_path / "output/CVE-Y"
+    only_local.mkdir(parents=True)
+    (only_local / "report.md").write_text("local", encoding="utf-8")
+    (tmp_path / "output/eval.json").write_text("{}", encoding="utf-8")
+    assert data.load_optional("CVE-Y", "report.md", root=tmp_path) is None
+    assert data.load_eval(root=tmp_path) is None
+
+
+def test_optional_local_output_when_enabled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write_both(tmp_path)
+    assert data.load_optional("CVE-X", "report.md", root=tmp_path, local_output=True) == "local"
+
+    monkeypatch.setenv(data.LOCAL_OUTPUT_ENV, "1")
+    assert data.local_output_enabled()
+    assert data.load_optional("CVE-X", "report.md", root=tmp_path) == "local"
+    # 인자가 환경변수보다 우선
+    assert data.load_optional("CVE-X", "report.md", root=tmp_path, local_output=False) == "example"
+
+    monkeypatch.setenv(data.LOCAL_OUTPUT_ENV, "0")
+    assert not data.local_output_enabled()
+
+
+def test_candidates_and_progress(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """후보 파일 형식(RankedCandidates.candidates)만 확인. 파일은 tmp_path 에만 만든다."""
+    p = tmp_path / "examples/output/CVE-X"
+    p.mkdir(parents=True)
+    (p / "ranked_candidates.json").write_text(
+        json.dumps({"candidates": [{"id": "a", "label": "tp"}, {"id": "b", "label": "unreviewed"}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    cands = data.load_candidates("CVE-X", root=tmp_path)
+    assert [c["id"] for c in cands] == ["a", "b"]
+    progress = data.label_progress(cands)
+    assert (progress.labeled, progress.total, progress.ratio) == (1, 2, 0.5)
+    assert data.label_progress([]).ratio == 0.0
