@@ -249,3 +249,48 @@ def test_patch_info_inventory_and_excluded(tmp_repo: Path) -> None:
 def test_patch_info_no_exclusion_for_ready() -> None:
     at = _run("views/overview.py", "CVE-2023-40105")
     assert _exclusion_md(at) == []
+
+
+# ----------------------------------------------------------------- 개요: diff 탭
+
+
+FAKE_DIFF = "diff --git a/X.java b/X.java\n--- a/X.java\n+++ b/X.java\n@@ -1 +1 @@\n-old\n+new\n"
+
+
+def _diff_note(at: AppTest) -> list[str]:
+    return [c.value for c in at.caption if "diff 는 READY CVE 만 제공" in c.value]
+
+
+def test_diff_tab_with_patch_diff(tmp_repo: Path) -> None:
+    """tmp sources 에 patch.diff 가 있으면 원문 그대로 + 커밋·바뀐 파일 한 줄씩."""
+    _add_inventory(tmp_repo, "CVE-0000-0002")
+    path = tmp_repo / "dataset/cve_inventory.json"
+    inv = json.loads(path.read_text(encoding="utf-8"))
+    case = next(c for c in inv["cases"] if c["patch"]["cve"] == "CVE-0000-0002")
+    case["patch"].update({"commit": "c" * 40, "parent_commit": "p" * 40, "changed_files": ["X.java"]})
+    path.write_text(json.dumps(inv, ensure_ascii=False), encoding="utf-8")
+    folder = tmp_repo / "sources/CVE-0000-0002"
+    folder.mkdir(parents=True)
+    (folder / "patch.diff").write_text(FAKE_DIFF, encoding="utf-8")
+
+    at = _run("views/overview.py", "CVE-0000-0002")
+    assert not at.exception, [e.value for e in at.exception]
+    codes = [c for c in at.code if c.language == "diff"]
+    # st.code 는 맨 앞·맨 끝 줄바꿈 1개만 떼어 낸다 (streamlit/elements/code.py). 줄 내용은 원문 그대로.
+    assert len(codes) == 1 and codes[0].value == FAKE_DIFF.removesuffix("\n")
+    assert codes[0].value.split("\n") == FAKE_DIFF.rstrip("\n").split("\n")
+    captions = [c.value for c in at.caption]
+    assert f"커밋 {'c' * 40} · 부모 커밋 {'p' * 40}" in captions
+    assert "바뀐 파일 X.java" in captions
+    assert _diff_note(at) == []
+
+
+def test_diff_tab_without_patch_diff(tmp_repo: Path) -> None:
+    """patch.diff 가 없으면 안내 + (있으면) 커밋 해시만. URL 없음."""
+    _add_excluded(tmp_repo, {**FAKE_EXCLUDED, "commit": "e" * 40})
+    at = _run("views/overview.py", "CVE-0000-0001")
+    assert not at.exception, [e.value for e in at.exception]
+    assert [c for c in at.code if c.language == "diff"] == []
+    assert _diff_note(at) == ["diff 는 READY CVE 만 제공 (sources/CVE-0000-0001/patch.diff)".join([":material/info: ", ""])]
+    assert f"커밋 {'e' * 40}" in [c.value for c in at.caption]
+    assert not any("http" in c.value for c in at.caption)

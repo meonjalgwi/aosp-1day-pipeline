@@ -88,6 +88,8 @@ class CveEntry:
     bulletin: str = ""
     repository: str = ""
     commit: str = ""
+    parent_commit: str = ""
+    changed_files: list[str] = field(default_factory=list)
     role: str = ""
     subject: str = ""
     guard_type: str = ""
@@ -162,6 +164,8 @@ def load_cve_list(root: Path | None = None) -> list[CveEntry]:
         entry.bulletin = case.get("bulletin", "")
         entry.repository = patch.get("repository", "")
         entry.commit = patch.get("commit", "")
+        entry.parent_commit = patch.get("parent_commit", "") or ""
+        entry.changed_files = list(patch.get("changed_files", []) or [])
         entry.role = case.get("role", "")
         entry.subject = case.get("commit_subject", "")
         entry.guard_type = case.get("guard_type", "") or ""
@@ -426,6 +430,14 @@ class SourceInfo:
             end = min(len(lines), line + context)
             return start, "\n".join(lines[start - 1 : end])
         return None
+
+
+def load_patch_diff(cve_id: str, root: Path | None = None) -> str | None:
+    """sources/<CVE>/patch.diff 원문 그대로 (git diff <parent> <commit>). READY CVE 에만 있고, 없으면 None."""
+    path = _root(root) / SOURCES_DIR / cve_id / "patch.diff"
+    if not path.is_file():
+        return None
+    return path.read_text(encoding="utf-8")
 
 
 def load_source(cve_id: str, root: Path | None = None) -> SourceInfo | None:

@@ -62,6 +62,11 @@ def source(cve_id: str) -> data.SourceInfo | None:
 
 
 @st.cache_data(show_spinner=False)
+def patch_diff(cve_id: str) -> str | None:
+    return data.load_patch_diff(cve_id)
+
+
+@st.cache_data(show_spinner=False)
 def candidates(cve_id: str) -> list[dict] | None:
     return data.load_candidates(cve_id)
 

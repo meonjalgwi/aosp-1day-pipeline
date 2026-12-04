@@ -65,6 +65,22 @@ def _patch_info(e: data.CveEntry) -> None:
                 _cell(label, value, help, height)
 
 
+DIFF_HEIGHT = 260   # diff 코드 칸 높이. 넘치면 이 칸 안에서만 스크롤
+
+
+def _diff(e: data.CveEntry) -> None:
+    """sources/<CVE>/patch.diff 원문 그대로 (내용 수정·발췌 없음). 없으면 안내 + 커밋 해시."""
+    if e.commit:
+        st.caption(f"커밋 {e.commit}" + (f" · 부모 커밋 {e.parent_commit}" if e.parent_commit else ""))
+    diff = ui.patch_diff(e.cve_id)
+    if diff is None:
+        st.caption(f":material/info: diff 는 READY CVE 만 제공 (sources/{e.cve_id}/patch.diff)")
+        return
+    if e.changed_files:
+        st.caption("바뀐 파일 " + " · ".join(e.changed_files))
+    st.code(diff, language="diff", height=DIFF_HEIGHT)
+
+
 # --------------------------------------------------------------------------- 탭 + 회고 평가 요약
 left, right = st.columns([2, 1], gap="small")
 
@@ -76,7 +92,10 @@ with left:
         else:
             _patch_info(entry)
     with diff_tab:
-        ui.empty_state("화면 준비 중", "3단계는 틀만 만듭니다. 내용은 다음 단계에서 채웁니다.")
+        if entry is None:
+            ui.empty_state("CVE 목록 없음")
+        else:
+            _diff(entry)
 
 with right:
     with ui.card(

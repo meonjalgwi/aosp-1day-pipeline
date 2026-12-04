@@ -388,3 +388,30 @@ def test_exclusions_keep_detail_and_scope_separate() -> None:
     both = entries["CVE-2025-48549"]
     assert [s.source_file for s in both.statuses] == ["cve_inventory.json", "excluded_cases.json"]
     assert both.exclusions[0].scope
+
+
+# ----------------------------------------------------------------- patch.diff
+
+
+def test_patch_diff_present_and_missing(tmp_path: Path) -> None:
+    """sources/<CVE>/patch.diff 는 원문 그대로, 없으면 None. 가짜 파일은 tmp_path 에만."""
+    folder = tmp_path / "sources/CVE-0000-0001"
+    folder.mkdir(parents=True)
+    raw = "diff --git a/X.java b/X.java\n--- a/X.java\n+++ b/X.java\n@@ -1 +1 @@\n-old\n+new\n"
+    (folder / "patch.diff").write_text(raw, encoding="utf-8")
+    assert data.load_patch_diff("CVE-0000-0001", root=tmp_path) == raw
+    assert data.load_patch_diff("CVE-0000-0002", root=tmp_path) is None
+
+
+def test_patch_diff_official_files_unchanged() -> None:
+    for cve in OFFICIAL:
+        text = data.load_patch_diff(cve)
+        assert text == (ROOT / "sources" / cve / "patch.diff").read_text(encoding="utf-8")
+    assert data.load_patch_diff("CVE-2023-21029") is None
+
+
+def test_entry_commit_fields() -> None:
+    entry = {e.cve_id: e for e in data.load_cve_list()}["CVE-2023-40109"]
+    assert entry.commit.startswith("387d258c")
+    assert entry.parent_commit.startswith("935eb5ed")
+    assert entry.changed_files == ["core/java/android/hardware/usb/UsbConfiguration.java"]
