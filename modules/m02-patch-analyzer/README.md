@@ -121,3 +121,13 @@ Guard 사전은 v0.1 까지 "어떤 경계를 지키는지"(유형 7개)만 있�
 
 - 헬퍼 안에서 Guard 를 찾은 경우(`via_helper`)는 헬퍼 선언으로 정한다: 결과를 조건문에서 보면 `value_check`, 결과 값을 쓰면 `sanitizer`. 예: CVE-2024-0037 `sanitizeSlice(...) == null` → `value_check`, `template = sanitizeRemoteView(...)` → `sanitizer`.
 - 판정 로직(Guard 추가 여부, 패턴 유형)은 바꾸지 않았다. 대표 5건의 `pattern_type`·Sink·Target API 는 그대로이고, Guard 항목에 필드만 추가된다.
+
+### 같은 목적 API 정규화 (사전 `normalization`)
+
+사전에 없던 "같은 보안 목적의 다른 이름 API" 를 찾아 같은 Guard 유형으로 넣었다 (#40 B 할 일).
+
+- 찾는 방법: android14-release frameworks/base(테스트 제외)에서 이름이 검사 함수 모양(`enforce*`·`check*`·`verify*`·`assert*`·`is*Allowed` 등)이고 본문이 사전 Guard 를 호출하는 메서드 344개를 모았다.
+- 넣는 기준: (1) `android.*` 공용 API 이거나 (2) 여러 곳에서 쓰는 서비스 공용 래퍼(대략 호출 15곳 이상). 유형은 본문 안쪽 Guard 의 유형을 따른다. 서비스 한 곳에서만 쓰는 래퍼는 추출기의 헬퍼 추적(깊이 2)이 잡으므로 넣지 않는다.
+- 추가 19개 (유형별): PERMISSION 7 (`checkPermissionForPreflight`·`checkDumpPermission`·`enforceTaskPermission` 등), CALLER_UID 3 (`enforceNotIsolatedCaller`·`checkCallerIsSystem`, 조건식 `getCallingPid`), UID_PACKAGE_BINDING 3 (`checkCallerIsSameApp`·`assertPackageMatchesCallingUid`·`enforceCallFromPackage`), URI_USER_BOUNDARY 5 (`enforceUriPermission`·`enforceReadPermissionInner` 등), CROSS_USER 1 (조건식 `getCallingUserHandle`). API 마다 선언 위치·호출 수·안쪽 Guard 를 `normalization.added` 에 기록했다.
+- 제외 4개와 이유는 `normalization.excluded` 에 기록했다: `hasPermission`(서비스마다 뜻이 다른 같은 이름 17개), `checkSelfPermission`(호출자가 아니라 시스템 자신 검사), `getUserId`(일반 getter), `checkSignatures`(호출자 경계가 아님).
+- 대표 5건의 패턴·검증 결과는 바뀌지 않았다.
