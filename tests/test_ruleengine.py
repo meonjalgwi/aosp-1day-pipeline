@@ -48,6 +48,31 @@ def _perm_pattern(cve: str = "CVE-TEST") -> dict:
     }
 
 
+def _api_guard_pattern(cve: str = "CVE-TEST") -> dict:
+    return {
+        "patch": {"cve": cve},
+        "vuln_pattern": {
+            "pattern_type": "PRECONDITION_ADDITION",
+            "precondition": [
+                {
+                    "file": "Example.java",
+                    "method": "run(PendingIntent)",
+                    "text": "pi != null && pi.isActivity()",
+                }
+            ],
+            "target_api": [
+                {
+                    "file": "Example.java",
+                    "method": "run(PendingIntent)",
+                    "call": "create",
+                    "snippet": "Holder.create(userId, pi, packageName)",
+                }
+            ],
+        },
+        "analysis": {"suggested_template": "api_guard"},
+    }
+
+
 def _write_source_case(tmp_path: Path, before: str, after: str) -> Path:
     root = tmp_path / "sources" / "CVE-TEST"
     before_path = root / "before" / "Example.java"
@@ -115,6 +140,86 @@ def test_warn_when_patched_file_has_too_many_other_hits(tmp_path: Path) -> None:
         max_other_hits=0,
     )
     assert (result.status, result.reason) == ("WARN", "OVERMATCH")
+    assert result.after.other_hits == 1
+
+
+def test_api_guard_ignores_different_overload_shape(tmp_path: Path) -> None:
+    sources = _write_source_case(
+        tmp_path,
+        """
+        class Example {
+            void run(PendingIntent pi) {
+                Holder.create(userId, pi, packageName);
+            }
+            void another(ComponentName receiver) {
+                Holder.create(userId, receiver);
+            }
+        }
+        """,
+        """
+        class Example {
+            void run(PendingIntent pi) {
+                if (pi != null && pi.isActivity()) { return; }
+                Holder.create(userId, pi, packageName);
+            }
+            void another(ComponentName receiver) {
+                Holder.create(userId, receiver);
+            }
+        }
+        """,
+    )
+    pattern = _write_json(tmp_path / "pattern.json", _api_guard_pattern())
+    result = validate_cve(
+        "CVE-TEST",
+        pattern_path=pattern,
+        sources_root=sources,
+        output_root=tmp_path / "output",
+        max_other_hits=0,
+    )
+    assert (result.status, result.reason) == ("PASS", "")
+    assert result.before.target_hits == 1
+    assert result.before.other_hits == 0
+    assert result.after.target_hits == 0
+    assert result.after.other_hits == 0
+
+
+def test_api_guard_keeps_same_call_shape_as_candidate(tmp_path: Path) -> None:
+    sources = _write_source_case(
+        tmp_path,
+        """
+        class Example {
+            void run(PendingIntent pi) {
+                Holder.create(userId, pi, packageName);
+            }
+            void another(PendingIntent pi) {
+                Holder.create(userId, pi, packageName);
+            }
+        }
+        """,
+        """
+        class Example {
+            void run(PendingIntent pi) {
+                if (pi != null && pi.isActivity()) { return; }
+                Holder.create(userId, pi, packageName);
+            }
+            void another(PendingIntent pi) {
+                Holder.create(userId, pi, packageName);
+            }
+        }
+        """,
+    )
+    pattern = _write_json(tmp_path / "pattern.json", _api_guard_pattern())
+    result = validate_cve(
+        "CVE-TEST",
+        pattern_path=pattern,
+        sources_root=sources,
+        output_root=tmp_path / "output",
+        max_other_hits=0,
+    )
+    assert (result.status, result.reason) == ("WARN", "OVERMATCH")
+    assert result.before.target_hits == 1
+    assert result.before.other_hits == 1
+    assert result.after.target_hits == 0
     assert result.after.other_hits == 1
 
 
@@ -222,7 +327,7 @@ def test_ready_cves_pass_differential_validation(
         assert result.after.other_hits == 0
     if cve == "CVE-2023-40111":
         assert all(hit.receiver != "Pair" for hit in result.before.hits)
-        assert result.after.other_hits == 1
+        assert result.after.other_hits == 0
 
 
 def test_baseline_detection_locations_match_ground_truth(tmp_path: Path) -> None:

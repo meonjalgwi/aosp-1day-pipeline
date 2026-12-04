@@ -54,6 +54,14 @@ def _call_matches_shape(call: Call, shape: ApiShape) -> bool:
     )
 
 
+def _call_matches_target_shape(call: Call, target: MatchTarget) -> bool:
+    return (
+        call.name == _leaf(target.api)
+        and _receiver_matches(call.receiver, target.receiver)
+        and (target.argc is None or len(call.args) == target.argc)
+    )
+
+
 def _target_for_call(
     rule: RuleSpec,
     logical_file: str,
@@ -66,11 +74,7 @@ def _target_for_call(
             continue
         if not _method_matches(method, target.method):
             continue
-        if call.name != _leaf(target.api):
-            continue
-        if target.argc is not None and len(call.args) != target.argc:
-            continue
-        if not _receiver_matches(call.receiver, target.receiver):
+        if not _call_matches_target_shape(call, target):
             continue
         return target
     return None
@@ -169,8 +173,7 @@ def _match_api_guard(
         # ``create``처럼 흔한 이름은 선언 타입/receiver까지 규칙의 일부로 본다.
         # 지역 변수명인 경우에도 seed 규칙의 대조군 과탐을 줄이는 데 유효하다.
         if not any(
-            call.name == _leaf(candidate.api)
-            and _receiver_matches(call.receiver, candidate.receiver)
+            _call_matches_target_shape(call, candidate)
             for candidate in rule.targets
         ):
             continue
