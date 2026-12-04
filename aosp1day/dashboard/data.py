@@ -41,11 +41,12 @@ LOCAL_OUTPUT_ENV = "AOSP1DAY_DASHBOARD_LOCAL_OUTPUT"
 
 STATUS_ORDER = ("READY", "NEEDS_WORK", "HISTORICAL", "EXCLUDED")
 
-# 패턴 유형 → (역할 이름, vuln_pattern 키) 목록 (final-demo §1)
+# 패턴 유형 → (화면에 쓰는 역할 이름, vuln_pattern 키) 목록 (final-demo §1)
+# Source·Guard·Sink 는 영어 그대로, 나머지는 한국어 이름. 데이터 키(두 번째 값)는 바꾸지 않는다.
 PATTERN_ROLES: dict[str, tuple[tuple[str, str], ...]] = {
     "GUARD_ADDITION": (("Source", "source"), ("Guard", "guard"), ("Sink", "sink")),
-    "PRECONDITION_ADDITION": (("Precondition", "precondition"), ("Target API", "target_api")),
-    "API_REPLACEMENT": (("Unsafe API", "unsafe_api"), ("Safe API", "safe_api")),
+    "PRECONDITION_ADDITION": (("추가된 조건", "precondition"), ("대상 API", "target_api")),
+    "API_REPLACEMENT": (("위험 API", "unsafe_api"), ("안전 API", "safe_api")),
 }
 
 
@@ -219,7 +220,7 @@ def load_pattern(cve_id: str, root: Path | None = None) -> dict | None:
 
 @dataclass
 class PatternRole:
-    name: str                 # Source / Guard / Sink / Precondition / Target API / Unsafe API / Safe API
+    name: str                 # 화면 이름: Source / Guard / Sink / 추가된 조건 / 대상 API / 위험 API / 안전 API
     key: str                  # vuln_pattern 키
     items: list[dict] = field(default_factory=list)
 

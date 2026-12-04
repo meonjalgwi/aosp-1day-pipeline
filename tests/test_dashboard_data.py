@@ -75,8 +75,8 @@ def test_cve_list_missing_files_returns_empty(tmp_path: Path) -> None:
     ("cve", "ptype", "roles"),
     [
         ("CVE-2023-40105", "GUARD_ADDITION", ["Source", "Guard", "Sink"]),
-        ("CVE-2023-40111", "PRECONDITION_ADDITION", ["Precondition", "Target API"]),
-        ("CVE-2023-40109", "API_REPLACEMENT", ["Unsafe API", "Safe API"]),
+        ("CVE-2023-40111", "PRECONDITION_ADDITION", ["추가된 조건", "대상 API"]),
+        ("CVE-2023-40109", "API_REPLACEMENT", ["위험 API", "안전 API"]),
     ],
 )
 def test_pattern_roles_for_three_types(cve: str, ptype: str, roles: list[str]) -> None:

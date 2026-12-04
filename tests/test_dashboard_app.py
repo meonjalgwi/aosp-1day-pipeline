@@ -294,3 +294,116 @@ def test_diff_tab_without_patch_diff(tmp_repo: Path) -> None:
     assert _diff_note(at) == ["diff 는 READY CVE 만 제공 (sources/CVE-0000-0001/patch.diff)".join([":material/info: ", ""])]
     assert f"커밋 {'e' * 40}" in [c.value for c in at.caption]
     assert not any("http" in c.value for c in at.caption)
+
+
+# ----------------------------------------------------------------- 취약 패턴 페이지
+
+
+def _write_pattern(root: Path, cve: str, vuln_pattern: dict, changes: list[dict] | None = None) -> None:
+    folder = root / "patterns"
+    folder.mkdir(exist_ok=True)
+    (folder / f"{cve}.json").write_text(
+        json.dumps({"vuln_pattern": vuln_pattern, "analysis": {"changes": changes or []}}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
+def _card_titles(at: AppTest) -> list[str]:
+    names = {"**Source**", "**Guard**", "**Sink**", "**추가된 조건**", "**대상 API**", "**위험 API**", "**안전 API**"}
+    return [m.value for m in at.markdown if m.value in names]
+
+
+def _md_values(at: AppTest) -> list[str]:
+    return [m.value for m in at.markdown]
+
+
+def _codes(at: AppTest) -> list[str]:
+    return [c.value for c in at.code if c.language == "java"]
+
+
+GUARD_PATTERN = {
+    "pattern_type": "GUARD_ADDITION",
+    "source": {"status": "candidate", "candidates": [
+        {"file": "A.java", "method": "a(String)", "params": [{"type": "String", "name": "pkg"}]},
+        {"file": "B.java", "method": "b(int)", "params": [{"type": "int", "name": "uid"}]},
+    ]},
+    "guard": {"types": ["TEST_GUARD"], "apis": ["checkA", "checkB"], "locations": [
+        {"file": "A.java", "method": "a(String)", "line": 10, "api": "checkA", "snippet": "checkA(pkg)",
+         "type": "TEST_GUARD", "via_helper": "checkA → inner"},
+        {"file": "B.java", "method": "b(int)", "line": 20, "api": "checkB", "snippet": "checkB(uid)", "type": "TEST_GUARD"},
+    ]},
+    "sink": [
+        {"file": "A.java", "method": "a(String)", "line": 12, "call": "doA", "snippet": "x.doA(pkg)", "reason": "이유 A"},
+        {"file": "B.java", "method": "b(int)", "line": 22, "call": "doB", "snippet": "y.doB(uid)"},
+    ],
+    "evidence": [
+        {"file": "A.java", "method": "a(String)", "side": "after", "line": 10, "snippet": "checkA(pkg)", "what": "added_guard"},
+    ],
+}
+
+
+def test_patterns_guard_addition_with_multiple_items(tmp_repo: Path) -> None:
+    """Source·Guard·Sink 카드, 항목 여러 개는 목록으로 모두, Guard 유형은 한 번, api 는 위치 값만."""
+    _write_pattern(tmp_repo, "CVE-2023-40105", GUARD_PATTERN,
+                   [{"id": "chg-1", "file": "A.java", "class": "A", "signature": "a(String)", "status": "modified",
+                     "pattern_type": "GUARD_ADDITION", "role": "changed", "formatting_only": False}])
+    at = _run("views/patterns.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    assert _card_titles(at) == ["**Source**", "**Guard**", "**Sink**"]
+    values = _md_values(at)
+    # Source: status 그대로, file·method·params 만 (line·snippet 없음)
+    assert any(c.value == "status: candidate" for c in at.caption)
+    assert ":gray[params] String pkg" in values and ":gray[params] int uid" in values
+    # Guard: '패치가 추가' 배지, 유형 한 번, api 는 각 위치 값, via_helper 는 있을 때만
+    assert any("패치가 추가" in v for v in values)
+    assert [c.value for c in at.caption].count("Guard 유형: TEST_GUARD") == 1
+    assert [v for v in values if v.startswith(":gray[api]")] == [":gray[api] checkA", ":gray[api] checkB"]
+    assert [v for v in values if v.startswith(":gray[via_helper]")] == [":gray[via_helper] checkA → inner"]
+    # Sink: reason 은 있는 항목만
+    assert [v for v in values if v.startswith(":gray[reason]")] == [":gray[reason] 이유 A"]
+    # 항목 여러 개 → 1 / 2, 2 / 2
+    assert [c.value for c in at.caption].count("1 / 2") == 3
+    # 코드: guard 2 + sink 2 (패턴 탭) + evidence 1 (근거 코드 탭), 원문 그대로
+    assert _codes(at) == ["checkA(pkg)", "checkB(uid)", "x.doA(pkg)", "y.doB(uid)", "checkA(pkg)"]
+    # 변경 메서드 표
+    assert len(at.dataframe) == 1
+    assert list(at.dataframe[0].value.columns) == [
+        "id", "file", "class", "signature", "status", "pattern_type", "role", "formatting_only"]
+
+
+def test_patterns_api_replacement(tmp_repo: Path) -> None:
+    _write_pattern(tmp_repo, "CVE-2023-40109", {
+        "pattern_type": "API_REPLACEMENT",
+        "unsafe_api": [{"file": "U.java", "method": "m()", "line": 5, "name": "read", "argc": 1, "snippet": "in.read(a)"}],
+        "safe_api": [{"file": "U.java", "method": "m()", "line": 5, "name": "read", "argc": 2, "snippet": "in.read(a, b)"}],
+        "evidence": [],
+    })
+    at = _run("views/patterns.py", "CVE-2023-40109")
+    assert not at.exception, [e.value for e in at.exception]
+    assert _card_titles(at) == ["**위험 API**", "**안전 API**"]
+    values = _md_values(at)
+    assert ":gray[argc] 1" in values and ":gray[argc] 2" in values
+    assert _codes(at) == ["in.read(a)", "in.read(a, b)"]
+
+
+def test_patterns_precondition_addition(tmp_repo: Path) -> None:
+    _write_pattern(tmp_repo, "CVE-2023-40111", {
+        "pattern_type": "PRECONDITION_ADDITION",
+        "precondition": [{"file": "P.java", "method": "p(I)", "line": 3, "text": "x != null", "exit": "return"}],
+        "target_api": [{"file": "P.java", "method": "p(I)", "line": 7, "call": "go", "snippet": "H.go(x)", "reason": "r"}],
+        "evidence": [],
+    })
+    at = _run("views/patterns.py", "CVE-2023-40111")
+    assert not at.exception, [e.value for e in at.exception]
+    assert _card_titles(at) == ["**추가된 조건**", "**대상 API**"]
+    values = _md_values(at)
+    assert ":gray[exit] return" in values and ":gray[call] go" in values
+    assert _codes(at) == ["x != null", "H.go(x)"]
+
+
+def test_patterns_missing_file(tmp_repo: Path) -> None:
+    at = _run("views/patterns.py", "CVE-2023-40105")  # tmp_repo 에는 patterns/ 가 없음
+    assert not at.exception, [e.value for e in at.exception]
+    notes = [c.value for c in at.caption if "취약 패턴은 READY CVE 만 제공" in c.value]
+    assert notes == [":material/info: 취약 패턴은 READY CVE 만 제공 (patterns/CVE-2023-40105.json)"] * 3
+    assert _card_titles(at) == [] and _codes(at) == [] and len(at.dataframe) == 0
