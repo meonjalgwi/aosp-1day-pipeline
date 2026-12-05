@@ -64,7 +64,7 @@
 | 대시보드 | Streamlit 단독, 미리 생성된 JSON만 읽음, 실행 기능 없음(F-1002 P2) | PR #20 5번 |
 | 실행 | `run`은 앞 단계가 실패해도 `reads`가 충족된 단계는 계속 실행 | PR #30 서진 6번 |
 | 의존성 | `PyYAML`·`streamlit` 필수, `tree-sitter`는 `[analysis]` 선택 | PR #30 현아 2번 |
-| 분석 범위 | `scan_paths` = `services/*/java/com/android/server/**/*.java`, `core/java/android/**/*.aidl`, `core/java/android/**/*.java` | PR #20 2차 |
+| 분석 범위 | `scan.paths_by_template` (M6) = `perm_guard`·`api_guard`·`default`: `services/*/java/com/android/server/**/*.java`, `api_usage`: + `core/java/android/**/*.java` / `scan.aidl_paths` (M3) = `core/java/android/**/*.aidl` | PR #20 2차, PR #53 |
 | 패턴 | P0 2종(권한 검사 누락, UID–packageName 불일치), Cross-user는 P1 | PR #20 |
 | 배포 | 미공개 후보의 코드·위치 외부 공개 금지, 발표는 `_public` 마스킹본만 | PR #20 6번 |
 | Collector 캐시 | `cve.json` + 모든 커밋의 diff·before·after가 실제로 있을 때만 캐시 사용 | PR #30 현아 5번 |
@@ -105,7 +105,7 @@ aosp1day/
 │  ├─ security_apis.py                 # SecurityApiCatalog: Guard API 사전
 │  ├─ sinks.py                         # SinkCatalog: 민감 동작 사전
 │  ├─ aidl.py                          # AIDL ↔ Stub 매핑
-│  ├─ index.py                         # CodeIndex: scan_paths 전체 인덱스 (M6)
+│  ├─ index.py                         # CodeIndex: scan.paths_by_template 범위 인덱스 (M6)
 │  └─ callgraph.py                     # CallGraph: 근사 호출 그래프 (M3·M6·M7)
 ├─ ruleengine/                         # [신규] 규칙 엔진
 │  ├─ templates/missing_permission.scm
@@ -517,7 +517,7 @@ class CodeIndexer:
 | `handle_edge_cases(source, record)` | 유지 (P1) | 깨진 링크, 비공개 버그, 여러 브랜치 커밋 → `notes` (F-105) |
 | `group_by_change_id(commits) -> list[list[PatchCommit]]` | **추가 (v2.4 L6)** | 커밋 메시지의 `Change-Id`·`Merged-In` 으로 브랜치별 같은 수정을 묶고 대표 커밋 1개로 분석 |
 | `is_cached(ctx) -> bool` | 유지 | `Store.has_all` 로 diff·before·after 실제 확인 (F-106) |
-| `in_scope(path) -> bool` | **추가** | `config.scan_paths` 매칭, test 경로 제외 |
+| `in_scope(path) -> bool` | **추가** | `config.scan.paths_by_template` 매칭, test 경로 제외 |
 
 보조 클래스 (`stages/m01_collector.py` 안 또는 `aosp1day/sources/`):
 
@@ -597,7 +597,7 @@ CVE 전체 `pattern_type` 은 헬퍼가 아닌 변경 중 가장 앞 순서의 �
 | 메서드 | 상태 | 역할 |
 | --- | --- | --- |
 | `run(ctx)` | 유지 | `added_guards` 가 있는 변경만 대상 |
-| `map_aidl_to_impl(aosp_root) -> dict[str, str]` | 유지 | `aidl.parse_aidl` + `StubMap` (F-301). `config.scan_paths` 의 `.aidl` 사용 |
+| `map_aidl_to_impl(aosp_root) -> dict[str, str]` | 유지 | `aidl.parse_aidl` + `StubMap` (F-301). `config.scan.aidl_paths` 사용 |
 | `find_paths(change, aidl_map, aosp_root) -> list[CallPathEntry]` | 유지 | after 소스 파일에서 `CallGraph.build_file` → `paths_to(변경 메서드)` 중 진입점에서 시작하는 경로. P0는 같은 서비스 클래스 안까지, 못 찾으면 `unresolved` (F-302) |
 | `check_reachability(entry, aosp_root)` | 유지 (P1) | `ServiceManager.addService`·`publishBinderService` 등록 여부 (F-303) |
 | `to_diagram(call_path) -> str` | 유지 (P2) | mermaid 텍스트 (F-304) |
