@@ -1,9 +1,9 @@
 # 유형 커버리지 (1주차 A #37 → 2주차 A #40)
 
-기준일 2026-12-04. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인했다. 상세는 [cve_inventory.json](cve_inventory.json), 제외 사례는 [excluded_cases.json](excluded_cases.json).
+기준일 2026-12-05. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인했다. 상세는 [cve_inventory.json](cve_inventory.json), 제외 사례는 [excluded_cases.json](excluded_cases.json).
 
 - **수동 분류** = A 가 diff 를 보고 붙인 값
-- **분류기** = B 추출기(`aosp1day extract`). 1주차는 PR #35 브랜치 `637af28`, 2주차는 main `ad7547c`(#48·#51 반영)로 15건을 다시 돌렸다. 입력은 1주차와 같이 패치가 바꾼 파일 전체(테스트 포함)이고, 원본은 같은 커밋 해시의 AOSP 미러 파일이다 (READY 5건은 `sources/` 와 바이트 동일 확인).
+- **분류기** = B 추출기(`aosp1day extract`). 1주차는 PR #35 브랜치 `637af28`(테스트 포함 입력), 2주차는 main `ad7547c`(#48·#51 반영)로 다시 돌린 뒤, #57 Q2 합의에 따라 **테스트 파일을 뺀 입력**으로 main `edd3b33` 에서 한 번 더 돌렸다. 입력 원본은 같은 커밋 해시의 AOSP 미러 파일이다 (READY 5건은 `sources/` 와 바이트 동일 확인).
 - **상태 기준 (#44 리뷰):** ① 수동 분류와 분류기 결과가 다르면 팀이 확정할 때까지 `NEEDS_WORK` ② `READY` 는 `sources/<CVE>/` 에 전·후 소스가 있어야 함
 
 ## 2주차에 바뀐 것
@@ -13,10 +13,11 @@
 - **READY 건에 공지 메타데이터 추가** (`advisory`): 공지일·컴포넌트·유형·심각도·대상 AOSP 버전·Bug ID. ASB 공지 표와 OSV 를 교차 확인했다.
 - **NEEDS_WORK·HISTORICAL 건에 보류 사유 코드 추가** (`hold_reasons`, 코드 정의는 `hold_reason_codes`).
 - **CVE-2024-0037 공지 시점 불일치 발견** (아래 메모).
+- **#57 논의 반영 (12/5):** CVE-2023-45777 수동 분류 → PRECONDITION_ADDITION(분류 일치), 분류기 입력에서 테스트 파일 제외(CVE-2025-48549 분류 일치), CVE-2023-21244·21113 대표 커밋 확정, CVE-2024-0037 회고 기준(`retro_cutoff_*`) 기록. 분류는 확정됐지만 소스가 없는 OTHER 2건은 `NEEDS_FETCH`. CVE-2024-31318 은 의견 대기.
 
 ## 15건 상태 (2주차)
 
-| CVE | 수동 분류 | 분류기 1주차 | 분류기 2주차 (main) | 상태 | 보류 사유 |
+| CVE | 수동 분류 | 분류기 1주차 (테스트 포함) | 분류기 2주차 (main `edd3b33`, 테스트 제외) | 상태 | 보류 사유 |
 | --- | --- | --- | --- | --- | --- |
 | CVE-2023-40105 | GUARD_ADDITION | GUARD_ADDITION | GUARD_ADDITION | **READY** | - |
 | CVE-2024-0037 | GUARD_ADDITION | GUARD_ADDITION | GUARD_ADDITION | **READY** | - |
@@ -25,27 +26,27 @@
 | CVE-2025-0086 | PRECONDITION_ADDITION | OTHER | **PRECONDITION_ADDITION** | **READY** (2주차) | - |
 | CVE-2023-40109 | API_REPLACEMENT | API_REPLACEMENT | API_REPLACEMENT | **READY** | - |
 | CVE-2024-31318 | API_REPLACEMENT | OTHER | OTHER | NEEDS_WORK | CLASSIFICATION_MISMATCH |
-| CVE-2023-45777 | OTHER | PRECONDITION_ADDITION | PRECONDITION_ADDITION | NEEDS_WORK | CLASSIFICATION_MISMATCH, EXTRA_COMMIT_UNCHECKED |
-| CVE-2025-48549 | OTHER | API_REPLACEMENT | API_REPLACEMENT (테스트 제외 시 OTHER) | NEEDS_WORK | CLASSIFICATION_MISMATCH |
+| CVE-2023-45777 | **PRECONDITION_ADDITION** (#57, 이전 OTHER) | PRECONDITION_ADDITION | PRECONDITION_ADDITION | NEEDS_WORK | EXTRA_COMMIT_UNCHECKED |
+| CVE-2025-48549 | OTHER | API_REPLACEMENT | **OTHER** | NEEDS_WORK | NEEDS_FETCH |
 | CVE-2024-49740 | PRECONDITION_ADDITION | PRECONDITION_ADDITION | PRECONDITION_ADDITION | NEEDS_WORK | MULTI_REPO |
-| CVE-2023-21113 | OTHER | OTHER | OTHER | NEEDS_WORK | MULTI_REPO, COMMIT_CHOICE |
-| CVE-2023-21244 | OTHER | OTHER | OTHER | NEEDS_WORK | COMMIT_CHAIN |
+| CVE-2023-21113 | OTHER | OTHER | OTHER | NEEDS_WORK | MULTI_REPO |
+| CVE-2023-21244 | OTHER | OTHER | OTHER | NEEDS_WORK | NEEDS_FETCH |
 | CVE-2022-20448 | GUARD_ADDITION | OTHER | OTHER | HISTORICAL | OUT_OF_RANGE |
 | CVE-2021-0922 | OTHER | API_REPLACEMENT | API_REPLACEMENT | HISTORICAL | OUT_OF_RANGE |
 | CVE-2021-0327 | OTHER | OTHER | OTHER | HISTORICAL | OUT_OF_RANGE |
 
-테스트 파일이 있는 3건은 포함·제외를 둘 다 돌렸다: CVE-2025-48549 만 결과가 달라지고(포함 API_REPLACEMENT / 제외 OTHER), CVE-2023-21244·CVE-2022-20448 은 같다. CVE-2025-48549 의 커밋별 결과는 `acbd37d2` OTHER, `00344da6` API_REPLACEMENT(테스트 포함), `20e363e2` OTHER 로 1주차와 같다.
+테스트 파일이 있는 3건 중 테스트를 빼서 결과가 달라진 것은 CVE-2025-48549 뿐이다(포함 API_REPLACEMENT → 제외 OTHER). CVE-2023-21244·CVE-2022-20448 은 같다. CVE-2025-48549 의 커밋별 결과는 `acbd37d2` OTHER, `00344da6` OTHER(테스트 포함 시 API_REPLACEMENT), `20e363e2` OTHER 다.
 
 ## 패치 유형별 대표 사례
 
 | 패치 유형 | READY | NEEDS_WORK |
 | --- | --- | --- |
 | `GUARD_ADDITION` | CVE-2023-40105, CVE-2024-0037, CVE-2023-40094 | - |
-| `PRECONDITION_ADDITION` | CVE-2023-40111, CVE-2025-0086 | CVE-2024-49740 (다중 저장소) |
+| `PRECONDITION_ADDITION` | CVE-2023-40111, CVE-2025-0086 | CVE-2024-49740 (다중 저장소), CVE-2023-45777 (추가 커밋 미확인) |
 | `API_REPLACEMENT` | CVE-2023-40109 | CVE-2024-31318 (분류 불일치) |
-| `OTHER` | - | CVE-2023-21113, CVE-2023-21244, CVE-2023-45777, CVE-2025-48549 |
+| `OTHER` | - | CVE-2023-21113, CVE-2023-21244, CVE-2025-48549 |
 
-`OTHER` 는 수동 분류 기준이다 (CVE-2023-45777·CVE-2025-48549 는 분류기와 다름).
+수동 분류 기준이다. `OTHER` 는 맞는 템플릿이 없다.
 
 ## READY 수동 정답 위치 (`manual_answer`)
 
@@ -84,11 +85,11 @@
 | CVE | 상태 | 사유 | 내용 |
 | --- | --- | --- | --- |
 | CVE-2024-31318 | NEEDS_WORK | CLASSIFICATION_MISMATCH | 호출 교체가 아니라 오버라이드 메서드 교체(`onShellCommand` → `handleShellCommand`). 분류기 OTHER |
-| CVE-2023-45777 | NEEDS_WORK | CLASSIFICATION_MISMATCH, EXTRA_COMMIT_UNCHECKED | 타입 지정 호출 → 비지정 + 정확한 클래스 비교 추가. 분류기는 조기 종료 조건만 보고 PRECONDITION. 추가 커밋 `f4644b55` 미확인 |
-| CVE-2025-48549 | NEEDS_WORK | CLASSIFICATION_MISMATCH | Java 커밋 3개 합친 패치. 테스트 파일 포함 여부에 따라 분류기 결과가 다름 |
+| CVE-2023-45777 | NEEDS_WORK | EXTRA_COMMIT_UNCHECKED | 타입 지정 호출 → 비지정 + 정확한 클래스 비교 추가. #57 Q2 로 PRECONDITION_ADDITION 확정. 추가 커밋 `f4644b55` 미확인 |
+| CVE-2025-48549 | NEEDS_WORK | NEEDS_FETCH | Java 커밋 3개 합친 패치. 테스트 제외로 분류 일치(OTHER). 소스 미확보, 받을 범위(커밋 3개)도 그때 정함 |
 | CVE-2024-49740 | NEEDS_WORK | MULTI_REPO | `packages/services/Telephony` 커밋 `b1ab472f` 미확인 |
-| CVE-2023-21113 | NEEDS_WORK | MULTI_REPO, COMMIT_CHOICE | 커밋이 build/soong · frameworks/base · prebuilts 에 걸침. Notion `922e52bc` / CVE 레코드 `17dd1124` 중 선택 필요 |
-| CVE-2023-21244 | NEEDS_WORK | COMMIT_CHAIN | 최초 수정 `3a448067`(원본 `43b17113` 의 cherry-pick, 같은 Change-Id) → `43b17113` 를 되돌린 revert `20aedba4` → 같은 Bug 를 다른 Change-Id 로 다시 고친 `5a3d0c13` |
+| CVE-2023-21113 | NEEDS_WORK | MULTI_REPO | 커밋이 build/soong · frameworks/base · prebuilts 에 걸침. 대표 커밋은 #57 Q3 로 CVE 레코드 `17dd1124` 확정 (Notion `922e52bc` 는 같은 버그의 다른 구현) |
+| CVE-2023-21244 | NEEDS_WORK | NEEDS_FETCH | 대표 커밋은 #57 Q3 로 재적용본 `5a3d0c13` 확정 (최초 수정 `3a448067` 은 원본 `43b17113` 의 cherry-pick, revert `20aedba4` 는 `43b17113` 를 되돌림). 소스 미확보 |
 | CVE-2022-20448 | HISTORICAL | OUT_OF_RANGE | 2022-11 공지. 수동 GUARD / 분류기 OTHER (상태에는 영향 없음) |
 | CVE-2021-0922 | HISTORICAL | OUT_OF_RANGE | 2021-11 공지. 수동 OTHER / 분류기 API_REPLACEMENT (상태에는 영향 없음) |
 | CVE-2021-0327 | HISTORICAL | OUT_OF_RANGE | 2021-02 공지 |
@@ -104,23 +105,30 @@
 | 소스 확보 커버리지 | 3/3 | 3/3 | READY 사례의 전·후 소스까지 확보한 유형 수 ÷ 3 |
 | 사용 가능 CVE 비율 | 5/17 (29%) | 6/17 (35%) | 조사 CVE 17건(중복 제외). Notion 10건만: 2/10 → 3/10 |
 | 제외 사유 분포 | NATIVE_CODE 2 · NO_PUBLIC_COMMIT 1 | 같음 | CVE-2025-48549 는 frameworks/av 커밋 2개만 부분 제외 |
-| 보류 사유 분포 | - | CLASSIFICATION_MISMATCH 3 · MULTI_REPO 2 · COMMIT_CHAIN 1 · COMMIT_CHOICE 1 · EXTRA_COMMIT_UNCHECKED 1 · OUT_OF_RANGE 3 | 한 건에 사유가 2개인 경우 각각 셈 (NEEDS_WORK 6건·HISTORICAL 3건) |
-| 수동 분류 vs 분류기 일치 | 9/15 | 10/15 | 불일치 5건: NEEDS_WORK 3건, HISTORICAL 2건 |
+| 보류 사유 분포 | - | CLASSIFICATION_MISMATCH 1 · MULTI_REPO 2 · NEEDS_FETCH 2 · EXTRA_COMMIT_UNCHECKED 1 · OUT_OF_RANGE 3 | NEEDS_WORK 6건·HISTORICAL 3건, 지금은 한 건에 사유 1개 |
+| 수동 분류 vs 분류기 일치 | 9/15 | 12/15 | 불일치 3건: NEEDS_WORK 1건(CVE-2024-31318), HISTORICAL 2건 |
 
-## 팀 결정이 남은 것
+## 팀 결정
 
-PR 논의사항에서 정한다. 결정되면 이 문서와 `cve_inventory.json` 의 `pending` 을 갱신한다.
+**#57 에서 정한 것 (12/5 반영)**
 
-1. 분류 불일치 NEEDS_WORK 3건 (CVE-2024-31318 · CVE-2023-45777 · CVE-2025-48549)
-2. 분류 불일치 HISTORICAL 2건 (CVE-2022-20448 · CVE-2021-0922) - 상태에는 영향 없음
-3. 분류기 입력의 테스트 파일 포함 여부 (CVE-2025-48549 만 결과가 달라짐)
-4. CVE-2023-21244 대표 커밋, CVE-2023-21113 대체 기준선 커밋
-5. CVE-2024-0037 공지 시점 (아래 메모)
-6. 수동 정답 위치 3건(CVE-2023-40094·40111·40109)을 `baselines/ground_truth.json` 으로 옮길지
+| 질문 | 결정 |
+| --- | --- |
+| Q1 | CVE-2025-0086 은 READY 데이터로만 쓰고, 대표 회귀 세트는 5건 유지 |
+| Q2 | CVE-2023-45777 수동 분류 → PRECONDITION_ADDITION · 분류기 입력에서 테스트 파일 제외 · HISTORICAL 2건은 불일치 기록만 유지 |
+| Q3 | CVE-2023-21244 `5a3d0c13`, CVE-2023-21113 `17dd1124` |
+| Q4 | CVE-2024-0037 의 ASB·NVD 날짜는 그대로 두고, 회고 기준을 커밋 반영일(`retro_cutoff_at`)로 따로 기록 (아래 메모) |
+| Q5 | 수동 정답 위치는 `manual_answer` 에 유지, `ground_truth.json` 통합은 #40 기준선 합의 때 |
+
+**남은 것** (`cve_inventory.json` 의 `pending`)
+
+1. CVE-2024-31318 분류 - 현아 ① OTHER / 나연 ② API_REPLACEMENT 유지. 두 의견을 합친 ③(API_REPLACEMENT 유지 + 보류 사유를 "분류기 미지원 형태"로) 의견 대기
+2. `NEEDS_FETCH` 2건처럼 템플릿이 없는 OTHER 건의 소스 확보·READY 기준 - 예외 처리를 다룰 때 함께 정함 (`docs/final-demo.md` §2 범위 밖·예외 처리)
+3. 수동 정답 위치의 `ground_truth.json` 통합 - #40 기준선 정답 합의 때
 
 ## 메모
 
-- **CVE-2024-0037 공지 시점 불일치 (2주차 확인):** CVE 레코드(NVD)는 2024-02-01 공지와 커밋 `55fc00a0`(2023-12-06 UTC 커밋)을 참조하지만, ASB 2024-02-01 공지 표(Framework)에는 이 CVE 가 없다. ASB 2025-02-01 공지 Framework 표와 OSV(`ASB-A-292104015`)에는 있고, OSV 참조 커밋 `2d1d69e1` 은 `55fc00a0` 와 Change-Id(`I48879174…`)가 같은 다른 브랜치 커밋이다(2024-12-12 UTC 커밋, `SaveUi.java` 변경 없음). 같은 커밋의 다른 Bug `A-286235483` 은 CVE-2023-40122(ASB 2025-02-01)다. 대표 회고 검증은 "CVE-2024-0037(2024-02)로 규칙 생성 → 이후 고쳐진 3곳"인데, 회고 대상 CVE-2024-43082 는 OSV 기준 2024-11-01 공지라 2025-02 를 기준으로 하면 0037 보다 먼저 공개된다. 인벤토리 `bulletin` 은 1주차 값(2024-02)을 그대로 두고 `advisory` 에 두 값을 모두 기록했다.
+- **CVE-2024-0037 공지 시점 불일치 (2주차 확인):** CVE 레코드(NVD)는 2024-02-01 공지와 커밋 `55fc00a0`(2023-12-06 UTC 커밋)을 참조하지만, ASB 2024-02-01 공지 표(Framework)에는 이 CVE 가 없다. ASB 2025-02-01 공지 Framework 표와 OSV(`ASB-A-292104015`)에는 있고, OSV 참조 커밋 `2d1d69e1` 은 `55fc00a0` 와 Change-Id(`I48879174…`)가 같은 다른 브랜치 커밋이다(2024-12-12 UTC 커밋, `SaveUi.java` 변경 없음). 같은 커밋의 다른 Bug `A-286235483` 은 CVE-2023-40122(ASB 2025-02-01)다. 대표 회고 검증은 "CVE-2024-0037(2024-02)로 규칙 생성 → 이후 고쳐진 3곳"인데, 회고 대상 CVE-2024-43082 는 OSV 기준 2024-11-01 공지라 2025-02 를 기준으로 하면 0037 보다 먼저 공개된다. 인벤토리 `bulletin` 은 1주차 값(2024-02)을 그대로 두고 `advisory` 에 두 값을 모두 기록했다. #57 Q4 합의(③)에 따라 회고 기준은 `advisory.retro_cutoff_at` = `55fc00a0` 커밋 반영일 2023-12-06T22:44:03Z 로 따로 기록했다. 작성일(2023-09-12)이 아니라 반영일을 쓴 이유: 회고 대상 CVE-2024-0053 커밋 `74b03835` 는 작성일 2023-07-17·반영일 2024-01-11 이라, 작성일 기준이면 0053 이 0037 보다 앞선다. `patch_public_at` 은 CVE 레코드가 참조한 공지 2024-02-01 이고, AOSP 실제 공개일을 직접 확인한 자료는 없다.
 - **CVE-2025-48549 (11/28 #44 리뷰 반영):** CVE 레코드 커밋 5개 중 frameworks/av 2개(C++)만 제외하고, frameworks/base Java 커밋 3개(`acbd37d2`·`00344da6`·`20e363e2`)를 따로 분류했다. 수동 분류는 세 커밋 모두 OTHER.
 - **CVE-2023-40094·40105 커밋 불일치는 문제 아님:** Notion 커밋과 CVE 레코드 커밋이 같은 Change-Id 로 묶이는 브랜치별 커밋이다 (design v2.4 L6 `group_by_change_id` 대상).
 - **CVE-2023-40109** 의 부모 커밋은 기준선 CVE-2023-40105 패치 커밋(`935eb5ed`)이다.

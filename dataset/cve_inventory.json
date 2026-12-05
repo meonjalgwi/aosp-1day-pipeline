@@ -1,9 +1,9 @@
 {
   "schema_version": "0.1",
   "status": "draft",
-  "updated_at": "2026-12-04",
+  "updated_at": "2026-12-05",
   "owner": "A 조서진 (seojinn0713)",
-  "description": "1주차 A(#37) CVE 인벤토리, 2주차 A(#40)에서 상태·보류 사유·공지 메타데이터 정리. patch 객체는 1주차 공통 형식과 같은 필드. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인.",
+  "description": "1주차 A(#37) CVE 인벤토리, 2주차 A(#40)에서 상태·수동 정답 위치·보류 사유·공지 메타데이터 정리(#57 논의 결과 반영). patch 객체는 1주차 공통 형식과 같은 필드. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인.",
   "status_values": {
     "READY": "규칙 생성에 바로 사용 가능 (수동·분류기 분류 일치 + sources/<CVE>/ 에 전·후 소스 있음)",
     "NEEDS_WORK": "추가 확인 후 사용",
@@ -11,10 +11,9 @@
     "EXCLUDED": "지원 대상 밖 → excluded_cases.json"
   },
   "pending": [
-    "분류 불일치 3건(CVE-2024-31318·CVE-2023-45777·CVE-2025-48549) 확정 - 2주차 A 데이터셋 PR 논의사항(Q1~Q5)",
-    "CVE-2023-21244 대표 커밋, CVE-2023-21113 대체 기준선 커밋, 분류기 입력의 테스트 파일 포함 여부 - 2주차 A 데이터셋 PR 논의사항(Q1~Q5)",
-    "CVE-2024-0037 공지 시점(NVD 2024-02 / ASB 2025-02 목록) - 회고 검증(M11) 시간 순서에 영향, 2주차 A 데이터셋 PR 논의사항(Q1~Q5)",
-    "수동 정답 위치(manual_answer) 3건을 baselines/ground_truth.json 으로 옮길지 - 2주차 A 데이터셋 PR 논의사항(Q1~Q5)"
+    "CVE-2024-31318 분류 (현아 ① OTHER / 나연 ② API_REPLACEMENT 유지, 두 의견을 합친 ③ 'API_REPLACEMENT 유지 + 보류 사유를 분류기 미지원 형태로' 의견 대기) - #57",
+    "NEEDS_FETCH 건(CVE-2023-21244·CVE-2025-48549)처럼 템플릿이 없는 OTHER 건의 소스 확보·READY 기준 - 예외 처리 논의 때 (#57, docs/final-demo.md §2)",
+    "수동 정답 위치(manual_answer)를 baselines/ground_truth.json 형식으로 통합할지 - #40 기준선 정답 합의 때 (#57 Q5)"
   ],
   "cases": [
     {
@@ -134,7 +133,11 @@
           "https://nvd.nist.gov/vuln/detail/CVE-2024-0037"
         ],
         "nvd_bulletin": "2024-02-01",
-        "note": "공지 시점 불일치: CVE 레코드(NVD)는 2024-02-01 공지와 커밋 55fc00a0 를 참조하지만 ASB 2024-02-01 공지 표에는 없고, ASB 2025-02-01 Framework 표와 OSV(ASB-A-292104015)에 있음. OSV 참조 커밋 2d1d69e1 은 55fc00a0 와 Change-Id 가 같은 다른 브랜치 커밋(2024-12-12 UTC 커밋, SaveUi.java 변경 없음). 같은 커밋의 다른 Bug A-286235483 은 CVE-2023-40122(ASB 2025-02-01). bulletin 필드는 1주차 값(2024-02) 그대로 두고 팀 결정 대기"
+        "note": "공지 시점 불일치: CVE 레코드(NVD)는 2024-02-01 공지와 커밋 55fc00a0 를 참조하지만 ASB 2024-02-01 공지 표에는 없고, ASB 2025-02-01 Framework 표와 OSV(ASB-A-292104015)에 있음. OSV 참조 커밋 2d1d69e1 은 55fc00a0 와 Change-Id 가 같은 다른 브랜치 커밋(2024-12-12 UTC 커밋, SaveUi.java 변경 없음). 같은 커밋의 다른 Bug A-286235483 은 CVE-2023-40122(ASB 2025-02-01). bulletin 필드는 1주차 값(2024-02) 그대로 두고, 회고 기준은 #57 Q4 합의(③)대로 retro_cutoff_* 에 따로 기록",
+        "patch_public_at": "2024-02-01",
+        "patch_public_at_source": "CVE 레코드(NVD)가 참조한 ASB 2024-02-01 공지. ASB 공지 표에는 2025-02-01 에 있음. AOSP 에 실제 공개된 날짜를 직접 확인한 자료는 없음",
+        "retro_cutoff_at": "2023-12-06T22:44:03+00:00",
+        "retro_cutoff_basis": "커밋 반영일(committed_at) 기준 (#57 Q4 ③). 대상 커밋 55fc00a0 (sources/CVE-2024-0037/source.json 의 committed_at). 작성일(authored_at 2023-09-12)은 쓰지 않음: 회고 대상 CVE-2024-0053 커밋 74b03835 는 작성일 2023-07-17·반영일 2024-01-11 이라, 작성일 기준이면 0053 이 0037 보다 앞섬"
       }
     },
     {
@@ -313,7 +316,7 @@
         ],
         "non_method_changes": [],
         "detection_locations": null,
-        "notes": "대표 회귀 세트(#40 대표 CVE 5건) 밖이라 탐지 위치는 비워 둠. 회귀 세트에 넣기로 하면(2주차 A 데이터셋 PR Q1) 작성"
+        "notes": "대표 회귀 세트(#40 대표 CVE 5건) 밖이라 탐지 위치는 비워 둠 (#57 Q1 합의: 0086 은 READY 데이터로만 쓰고 회귀 세트는 5건 유지)"
       },
       "advisory": {
         "bulletin": "2025-03-01",
@@ -482,7 +485,7 @@
         "support_status": "NEEDS_WORK",
         "exclude_reason": ""
       },
-      "pattern_type": "OTHER",
+      "pattern_type": "PRECONDITION_ADDITION",
       "guard_type": null,
       "language": "Java",
       "bulletin": "2023-12",
@@ -494,12 +497,11 @@
       ],
       "unsafe_api": "Bundle.getParcelable(KEY_INTENT, Intent.class)",
       "safe_api": "getParcelable(KEY_INTENT) + intent.getClass() != Intent.class 이면 false",
-      "notes": "API 교체 + 검사 추가가 섞임(타입 지정 → 비지정으로 바꾸고 정확한 클래스 비교 추가). 분류 규칙상 OTHER 로 두고 API_REPLACEMENT 2번째 사례로 쓸지 팀 판단 필요. 추가 커밋 f4644b55 미확인",
+      "notes": "API 교체 + 검사 추가가 섞임(타입 지정 → 비지정으로 바꾸고 정확한 클래스 비교 추가). 분류 규칙상 OTHER 로 두고 API_REPLACEMENT 2번째 사례로 쓸지 팀 판단 필요. 추가 커밋 f4644b55 미확인 / [12/5 #57 Q2] 팀 합의로 수동 분류 OTHER → PRECONDITION_ADDITION (분류기와 일치). 추가 커밋 f4644b55 확인 전까지 NEEDS_WORK",
       "notion_candidate": false,
       "classifier_pattern_type": "PRECONDITION_ADDITION",
-      "pattern_type_agrees": false,
+      "pattern_type_agrees": true,
       "hold_reasons": [
-        "CLASSIFICATION_MISMATCH",
         "EXTRA_COMMIT_UNCHECKED"
       ]
     },
@@ -526,7 +528,7 @@
       "changed_methods": [
         "AttributionSource(Parcel) 생성자 (modified)"
       ],
-      "notes": "CVE 레코드 커밋 3개가 build/soong · frameworks/base · prebuilts/module_sdk/Wifi 에 걸침(다중 저장소). frameworks/base 수정은 Binder.isDirectlyHandlingTransaction() 이 아니면 UID/PID 를 지우는 BINDER_IDENTITY 처리라, Guard 사전 규칙(BINDER_IDENTITY 만 추가 → Guard 추가 아님)상 OTHER. 기존 Baseline → Development 데이터 겸 대체 기준선 유지",
+      "notes": "CVE 레코드 커밋 3개가 build/soong · frameworks/base · prebuilts/module_sdk/Wifi 에 걸침(다중 저장소). frameworks/base 수정은 Binder.isDirectlyHandlingTransaction() 이 아니면 UID/PID 를 지우는 BINDER_IDENTITY 처리라, Guard 사전 규칙(BINDER_IDENTITY 만 추가 → Guard 추가 아님)상 OTHER. 기존 Baseline → Development 데이터 겸 대체 기준선 유지 / [12/5 #57 Q3] 대표 커밋을 CVE 레코드 커밋 17dd1124 로 확정 (COMMIT_CHOICE 해소). 다중 저장소 확인은 남음",
       "notion_commit": {
         "commit": "922e52bc3d2a6576cc3e45268dfc3ecd3550f45f",
         "parent": "d2b13f41420379e489eedcfe6983f726f75d3b10",
@@ -535,8 +537,7 @@
       "classifier_pattern_type": "OTHER",
       "pattern_type_agrees": true,
       "hold_reasons": [
-        "MULTI_REPO",
-        "COMMIT_CHOICE"
+        "MULTI_REPO"
       ]
     },
     {
@@ -742,14 +743,14 @@
         "original": "3a448067ac9ebdf669951e90678c2daa592a81d3",
         "revert": "20aedba4998373addc2befcc455a118585559fef"
       },
-      "notes": "CVE 레코드 커밋 3개 = 최초 수정(3a448067) → revert(20aedba4) → 재적용(5a3d0c13). 대표 커밋은 재적용본. 수정은 EXTRA_REMOTE_INPUT_HISTORY_ITEMS 의 URI 를 visitUris 방문 대상에 추가한 것. 체인 처리 방식 팀 결정 필요 (2주차 확인: 3a448067 은 43b17113 의 cherry-pick(Change-Id I848545f7…), 20aedba4 는 43b17113 를 되돌린 revert(b/289223315 회귀), 5a3d0c13 은 같은 Bug 276729064 를 다른 Change-Id(I7053ca59…)로 다시 고친 커밋)",
+      "notes": "CVE 레코드 커밋 3개 = 최초 수정(3a448067) → revert(20aedba4) → 재적용(5a3d0c13). 대표 커밋은 재적용본. 수정은 EXTRA_REMOTE_INPUT_HISTORY_ITEMS 의 URI 를 visitUris 방문 대상에 추가한 것. 체인 처리 방식 팀 결정 필요 (2주차 확인: 3a448067 은 43b17113 의 cherry-pick(Change-Id I848545f7…), 20aedba4 는 43b17113 를 되돌린 revert(b/289223315 회귀), 5a3d0c13 은 같은 Bug 276729064 를 다른 Change-Id(I7053ca59…)로 다시 고친 커밋) / [12/5 #57 Q3] 대표 커밋을 재적용본 5a3d0c13 으로 확정 (COMMIT_CHAIN 해소). 템플릿이 없는 OTHER 이고 sources/ 미확보라 NEEDS_FETCH",
       "notion_commit": {
         "check": "B담당 정리(조서진 Notion 내용) 커밋과 동일"
       },
       "classifier_pattern_type": "OTHER",
       "pattern_type_agrees": true,
       "hold_reasons": [
-        "COMMIT_CHAIN"
+        "NEEDS_FETCH"
       ]
     },
     {
@@ -776,7 +777,7 @@
       "changed_methods": [
         "NotificationManagerService.buzzBeepBlinkLocked (modified)"
       ],
-      "notes": "범위(2023~2025) 밖. CVE 레코드에 커밋 링크는 없고 Notion 커밋 a367c0a1 이 diff 상 맞음(isNotificationForCurrentUser 조건 추가 = CROSS_USER). 회고·라이브러리 참고용",
+      "notes": "범위(2023~2025) 밖. CVE 레코드에 커밋 링크는 없고 Notion 커밋 a367c0a1 이 diff 상 맞음(isNotificationForCurrentUser 조건 추가 = CROSS_USER). 회고·라이브러리 참고용 / [12/5 #57 Q2] HISTORICAL 이라 분류 불일치는 기록만 유지 (팀 합의)",
       "notion_commit": {
         "check": "B담당 정리(조서진 Notion 내용) 커밋과 동일"
       },
@@ -812,7 +813,7 @@
         "CrossProfileAppsServiceImpl.sendCanInteractAcrossProfilesChangedBroadcast (modified)",
         "CrossProfileAppsServiceImpl.appDeclaresCrossProfileAttribute (modified)"
       ],
-      "notes": "범위(2023~2025) 밖. CVE 레코드에 커밋 링크 없음. Notion 커밋 be1752c1 은 setMode(op, uid, pkg) → setUidMode(op, uid) 교체 + 리팩터링 혼합",
+      "notes": "범위(2023~2025) 밖. CVE 레코드에 커밋 링크 없음. Notion 커밋 be1752c1 은 setMode(op, uid, pkg) → setUidMode(op, uid) 교체 + 리팩터링 혼합 / [12/5 #57 Q2] HISTORICAL 이라 분류 불일치는 기록만 유지 (팀 합의)",
       "notion_commit": {
         "check": "B담당 정리(조서진 Notion 내용) 커밋과 동일"
       },
@@ -875,7 +876,7 @@
             "packages/SystemUI/tests/src/com/android/systemui/appops/AppOpsControllerTest.java"
           ],
           "pattern_type": "OTHER",
-          "classifier_pattern_type": "API_REPLACEMENT (테스트 파일 제외 시 OTHER)",
+          "classifier_pattern_type": "OTHER (테스트 제외, 포함 시 API_REPLACEMENT)",
           "summary": "SystemUI 마이크 표시 숨김 조건을 isAnyRecordingPausedLocked → isAllRecordingPausedLocked 로 바꿈 (하나라도 무음 → 전부 무음). 분류기는 AppOpsControllerTest.java 를 포함하면 테스트 메서드 때문에 API_REPLACEMENT, 제외하면 OTHER"
         },
         {
@@ -891,12 +892,12 @@
           "summary": "performOpTransaction 의 사전 확인(preflight)에서 skipProxyOperation 이고 singleReceiverFromDatasource 가 아니면 첫 단계 확인을 건너뜀 (데이터 전달 경로와 판정 일치, 조건 변경)"
         }
       ],
-      "classifier_pattern_type": "API_REPLACEMENT",
-      "pattern_type_agrees": false,
-      "notes": "[11/28 #44 리뷰 반영] CVE 레코드 커밋 5개 중 frameworks/av 2개(C++)는 excluded_cases.json 에 두고, frameworks/base Java 커밋 3개를 따로 분류. 세 커밋 모두 같은 Bug(293603271, 325912429)로 연달아 들어간 수정이며 검사 추가형이 아니라 상태 정리·조건 변경이라 수동 분류는 OTHER. 분류기는 테스트 포함 시 API_REPLACEMENT 라 불일치(팀 결정 항목). 대표 커밋은 첫 커밋(acbd37d2)",
-      "classifier_note": "커밋 3개를 합친 패치(8b660e88 → 20e363e2)에 테스트 파일까지 넣으면 API_REPLACEMENT, AppOpsControllerTest.java 를 빼면 OTHER. 다른 항목과 같은 입력 규칙(테스트 포함)에 따라 API_REPLACEMENT 로 기록",
+      "classifier_pattern_type": "OTHER",
+      "pattern_type_agrees": true,
+      "notes": "[11/28 #44 리뷰 반영] CVE 레코드 커밋 5개 중 frameworks/av 2개(C++)는 excluded_cases.json 에 두고, frameworks/base Java 커밋 3개를 따로 분류. 세 커밋 모두 같은 Bug(293603271, 325912429)로 연달아 들어간 수정이며 검사 추가형이 아니라 상태 정리·조건 변경이라 수동 분류는 OTHER. 분류기는 테스트 포함 시 API_REPLACEMENT 라 불일치(팀 결정 항목). 대표 커밋은 첫 커밋(acbd37d2) / [12/5 #57 Q2] 테스트 파일 제외로 분류 일치. 템플릿이 없는 OTHER 이고 sources/ 미확보라 NEEDS_FETCH (커밋 3개라 소스 범위도 그때 정함)",
+      "classifier_note": "#57 Q2 합의로 분류기 입력에서 테스트 파일 제외 → 커밋 3개를 합친 패치(8b660e88 → 20e363e2) OTHER, 수동 분류와 일치. (이전 기록: 테스트 포함 시 API_REPLACEMENT)",
       "hold_reasons": [
-        "CLASSIFICATION_MISMATCH"
+        "NEEDS_FETCH"
       ]
     }
   ],
@@ -904,27 +905,29 @@
   "field_notes": {
     "pattern_type": "A(조서진)가 diff 를 보고 붙인 수동 분류. 팀 합의 전 초안",
     "classifier_pattern_type": "B 추출기(위 classifier.commit)를 같은 전·후 소스에 돌린 결과",
-    "pattern_type_agrees": "false 인 건은 주말 점검에서 팀이 확정",
+    "pattern_type_agrees": "false 인 건은 팀이 확정 (2주차는 #57 논의)",
     "sources": "전·후 원본 소스 폴더. READY 는 모두 있어야 함 (sources/verify_sources.py 로 해시 확인)",
     "hold_reasons": "NEEDS_WORK·HISTORICAL 인 이유 (hold_reason_codes). READY·EXCLUDED 는 없음. EXCLUDED 사유는 excluded_cases.json 의 exclude_reason",
     "advisory": "READY 건의 공지 정보 (schemas.CveRecord 의 bulletin·bulletin_url·severity·type·component·affected_versions 와 같은 이름). 값은 ASB 공지 표 기준이고(affected_versions 는 'Updated AOSP versions'), OSV(ASB-A-<bug>) 와 Bug·공지일·대상 버전을 대조함. OSV 는 -next 브랜치를 더 적고, type·severity 는 ASB 표에만 있음",
-    "manual_answer": "READY 건의 수동 정답 위치(파일·메서드·줄, #40 A). 형식과 필드 이름은 baselines/ground_truth.json 의 manual.changed_methods·non_method_changes·detection_locations 를 따르고, 검사 추가형·API 교체형의 added_conditions·replaced_calls 는 추출기(analysis.changes) 필드 이름을 쓴다. 줄 번호는 sources/<CVE>/{before,after}/ 원본 기준(메서드 범위는 앞 주석·어노테이션 포함, 추출기와 같은 기준). 기준선 2건은 ground_truth.json 을 가리킨다. ground_truth.json 과 같이 팀 합의 전 초안(#40 기준선 정답 합의)"
+    "manual_answer": "READY 건의 수동 정답 위치(파일·메서드·줄, #40 A). 형식과 필드 이름은 baselines/ground_truth.json 의 manual.changed_methods·non_method_changes·detection_locations 를 따르고, 검사 추가형·API 교체형의 added_conditions·replaced_calls 는 추출기(analysis.changes) 필드 이름을 쓴다. 줄 번호는 sources/<CVE>/{before,after}/ 원본 기준(메서드 범위는 앞 주석·어노테이션 포함, 추출기와 같은 기준). 기준선 2건은 ground_truth.json 을 가리킨다. ground_truth.json 과 같이 팀 합의 전 초안(#40 기준선 정답 합의)",
+    "retro": "회고 검증(M11) 시간 기준 (#57 Q4). advisory 의 공지일은 그대로 두고 따로 기록. retro_cutoff_at 은 커밋 반영일(committed_at) 기준이며 작성일(authored_at)이 아님"
   },
   "classifier": {
     "tool": "aosp1day extract (main)",
-    "commit": "ad7547c",
-    "rechecked_at": "2026-12-04",
-    "previous": "637af28 (1주차, PR #35 브랜치). bc9a751 에서도 같았음",
-    "input": "패치가 바꾼 Java 파일 전체 (테스트 파일 포함 여부가 결과에 영향을 준 경우는 notes 에 기록)",
-    "recheck_result": "15건 다시 분류: CVE-2025-0086 만 OTHER → PRECONDITION_ADDITION (#48 메서드 구분 수정), 나머지 14건은 1주차와 같음. 입력 원본은 같은 커밋 해시의 AOSP 미러 파일 (READY 5건은 sources/ 와 바이트 동일 확인)"
+    "commit": "edd3b33",
+    "rechecked_at": "2026-12-05",
+    "previous": "ad7547c (2주차 첫 재분류, 테스트 포함 입력) / 637af28 (1주차, PR #35 브랜치). bc9a751 에서도 같았음",
+    "input": "패치가 바꾼 Java 파일 중 테스트 파일을 뺀 것 (#57 Q2 합의: 경로에 /tests/ 가 있거나 *Test.java 인 파일 제외). 1주차·2주차 첫 재분류는 테스트 포함",
+    "recheck_result": "15건을 테스트 제외 입력으로 다시 분류: CVE-2025-48549 만 API_REPLACEMENT → OTHER (합친 패치·00344da6 단독 모두), 나머지 14건은 ad7547c 결과와 같음 (테스트가 있는 CVE-2023-21244·CVE-2022-20448 도 결과 같음). 입력 원본은 같은 커밋 해시의 AOSP 미러 파일"
   },
   "status_rule": "① 수동 분류와 분류기 결과가 다르면 팀이 확정할 때까지 NEEDS_WORK (#44 리뷰, 나연) ② READY 는 sources/<CVE>/ 에 전·후 소스가 있어야 함. 소스가 없으면 확보 전까지 NEEDS_WORK (#44 리뷰, 현아)",
   "hold_reason_codes": {
     "CLASSIFICATION_MISMATCH": "수동 분류와 분류기 결과가 달라 팀 확정 대기 (status_rule ①)",
     "MULTI_REPO": "수정 커밋이 여러 저장소에 걸쳐 있어 나머지 커밋 확인 필요",
-    "COMMIT_CHAIN": "수정·revert·재적용 체인이라 대표 커밋 결정 필요",
-    "COMMIT_CHOICE": "같은 버그에 다른 구현 커밋이 있어 어느 것을 쓸지 결정 필요",
+    "COMMIT_CHAIN": "수정·revert·재적용 체인이라 대표 커밋 결정 필요 (#57 Q3 로 CVE-2023-21244 해소, 현재 해당 없음)",
+    "COMMIT_CHOICE": "같은 버그에 다른 구현 커밋이 있어 어느 것을 쓸지 결정 필요 (#57 Q3 로 CVE-2023-21113 해소, 현재 해당 없음)",
     "EXTRA_COMMIT_UNCHECKED": "관련 추가 커밋을 아직 확인하지 않음",
-    "OUT_OF_RANGE": "분석 범위(ASB 2023~2025) 밖 - HISTORICAL 참고용"
+    "OUT_OF_RANGE": "분석 범위(ASB 2023~2025) 밖 - HISTORICAL 참고용",
+    "NEEDS_FETCH": "분류는 확정됐지만 sources/ 에 전·후 소스가 없음 (status_rule ②). 템플릿이 없는 OTHER 건이라 소스를 받을지·READY 로 볼지는 예외 처리 논의 때 정함 (#57)"
   }
 }

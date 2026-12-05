@@ -154,3 +154,25 @@ def test_regression_set_matches_manual_answer(cve, tmp_path):
     actual = {(h.file, h.method, h.line) for h in result.before.hits if h.target_id}
     assert actual == expected
     assert result.after.target_hits == 0
+
+
+# --- #57 논의 반영 ------------------------------------------------------------
+
+def test_needs_fetch_means_agreed_but_no_sources():
+    """NEEDS_FETCH: 분류는 확정(일치)됐지만 sources/ 에 전·후 소스가 없는 건."""
+    found = [cve for cve, c in CASES.items() if "NEEDS_FETCH" in (c.get("hold_reasons") or [])]
+    assert found
+    for cve in found:
+        c = CASES[cve]
+        assert c["patch"]["support_status"] == "NEEDS_WORK"
+        assert c["pattern_type_agrees"] is True
+        assert not (ROOT / "sources" / cve).exists()
+
+
+def test_retro_cutoff_is_commit_date_of_source():
+    """CVE-2024-0037 회고 기준 = sources/ 커밋의 반영일(committed_at), 작성일이 아님 (#57 Q4)."""
+    a = CASES["CVE-2024-0037"]["advisory"]
+    src = json.loads((ROOT / "sources" / "CVE-2024-0037" / "source.json").read_text(encoding="utf-8"))
+    assert a["retro_cutoff_at"] == src["committed_at"]
+    assert a["retro_cutoff_at"] != src["authored_at"]
+    assert a["bulletin"] == "2025-02-01" and a["nvd_bulletin"] == "2024-02-01"   # 공지 날짜는 그대로
