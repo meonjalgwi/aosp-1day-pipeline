@@ -1,0 +1,6016 @@
+{
+ "version": "0.1",
+ "description": "build_guard_semantics.py 가 AOSP 소스 선언에서 만든 파일. 손으로 고치지 말고 다시 생성한다.",
+ "source": {
+  "aosp_root": "aosp/frameworks/base (scripts/fetch_aosp_target.sh 와 같은 저장소)",
+  "revision": "android14-release@6e47c7075b91"
+ },
+ "regenerate": {
+  "when": "guard_dictionary.json 의 API 를 바꿨을 때, 또는 스캔 대상 AOSP revision 이 바뀌었을 때",
+  "command": "python scripts/build_guard_semantics.py --aosp-root aosp/frameworks/base --revision <브랜치@커밋>"
+ },
+ "apis": {
+  "assertPackageMatchesCallingUid": {
+   "types": [
+    "UID_PACKAGE_BINDING"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/wm/ActivityTaskManagerService.java#ActivityTaskManagerService"
+     ]
+    }
+   ]
+  },
+  "checkCallerIsSameApp": {
+   "types": [
+    "UID_PACKAGE_BINDING"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "pkg"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/notification/NotificationManagerService.java#NotificationManagerService",
+      "services/people/java/com/android/server/people/PeopleService.java#PeopleService",
+      "services/usage/java/com/android/server/usage/UsageStatsService.java#BinderService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "pkg"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/notification/NotificationManagerService.java#NotificationManagerService"
+     ]
+    }
+   ]
+  },
+  "checkCallerIsSystem": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "boolean",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "media/java/android/media/MediaRoute2ProviderService.java#MediaRoute2ProviderServiceStub",
+      "services/core/java/com/android/server/grammaticalinflection/GrammaticalInflectionService.java#GrammaticalInflectionManagerInternalImpl",
+      "services/core/java/com/android/server/locales/LocaleManagerService.java#LocaleManagerInternalImpl"
+     ]
+    }
+   ]
+  },
+  "checkCallingOrSelfPermission": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ]
+     ],
+     "returns": "int",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    }
+   ]
+  },
+  "checkCallingOrSelfPermissionForDataDelivery": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "callingPackageName"
+      ],
+      [
+       "String",
+       "callingAttributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/PermissionChecker.java#PermissionChecker"
+     ]
+    }
+   ]
+  },
+  "checkCallingOrSelfPermissionForPreflight": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ]
+     ],
+     "returns": "int",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/PermissionChecker.java#PermissionChecker"
+     ]
+    }
+   ]
+  },
+  "checkCallingOrSelfUriPermission": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    }
+   ]
+  },
+  "checkCallingPermission": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ]
+     ],
+     "returns": "int",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "methodName"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/am/UserController.java#UserController"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "func"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/display/DisplayManagerService.java#DisplayManagerService",
+      "services/core/java/com/android/server/input/InputManagerService.java#InputManagerService",
+      "services/core/java/com/android/server/wm/WindowManagerService.java#WindowManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "func"
+      ],
+      [
+       "boolean",
+       "checkInstrumentationSource"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/input/InputManagerService.java#InputManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "func"
+      ],
+      [
+       "boolean",
+       "printLog"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/wm/WindowManagerService.java#WindowManagerService"
+     ]
+    }
+   ]
+  },
+  "checkCallingPermissionForDataDelivery": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "callingPackageName"
+      ],
+      [
+       "String",
+       "callingAttributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/PermissionChecker.java#PermissionChecker"
+     ]
+    }
+   ]
+  },
+  "checkCallingPermissionForPreflight": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/PermissionChecker.java#PermissionChecker"
+     ]
+    }
+   ]
+  },
+  "checkCallingUriPermission": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    }
+   ]
+  },
+  "checkComponentPermission": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "owningUid"
+      ],
+      [
+       "boolean",
+       "exported"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ActivityManager.java#ActivityManager",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#InjectorImpl",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#Injector"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "owningUid"
+      ],
+      [
+       "boolean",
+       "exported"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2,
+      3
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/am/ActivityManagerService.java#IntentFirewallInterface",
+      "services/core/java/com/android/server/am/ActivityManagerService.java#ActivityManagerService",
+      "services/core/java/com/android/server/am/UserController.java#Injector"
+     ]
+    }
+   ]
+  },
+  "checkCrossUserPermission": {
+   "types": [
+    "CROSS_USER"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "int",
+       "callingUserId"
+      ],
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "boolean",
+       "requireFullPermission"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/PermissionManagerServiceImpl.java#PermissionManagerServiceImpl"
+     ]
+    }
+   ]
+  },
+  "checkDumpPermission": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "tag"
+      ],
+      [
+       "PrintWriter",
+       "pw"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/com/android/internal/util/DumpUtils.java#DumpUtils",
+      "services/core/java/com/android/server/media/MediaServerUtils.java#MediaServerUtils"
+     ]
+    }
+   ]
+  },
+  "checkGrantUriPermission": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "String",
+       "targetPkg"
+      ],
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2,
+      4
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/uri/UriGrantsManagerInternal.java#UriGrantsManagerInternal",
+      "services/core/java/com/android/server/uri/UriGrantsManagerService.java#LocalService"
+     ]
+    }
+   ]
+  },
+  "checkGrantUriPermission_ignoreNonSystem": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "sourceUid"
+      ],
+      [
+       "String",
+       "targetPkg"
+      ],
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2,
+      4
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/IUriGrantsManager.aidl, UriGrantsManagerService (android14-release 이후 추가)"
+     ]
+    }
+   ]
+  },
+  "checkOp": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "AttributionSourceState",
+       "attributionSource"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "boolean",
+       "forDataDelivery"
+      ],
+      [
+       "boolean",
+       "startDataDelivery"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/permission/PermissionCheckerManager.java#PermissionCheckerManager",
+      "services/core/java/com/android/server/pm/permission/PermissionManagerService.java#PermissionCheckerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "int",
+       "op"
+      ],
+      [
+       "PermissionManagerServiceInternal",
+       "permissionManagerServiceInt"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "boolean",
+       "forDataDelivery"
+      ],
+      [
+       "boolean",
+       "startDataDelivery"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      3
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/PermissionManagerService.java#PermissionCheckerService"
+     ]
+    }
+   ]
+  },
+  "checkOpNoThrow": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "appOp"
+      ],
+      [
+       "CallerIdentity",
+       "callerIdentity"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/location/injector/AppOpsHelper.java#AppOpsHelper",
+      "services/core/java/com/android/server/location/injector/SystemAppOpsHelper.java#SystemAppOpsHelper"
+     ]
+    }
+   ]
+  },
+  "checkPackage": {
+   "types": [
+    "UID_PACKAGE_BINDING"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager",
+      "services/companion/java/com/android/server/companion/PermissionsUtils.java#PermissionsUtils",
+      "services/core/java/com/android/server/appop/AppOpsService.java#AppOpsService"
+     ]
+    }
+   ]
+  },
+  "checkPermission": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "permName"
+      ],
+      [
+       "String",
+       "pkgName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ApplicationPackageManager.java#ApplicationPackageManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "IBinder",
+       "callerToken"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "int",
+       "callerUid"
+      ],
+      [
+       "int",
+       "callerPid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "boolean",
+       "allowWhileInUse"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2,
+      3
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ForegroundServiceTypePolicy.java#ForegroundServiceTypePermission",
+      "core/java/android/app/ForegroundServiceTypePolicy.java#RegularPermission",
+      "core/java/android/app/ForegroundServiceTypePolicy.java#AppOpPermission"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "name"
+      ],
+      [
+       "int",
+       "callerUid"
+      ],
+      [
+       "int",
+       "callerPid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "boolean",
+       "allowWhileInUse"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2,
+      3,
+      4
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ForegroundServiceTypePolicy.java#RegularPermission"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/ContentProvider.java#ContentProvider"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permName"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/pm/PackageManager.java#PackageManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "monitoringType"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/hardware/location/GeofenceHardwareService.java#GeofenceHardwareService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "AttributionSource",
+       "source"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/PermissionEnforcer.java#PermissionEnforcer"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "AttributionSourceState",
+       "attributionSource"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "boolean",
+       "forDataDelivery"
+      ],
+      [
+       "boolean",
+       "startDataDelivery"
+      ],
+      [
+       "boolean",
+       "fromDatasource"
+      ],
+      [
+       "int",
+       "attributedOp"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      5
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/permission/PermissionCheckerManager.java#PermissionCheckerManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "String",
+       "callingPackage"
+      ],
+      [
+       "String",
+       "callingAttributionTag"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/DropBoxManagerService.java#DropBoxManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/app/GameManagerService.java#GameManagerService",
+      "services/core/java/com/android/server/dreams/DreamManagerService.java#DreamManagerService",
+      "services/core/java/com/android/server/wallpaper/WallpaperManagerService.java#WallpaperManagerService"
+     ]
+    },
+    {
+     "params": [],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/biometrics/AuthService.java#AuthService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/biometrics/Utils.java#Utils"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "permission"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/media/projection/MediaProjectionManagerService.java#BinderService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permName"
+      ],
+      [
+       "String",
+       "pkgName"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/IPackageManagerBase.java#IPackageManagerBase",
+      "services/core/java/com/android/server/pm/PackageManagerService.java#PackageManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "pkgName"
+      ],
+      [
+       "String",
+       "permName"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/PermissionManagerService.java#PermissionManagerService",
+      "services/core/java/com/android/server/pm/permission/PermissionManagerServiceImpl.java#PermissionManagerServiceImpl",
+      "services/core/java/com/android/server/pm/permission/PermissionManagerServiceInterface.java#PermissionManagerServiceInterface"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "permissionName"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/PermissionManagerService.java#PermissionManagerServiceInternalImpl",
+      "services/core/java/com/android/server/pm/permission/PermissionManagerServiceInternal.java#PermissionManagerServiceInternal"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "permissionName"
+      ],
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "TriFunction",
+       "superImpl"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/PermissionManagerService.java#CheckPermissionDelegate",
+      "services/core/java/com/android/server/pm/permission/PermissionManagerService.java#ShellDelegate"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "AttributionSourceState",
+       "attributionSourceState"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "boolean",
+       "forDataDelivery"
+      ],
+      [
+       "boolean",
+       "startDataDelivery"
+      ],
+      [
+       "boolean",
+       "fromDatasource"
+      ],
+      [
+       "int",
+       "attributedOp"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      5
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/PermissionManagerService.java#PermissionCheckerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "PermissionManagerServiceInternal",
+       "permissionManagerServiceInt"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "boolean",
+       "forDataDelivery"
+      ],
+      [
+       "boolean",
+       "startDataDelivery"
+      ],
+      [
+       "boolean",
+       "fromDatasource"
+      ],
+      [
+       "int",
+       "attributedOp"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      3,
+      7
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/PermissionManagerService.java#PermissionCheckerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "PermissionManagerServiceInternal",
+       "permissionManagerServiceInt"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "Set",
+       "renouncedPermissions"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      3
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/PermissionManagerService.java#PermissionCheckerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "UsbDevice",
+       "device"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      1,
+      2,
+      3
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/usb/java/com/android/server/usb/UsbUserPermissionManager.java#UsbUserPermissionManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "UsbAccessory",
+       "accessory"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/usb/java/com/android/server/usb/UsbUserPermissionManager.java#UsbUserPermissionManager"
+     ]
+    }
+   ]
+  },
+  "checkPermissionForDataDelivery": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "boolean",
+       "startDataDelivery"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2,
+      3,
+      4
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/PermissionChecker.java#PermissionChecker"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2,
+      3,
+      4
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/PermissionChecker.java#PermissionChecker"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2,
+      3
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/PermissionChecker.java#PermissionChecker",
+      "services/core/java/com/android/server/power/PowerManagerService.java#PermissionCheckerWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "boolean",
+       "startDataDelivery"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2,
+      3
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/PermissionChecker.java#PermissionChecker"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/permission/PermissionManager.java#PermissionManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "Identity",
+       "identity"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "reason"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "media/java/android/media/permission/PermissionUtil.java#PermissionUtil"
+     ]
+    }
+   ]
+  },
+  "checkPermissionForPreflight": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2,
+      3,
+      4
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/PermissionChecker.java#PermissionChecker"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/PermissionChecker.java#PermissionChecker"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/permission/PermissionManager.java#PermissionManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "Identity",
+       "identity"
+      ],
+      [
+       "String",
+       "permission"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "media/java/android/media/permission/PermissionUtil.java#PermissionUtil"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "pkg"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      1,
+      2,
+      3
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/am/UserController.java#Injector"
+     ]
+    }
+   ]
+  },
+  "checkUriPermission": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ],
+      [
+       "IBinder",
+       "callerToken"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "String",
+       "readPermission"
+      ],
+      [
+       "String",
+       "writePermission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      3,
+      4
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/ContentInterface.java#ContentInterface",
+      "core/java/android/content/ContentProvider.java#ContentProvider",
+      "core/java/android/content/ContentProviderClient.java#ContentProviderClient"
+     ]
+    },
+    {
+     "params": [
+      [
+       "AttributionSource",
+       "attributionSource"
+      ],
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/ContentProvider.java#Transport",
+      "core/java/android/content/IContentProvider.java#IContentProvider"
+     ]
+    },
+    {
+     "params": [
+      [
+       "AttributionSource",
+       "attributionSource"
+      ],
+      [
+       "Uri",
+       "url"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/ContentProviderNative.java#ContentProviderProxy"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ],
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "IBinder",
+       "callerToken"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2,
+      4
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/am/ActivityManagerService.java#ActivityManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ],
+      [
+       "int",
+       "userHandle"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2,
+      4
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/content/ContentService.java#ContentService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "GrantUri",
+       "grantUri"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/uri/UriGrantsManagerInternal.java#UriGrantsManagerInternal",
+      "services/core/java/com/android/server/uri/UriGrantsManagerService.java#LocalService"
+     ]
+    }
+   ]
+  },
+  "clearCallingIdentity": {
+   "types": [
+    "BINDER_IDENTITY"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "CallingIdentity",
+     "subject": [],
+     "mode": "identity",
+     "effect": "none",
+     "declared_in": [
+      "core/java/android/content/ContentProvider.java#ContentProvider",
+      "core/java/android/os/Binder.java#Binder",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#InjectorImpl"
+     ]
+    }
+   ]
+  },
+  "enforceCallFromPackage": {
+   "types": [
+    "UID_PACKAGE_BINDING"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/appwidget/java/com/android/server/appwidget/AppWidgetServiceImpl.java#SecurityPolicy"
+     ]
+    }
+   ]
+  },
+  "enforceCallingOrSelfPermission": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/accessibility/java/com/android/server/accessibility/AccessibilitySecurityPolicy.java#AccessibilitySecurityPolicy"
+     ]
+    }
+   ]
+  },
+  "enforceCallingOrSelfUriPermission": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    }
+   ]
+  },
+  "enforceCallingPackage": {
+   "types": [
+    "UID_PACKAGE_BINDING"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "int",
+       "callingUid"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/am/ActivityManagerService.java#ActivityManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "callingPackage"
+      ],
+      [
+       "int",
+       "callingUid"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/credentials/java/com/android/server/credentials/CredentialManagerService.java#CredentialManagerService"
+     ]
+    }
+   ]
+  },
+  "enforceCallingPermission": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "func"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/app/ActivityManagerInternal.java#ActivityManagerInternal",
+      "services/core/java/com/android/server/am/ActivityManagerService.java#ActivityManagerService",
+      "services/core/java/com/android/server/am/ActivityManagerService.java#LocalService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    },
+    {
+     "params": [],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/net/NetworkRecommendationProvider.java#ServiceWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "function"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/accessibility/java/com/android/server/accessibility/AccessibilitySecurityPolicy.java#AccessibilitySecurityPolicy"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/voiceinteraction/java/com/android/server/soundtrigger/SoundTriggerService.java#SoundTriggerSessionStub",
+      "services/voiceinteraction/java/com/android/server/voiceinteraction/VoiceInteractionManagerService.java#VoiceInteractionManagerServiceStub"
+     ]
+    }
+   ]
+  },
+  "enforceCallingPermissionForManagement": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/appprediction/java/com/android/server/appprediction/AppPredictionManagerService.java#AppPredictionManagerService",
+      "services/autofill/java/com/android/server/autofill/AutofillManagerService.java#AutofillManagerService",
+      "services/contentcapture/java/com/android/server/contentcapture/ContentCaptureManagerService.java#ContentCaptureManagerService"
+     ]
+    }
+   ]
+  },
+  "enforceCallingUriPermission": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    }
+   ]
+  },
+  "enforceCrossUserOrProfilePermission": {
+   "types": [
+    "CROSS_USER"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "boolean",
+       "requireFullPermission"
+      ],
+      [
+       "boolean",
+       "checkShell"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/Computer.java#Computer",
+      "services/core/java/com/android/server/pm/ComputerEngine.java#ComputerEngine"
+     ]
+    }
+   ]
+  },
+  "enforceCrossUserPermission": {
+   "types": [
+    "CROSS_USER"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/VpnManagerService.java#VpnManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "userHandle"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/content/ContentService.java#ContentService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "boolean",
+       "requireFullPermission"
+      ],
+      [
+       "boolean",
+       "checkShell"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/Computer.java#Computer",
+      "services/core/java/com/android/server/pm/ComputerEngine.java#ComputerEngine",
+      "services/core/java/com/android/server/pm/permission/PermissionManagerServiceImpl.java#PermissionManagerServiceImpl"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "boolean",
+       "requireFullPermission"
+      ],
+      [
+       "boolean",
+       "checkShell"
+      ],
+      [
+       "boolean",
+       "requirePermissionWhenSameUser"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/Computer.java#Computer",
+      "services/core/java/com/android/server/pm/ComputerEngine.java#ComputerEngine"
+     ]
+    }
+   ]
+  },
+  "enforceNotIsolatedCaller": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "caller"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/am/ActivityManagerService.java#ActivityManagerService",
+      "services/core/java/com/android/server/uri/UriGrantsManagerService.java#UriGrantsManagerService",
+      "services/core/java/com/android/server/wm/ActivityTaskManagerService.java#ActivityTaskManagerService"
+     ]
+    }
+   ]
+  },
+  "enforcePermission": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "callerPackage"
+      ],
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "targetUserId"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/app/admin/DevicePolicyManagerInternal.java#DevicePolicyManagerInternal",
+      "services/devicepolicy/java/com/android/server/devicepolicy/DevicePolicyManagerService.java#LocalService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "AttributionSource",
+       "source"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/os/PermissionEnforcer.java#PermissionEnforcer"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/os/PermissionEnforcer.java#PermissionEnforcer"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "perm"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/StorageManagerService.java#StorageManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "func"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/am/ActivityManagerService.java#ActivityManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "what"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/connectivity/IpConnectivityMetrics.java#Impl"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/om/OverlayManagerService.java#PackageManagerHelperImpl",
+      "services/core/java/com/android/server/om/PackageManagerHelper.java#PackageManagerHelper",
+      "services/core/java/com/android/server/sensorprivacy/SensorPrivacyService.java#SensorPrivacyServiceImpl"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "callingPackage"
+      ],
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "boolean",
+       "checkCarrierPrivileges"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/os/BugreportManagerServiceImpl.java#BugreportManagerServiceImpl"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "callerPackageName"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/devicepolicy/java/com/android/server/devicepolicy/DevicePolicyManagerService.java#DevicePolicyManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "String",
+       "callerPackageName"
+      ],
+      [
+       "int",
+       "targetUserId"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/devicepolicy/java/com/android/server/devicepolicy/DevicePolicyManagerService.java#DevicePolicyManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "adminPolicy"
+      ],
+      [
+       "String",
+       "callerPackageName"
+      ],
+      [
+       "int",
+       "targetUserId"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      2,
+      3
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/devicepolicy/java/com/android/server/devicepolicy/DevicePolicyManagerService.java#DevicePolicyManagerService"
+     ]
+    }
+   ]
+  },
+  "enforcePermissionTree": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Collection",
+       "permissionTrees"
+      ],
+      [
+       "String",
+       "permissionName"
+      ],
+      [
+       "int",
+       "callingUid"
+      ]
+     ],
+     "returns": "Permission",
+     "subject": [
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/Permission.java#Permission"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permissionName"
+      ],
+      [
+       "int",
+       "callingUid"
+      ]
+     ],
+     "returns": "Permission",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/PermissionRegistry.java#PermissionRegistry"
+     ]
+    }
+   ]
+  },
+  "enforceReadPermissionInner": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/ContentProvider.java#ContentProvider"
+     ]
+    }
+   ]
+  },
+  "enforceShell": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "method"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/content/ContentService.java#ContentService"
+     ]
+    },
+    {
+     "params": [],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/locksettings/LockSettingsService.java#LockSettingsService",
+      "services/core/java/com/android/server/pm/ShortcutService.java#ShortcutService",
+      "services/core/java/com/android/server/recoverysystem/RecoverySystemService.java#RecoverySystemService"
+     ]
+    }
+   ]
+  },
+  "enforceSystemOrRoot": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/PackageManagerServiceUtils.java#PackageManagerServiceUtils",
+      "services/people/java/com/android/server/people/PeopleService.java#PeopleService"
+     ]
+    }
+   ]
+  },
+  "enforceTaskPermission": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "func"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "caller",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/wm/ActivityTaskManagerService.java#ActivityTaskManagerService",
+      "services/core/java/com/android/server/wm/DisplayAreaOrganizerController.java#DisplayAreaOrganizerController"
+     ]
+    }
+   ]
+  },
+  "enforceUriPermission": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "String",
+       "readPermission"
+      ],
+      [
+       "String",
+       "writePermission"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      3,
+      4
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "core/java/android/app/ContextImpl.java#ContextImpl",
+      "core/java/android/content/Context.java#Context",
+      "core/java/android/content/ContextWrapper.java#ContextWrapper"
+     ]
+    }
+   ]
+  },
+  "enforceWritePermissionInner": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/ContentProvider.java#ContentProvider"
+     ]
+    }
+   ]
+  },
+  "getAppId": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "long",
+     "subject": [
+      "receiver"
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/hardware/location/NanoApp.java#NanoApp",
+      "core/java/android/hardware/location/NanoAppInstanceInfo.java#NanoAppInstanceInfo",
+      "core/java/android/print/PrintJobInfo.java#PrintJobInfo"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "uid"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/UserHandle.java#UserHandle"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "dumpPackage"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      "receiver"
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/am/ActivityManagerService.java#ActivityManagerService"
+     ]
+    }
+   ]
+  },
+  "getCallingAppId": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "int",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/UserHandle.java#UserHandle"
+     ]
+    }
+   ]
+  },
+  "getCallingPid": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "int",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/Binder.java#Binder",
+      "core/java/android/view/RemoteAnimationAdapter.java#RemoteAnimationAdapter",
+      "services/core/java/com/android/server/appop/OnOpModeChangedListener.java#OnOpModeChangedListener"
+     ]
+    }
+   ]
+  },
+  "getCallingUid": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "int",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/Binder.java#Binder",
+      "core/java/android/service/voice/VoiceInteractionSession.java#Request",
+      "core/java/android/speech/RecognitionService.java#Callback"
+     ]
+    }
+   ]
+  },
+  "getCallingUserHandle": {
+   "types": [
+    "CROSS_USER"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "UserHandle",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/Binder.java#Binder",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#InjectorImpl",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#Injector"
+     ]
+    }
+   ]
+  },
+  "getCallingUserId": {
+   "types": [
+    "CROSS_USER"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "int",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/UserHandle.java#UserHandle",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#InjectorImpl",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#Injector"
+     ]
+    }
+   ]
+  },
+  "getEncodedUserInfo": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "String",
+     "subject": [
+      "receiver"
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/net/Uri.java#Uri",
+      "core/java/android/net/Uri.java#OpaqueUri",
+      "core/java/android/net/Uri.java#AbstractHierarchicalUri"
+     ]
+    }
+   ]
+  },
+  "getPackageUid": {
+   "types": [
+    "UID_PACKAGE_BINDING"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "int",
+     "subject": [
+      "receiver"
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ApplicationExitInfo.java#ApplicationExitInfo",
+      "core/java/android/app/ApplicationStartInfo.java#ApplicationStartInfo",
+      "services/core/java/com/android/server/notification/ZenModeEventLogger.java#ZenStateChanges"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "int",
+       "flags"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ApplicationPackageManager.java#ApplicationPackageManager",
+      "core/java/android/content/pm/PackageManager.java#PackageManager",
+      "services/core/java/com/android/server/am/ActivityManagerService.java#PermissionController"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "PackageInfoFlags",
+       "flags"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ApplicationPackageManager.java#ApplicationPackageManager",
+      "core/java/android/content/pm/PackageManager.java#PackageManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "long",
+       "flags"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/android/content/pm/PackageManagerInternal.java#PackageManagerInternal",
+      "services/core/java/com/android/server/pm/Computer.java#Computer",
+      "services/core/java/com/android/server/pm/ComputerEngine.java#ComputerEngine"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "appPackageName"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/locales/LocaleManagerService.java#LocaleManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "pkg"
+      ],
+      [
+       "int",
+       "user"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/notification/ZenModeHelper.java#ZenModeHelper"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Context",
+       "context"
+      ],
+      [
+       "ComponentName",
+       "componentName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/credentials/java/com/android/server/credentials/MetricUtilities.java#MetricUtilities"
+     ]
+    }
+   ]
+  },
+  "getPackageUidAsUser": {
+   "types": [
+    "UID_PACKAGE_BINDING"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ApplicationPackageManager.java#ApplicationPackageManager",
+      "core/java/android/content/pm/PackageManager.java#PackageManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "int",
+       "flags"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ApplicationPackageManager.java#ApplicationPackageManager",
+      "core/java/android/content/pm/PackageManager.java#PackageManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "PackageInfoFlags",
+       "flags"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/ApplicationPackageManager.java#ApplicationPackageManager",
+      "core/java/android/content/pm/PackageManager.java#PackageManager"
+     ]
+    }
+   ]
+  },
+  "getUserIdFromUri": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "defaultUserId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/ContentProvider.java#ContentProvider"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/ContentProvider.java#ContentProvider"
+     ]
+    }
+   ]
+  },
+  "handleIncomingUser": {
+   "types": [
+    "CROSS_USER"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "callingPid"
+      ],
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "boolean",
+       "allowAll"
+      ],
+      [
+       "boolean",
+       "requireFull"
+      ],
+      [
+       "String",
+       "name"
+      ],
+      [
+       "String",
+       "callerPackage"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2,
+      6
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "core/java/android/app/ActivityManager.java#ActivityManager",
+      "services/core/java/com/android/server/am/ActivityManagerService.java#ActivityManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "callingPid"
+      ],
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "boolean",
+       "allowAll"
+      ],
+      [
+       "int",
+       "allowMode"
+      ],
+      [
+       "String",
+       "name"
+      ],
+      [
+       "String",
+       "callerPackage"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2,
+      6
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "core/java/android/app/ActivityManagerInternal.java#ActivityManagerInternal",
+      "services/core/java/com/android/server/am/ActivityManagerService.java#LocalService",
+      "services/core/java/com/android/server/am/UserController.java#UserController"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "services/core/java/com/android/server/accounts/AccountManagerService.java#AccountManagerService",
+      "services/people/java/com/android/server/people/PeopleService.java#PeopleService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "String",
+       "name"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "services/core/java/com/android/server/apphibernation/AppHibernationService.java#AppHibernationService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "Uri",
+       "uri"
+      ],
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "modeFlags"
+      ],
+      [
+       "boolean",
+       "allowNonFull"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2,
+      5
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "services/core/java/com/android/server/content/ContentService.java#ContentService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "pid"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "services/core/java/com/android/server/media/MediaSessionService.java#SessionManagerImpl"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "services/core/java/com/android/server/om/OverlayManagerService.java#OverlayManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "callingPid"
+      ],
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "String",
+       "name"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "services/core/java/com/android/server/wm/ActivityTaskManagerService.java#ActivityTaskManagerService"
+     ]
+    }
+   ]
+  },
+  "hasCallingOrSelfPermission": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/devicepolicy/java/com/android/server/devicepolicy/DevicePolicyManagerService.java#DevicePolicyManagerService"
+     ]
+    }
+   ]
+  },
+  "isCallerPackage": {
+   "types": [
+    "UID_PACKAGE_BINDING"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/DomainVerificationConnection.java#DomainVerificationConnection",
+      "services/core/java/com/android/server/pm/verify/domain/proxy/DomainVerificationProxy.java#BaseConnection"
+     ]
+    }
+   ]
+  },
+  "isCallerShell": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "boolean",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/am/ActivityManagerService.java#ActivityManagerService",
+      "services/core/java/com/android/server/locksettings/LockSettingsService.java#LockSettingsService",
+      "services/core/java/com/android/server/net/watchlist/NetworkWatchlistService.java#NetworkWatchlistService"
+     ]
+    }
+   ]
+  },
+  "isCallerSystem": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": "boolean",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/content/AbstractThreadedSyncAdapter.java#ISyncAdapterImpl",
+      "services/core/java/com/android/server/connectivity/Vpn.java#Dependencies",
+      "services/core/java/com/android/server/pm/ShortcutService.java#ShortcutService"
+     ]
+    }
+   ]
+  },
+  "isPermissionGranted": {
+   "types": [
+    "PERMISSION"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "uid"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/com/android/internal/app/ResolverActivity.java#ResolverActivity",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#CrossProfileAppsServiceImpl"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "permission"
+      ],
+      [
+       "int",
+       "callingPid"
+      ],
+      [
+       "int",
+       "callingUid"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/am/ActiveServices.java#ActiveServices"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "name"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [],
+     "mode": "caller",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/permission/UidPermissionState.java#UidPermissionState"
+     ]
+    }
+   ]
+  },
+  "isSameApp": {
+   "types": [
+    "UID_PACKAGE_BINDING"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "uid1"
+      ],
+      [
+       "int",
+       "uid2"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/UserHandle.java#UserHandle"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/android/content/pm/PackageManagerInternal.java#PackageManagerInternal",
+      "services/core/java/com/android/server/pm/PackageManagerService.java#PackageManagerInternalImpl"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "long",
+       "flags"
+      ],
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      2,
+      3
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/android/content/pm/PackageManagerInternal.java#PackageManagerInternal",
+      "services/core/java/com/android/server/pm/PackageManagerService.java#PackageManagerInternalImpl"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/wm/ActivityTaskManagerService.java#ActivityTaskManagerService"
+     ]
+    }
+   ]
+  },
+  "isSameProfileGroup": {
+   "types": [
+    "CROSS_USER"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "UserHandle",
+       "user"
+      ],
+      [
+       "UserHandle",
+       "otherUser"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/UserManager.java#UserManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "userId"
+      ],
+      [
+       "int",
+       "otherUserId"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/UserManager.java#UserManager",
+      "services/core/java/com/android/server/pm/UserManagerService.java#UserManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "callingUserId"
+      ],
+      [
+       "int",
+       "targetUserId"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/am/UserController.java#UserController"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "callerUserId"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/Computer.java#Computer",
+      "services/core/java/com/android/server/pm/ComputerEngine.java#ComputerEngine",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#CrossProfileAppsServiceImpl"
+     ]
+    }
+   ]
+  },
+  "isSameUser": {
+   "types": [
+    "CROSS_USER"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "uid1"
+      ],
+      [
+       "int",
+       "uid2"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/UserHandle.java#UserHandle"
+     ]
+    },
+    {
+     "params": [
+      [
+       "IInterface",
+       "service"
+      ],
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/notification/ManagedServices.java#ManagedServices"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/notification/ManagedServices.java#ManagedServiceInfo"
+     ]
+    }
+   ]
+  },
+  "isSystemUid": {
+   "types": [
+    "CALLER_UID"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "uid"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/os/BatteryStats.java#ProportionalAttributionCalculator"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "callingUid"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/accounts/AccountManagerService.java#AccountManagerService"
+     ]
+    },
+    {
+     "params": [
+      [
+       "CallerIdentity",
+       "caller"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      "receiver"
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/devicepolicy/java/com/android/server/devicepolicy/DevicePolicyManagerService.java#DevicePolicyManagerService"
+     ]
+    }
+   ]
+  },
+  "noteOp": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager",
+      "services/core/java/com/android/server/am/ActivityManagerService.java#PermissionController"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      "receiver"
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "appOp"
+      ],
+      [
+       "CallerIdentity",
+       "callerIdentity"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/location/injector/AppOpsHelper.java#AppOpsHelper",
+      "services/core/java/com/android/server/location/injector/SystemAppOpsHelper.java#SystemAppOpsHelper"
+     ]
+    }
+   ]
+  },
+  "noteOpNoThrow": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "appOp"
+      ],
+      [
+       "CallerIdentity",
+       "callerIdentity"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/location/injector/AppOpsHelper.java#AppOpsHelper",
+      "services/core/java/com/android/server/location/injector/SystemAppOpsHelper.java#SystemAppOpsHelper"
+     ]
+    }
+   ]
+  },
+  "noteProxyOp": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "String",
+       "proxiedPackageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "String",
+       "proxiedPackageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "String",
+       "proxiedPackageName"
+      ],
+      [
+       "int",
+       "proxiedUid"
+      ],
+      [
+       "String",
+       "proxiedAttributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "String",
+       "proxiedPackageName"
+      ],
+      [
+       "int",
+       "proxiedUid"
+      ],
+      [
+       "String",
+       "proxiedAttributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "boolean",
+       "skipProxyOperation"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    }
+   ]
+  },
+  "noteProxyOpNoThrow": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "String",
+       "proxiedPackageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "String",
+       "proxiedPackageName"
+      ],
+      [
+       "int",
+       "proxiedUid"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "String",
+       "proxiedPackageName"
+      ],
+      [
+       "int",
+       "proxiedUid"
+      ],
+      [
+       "String",
+       "proxiedAttributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "boolean",
+       "skipProxyOperation"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    }
+   ]
+  },
+  "resolveCallingUserEnforcingPermissions": {
+   "types": [
+    "CROSS_USER"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "userId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "services/print/java/com/android/server/print/PrintManagerService.java#PrintManagerImpl"
+     ]
+    }
+   ]
+  },
+  "resolveCallingUserId": {
+   "types": [
+    "CROSS_USER"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "int",
+       "callingPid"
+      ],
+      [
+       "int",
+       "callingUid"
+      ],
+      [
+       "int",
+       "requestedUserId"
+      ],
+      [
+       "String",
+       "methodName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      0,
+      1,
+      2
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "services/core/java/com/android/server/tv/TvInputManagerService.java#TvInputManagerService",
+      "services/core/java/com/android/server/tv/interactive/TvInteractiveAppManagerService.java#TvInteractiveAppManagerService"
+     ]
+    }
+   ]
+  },
+  "restoreCallingIdentity": {
+   "types": [
+    "BINDER_IDENTITY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "CallingIdentity",
+       "identity"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0
+     ],
+     "mode": "identity",
+     "effect": "none",
+     "declared_in": [
+      "core/java/android/content/ContentProvider.java#ContentProvider"
+     ]
+    },
+    {
+     "params": [
+      [
+       "long",
+       "token"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "identity",
+     "effect": "none",
+     "declared_in": [
+      "core/java/android/os/Binder.java#Binder",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#InjectorImpl",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#Injector"
+     ]
+    }
+   ]
+  },
+  "startOp": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      "receiver"
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "boolean",
+       "startIfModeDefault"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "boolean",
+       "startIfModeDefault"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    }
+   ]
+  },
+  "startOpNoThrow": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "boolean",
+       "startIfModeDefault"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "boolean",
+       "startIfModeDefault"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "IBinder",
+       "token"
+      ],
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "boolean",
+       "startIfModeDefault"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2,
+      3
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "IBinder",
+       "token"
+      ],
+      [
+       "int",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ],
+      [
+       "boolean",
+       "startIfModeDefault"
+      ],
+      [
+       "String",
+       "attributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "int",
+       "attributionFlags"
+      ],
+      [
+       "int",
+       "attributionChainId"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      2,
+      3
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "int",
+       "appOp"
+      ],
+      [
+       "CallerIdentity",
+       "callerIdentity"
+      ]
+     ],
+     "returns": "boolean",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "services/core/java/com/android/server/location/injector/AppOpsHelper.java#AppOpsHelper",
+      "services/core/java/com/android/server/location/injector/SystemAppOpsHelper.java#SystemAppOpsHelper"
+     ]
+    }
+   ]
+  },
+  "startProxyOp": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "proxiedUid"
+      ],
+      [
+       "String",
+       "proxiedPackageName"
+      ],
+      [
+       "String",
+       "proxiedAttributionTag"
+      ],
+      [
+       "String",
+       "message"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "AttributionSource",
+       "attributionSource"
+      ],
+      [
+       "String",
+       "message"
+      ],
+      [
+       "boolean",
+       "skipProxyOperation"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    }
+   ]
+  },
+  "unsafeCheckOp": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    }
+   ]
+  },
+  "unsafeCheckOpNoThrow": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    }
+   ]
+  },
+  "unsafeCheckOpRaw": {
+   "types": [
+    "APP_OPS"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "op"
+      ],
+      [
+       "int",
+       "uid"
+      ],
+      [
+       "String",
+       "packageName"
+      ]
+     ],
+     "returns": "int",
+     "subject": [
+      1,
+      2
+     ],
+     "mode": "value_check",
+     "effect": "returns_result",
+     "declared_in": [
+      "core/java/android/app/AppOpsManager.java#AppOpsManager"
+     ]
+    }
+   ]
+  },
+  "validateIconUserBoundary": {
+   "types": [
+    "URI_USER_BOUNDARY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "Icon",
+       "icon"
+      ]
+     ],
+     "returns": "Icon",
+     "subject": [
+      0
+     ],
+     "mode": "sanitizer",
+     "effect": "returns_value",
+     "declared_in": [
+      "services/print/java/com/android/server/print/PrintManagerService.java (2023-07 보안 패치 'Resolve custom printer icon boundary exploit' 이후)"
+     ]
+    }
+   ]
+  },
+  "verifyCallingPackage": {
+   "types": [
+    "UID_PACKAGE_BINDING"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "String",
+       "callingPackage"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#CrossProfileAppsServiceImpl",
+      "services/core/java/com/android/server/pm/LauncherAppsService.java#LauncherAppsImpl"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "callingPackage"
+      ],
+      [
+       "int",
+       "callerUid"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/LauncherAppsService.java#LauncherAppsImpl"
+     ]
+    },
+    {
+     "params": [
+      [
+       "String",
+       "callingPackage"
+      ],
+      [
+       "int",
+       "callingUid"
+      ]
+     ],
+     "returns": "void",
+     "subject": [
+      0,
+      1
+     ],
+     "mode": "value_check",
+     "effect": "throws",
+     "declared_in": [
+      "services/core/java/com/android/server/pm/UserManagerService.java#UserManagerService"
+     ]
+    }
+   ]
+  },
+  "withCleanCallingIdentity": {
+   "types": [
+    "BINDER_IDENTITY"
+   ],
+   "signatures": [
+    {
+     "params": [
+      [
+       "ThrowingRunnable",
+       "action"
+      ]
+     ],
+     "returns": "void",
+     "subject": [],
+     "mode": "identity",
+     "effect": "none",
+     "declared_in": [
+      "core/java/android/os/Binder.java#Binder",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#InjectorImpl",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#Injector"
+     ]
+    },
+    {
+     "params": [
+      [
+       "ThrowingSupplier",
+       "action"
+      ]
+     ],
+     "returns": "T",
+     "subject": [],
+     "mode": "identity",
+     "effect": "none",
+     "declared_in": [
+      "core/java/android/os/Binder.java#Binder",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#InjectorImpl",
+      "services/core/java/com/android/server/pm/CrossProfileAppsServiceImpl.java#Injector"
+     ]
+    }
+   ]
+  }
+ }
+}

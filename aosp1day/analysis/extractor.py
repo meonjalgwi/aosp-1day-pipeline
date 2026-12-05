@@ -48,10 +48,17 @@ class GuardHit:
     receiver: str = ""
     args: list[str] = field(default_factory=list)
     arg_types: list[str] = field(default_factory=list)
+    # 어떻게 막는지 (guard_semantics.json, 헬퍼면 헬퍼 선언에서 판정)
+    mode: str | None = None          # caller | value_check | sanitizer | identity
+    effect: str | None = None        # throws | returns_result | returns_value | none
+    subject_args: list[str] = field(default_factory=list)   # 검사 대상 인자의 실제 식
+    used_as: str = ""                # statement | condition | value
+    effective: bool | None = None    # returns_result 인데 결과를 버리면 False
 
     def to_dict(self) -> dict:
         d = {"type": self.type, "api": self.api, "receiver": self.receiver, "args": self.args,
-             "arg_types": self.arg_types,
+             "arg_types": self.arg_types, "mode": self.mode, "effect": self.effect,
+             "subject_args": self.subject_args, "used_as": self.used_as, "effective": self.effective,
              "line": self.line, "snippet": self.snippet}
         if self.via:
             d["via_helper"] = " → ".join(self.via)
@@ -316,6 +323,7 @@ class Extractor:
         seen = seen | {m.key}
         for call in m.calls():
             types: dict[str, list[str]] = {t: [] for t in self.gd.match(call)}
+            helper_of: dict[str, Method] = {}
             if depth > 0:
                 for h in index.get(call.name, []):
                     if h.key in seen or not _may_call(call, m, h):
@@ -323,10 +331,12 @@ class Extractor:
                     for sub in self._guards(h, index, depth - 1, seen):
                         if not types.get(sub.type):   # 헬퍼 경로가 있으면 근거로 남긴다
                             types[sub.type] = [call.name] + (sub.via or [sub.api])
+                            helper_of[sub.type] = h
             for t in self.gd.apply_suppression(set(types)):
+                beh = _helper_behavior(call, helper_of[t]) if types[t] else self.gd.behavior(call)
                 hits.append(GuardHit(type=t, api=call.name, line=call.line, snippet=call.text,
                                      via=types[t], receiver=call.receiver, args=list(call.args),
-                                     arg_types=list(call.arg_types)))
+                                     arg_types=list(call.arg_types), **_behavior_fields(call, beh)))
         return hits
 
     def _sinks(self, a: Method, anchor_line: int, top: int = 5, skip: list[tuple[int, int]] = (),
@@ -451,7 +461,8 @@ class Extractor:
                             "candidates": [loc(c, params=c["params"]) for c in main]}
             hits = [(c, g) for c in main for g in c["added_guards"] if not self.gd.is_identity_only(g["type"])]
             vp["guard"] = {"types": guard_types, "apis": sorted({g["api"] for _, g in hits}),
-                           "locations": [loc(c, **{k: g[k] for k in ("type", "api", "receiver", "args", "arg_types", "line",
+                           "locations": [loc(c, **{k: g[k] for k in ("type", "api", "receiver", "args", "arg_types", "mode", "effect",
+                                                                     "subject_args", "effective", "line",
                                                                      "snippet", "via_helper")
                                                    if k in g}) for c, g in hits]}
             vp["sink"] = top_sinks()
@@ -550,6 +561,39 @@ def _replaced(removed: list[Call], added: list[Call]) -> list[dict]:
              "before_receiver": r.receiver, "before_args": list(r.args),
              "after_receiver": a.receiver, "after_args": list(a.args)}
             for r, a in _replaced_pairs(removed, added)]
+
+
+def _helper_behavior(call: Call, helper: Method) -> dict:
+    """헬퍼 안에서 Guard 를 찾은 경우, 헬퍼 선언으로 동작 방식을 정한다.
+
+    인자가 없으면 caller, 있으면 value_check(인자 전부를 검사 대상으로). void 면 throws, boolean 이면
+    returns_result, 다른 값을 돌려주고 그 값을 쓰면 sanitizer (예: sanitizeSlice(slice) 의 결과를 Sink 가 씀).
+    """
+    subject = list(range(len(call.args)))
+    rt = helper.return_type
+    if rt in ("void", ""):
+        return {"mode": "value_check" if subject else "caller", "effect": "throws", "subject": subject}
+    if rt == "boolean" or call.used_as == "condition":
+        return {"mode": "value_check" if subject else "caller", "effect": "returns_result", "subject": subject}
+    if call.used_as == "value":
+        return {"mode": "sanitizer", "effect": "returns_value", "subject": subject}
+    return {"mode": "value_check" if subject else "caller", "effect": "returns_result", "subject": subject}
+
+
+def _behavior_fields(call: Call, beh: dict) -> dict:
+    if not beh:
+        return {"used_as": call.used_as}
+    subject_args = [call.receiver if i == "receiver" else call.args[i]
+                    for i in beh.get("subject", []) if i == "receiver" or i < len(call.args)]
+    effective = None
+    if beh["effect"] == "returns_result":
+        effective = call.used_as != "statement"
+    elif beh["effect"] in ("throws", "returns_value"):
+        effective = True
+    elif beh["effect"] == "none":
+        effective = False
+    return {"mode": beh["mode"], "effect": beh["effect"], "subject_args": subject_args,
+            "used_as": call.used_as, "effective": effective}
 
 
 def _may_call(call: Call, caller: Method, helper: Method) -> bool:
