@@ -1,0 +1,45 @@
+case_id,type,confidence,reason
+H01,OTHER,medium,공유 UID의 모든 패키지를 순회하여 연결 해제하도록 로직 수정
+H02,OTHER,high,onNullBinding 콜백 오버라이드를 추가하여 서비스 바인딩 해제
+H03,OTHER,high,백그라운드 실행 허용(tempAllowlistTargetPkgIfPossible) 호출 코드 삭제
+H04,API_REPLACEMENT,high,openOutputStream(uri)를 트런케이트 모드("wt") 오버로드로 교체
+H05,OTHER,high,기존 if 조건식에 SystemUI 패키지 여부 검사 항목 추가
+H06,OTHER,medium,BroadcastOptions의 백그라운드 실행 허용 옵션을 제거하고 조건부 허용 로직으로 변경
+H07,PRECONDITION_ADDITION,high,안전 모드(isSafeMode) 상태 검사 조건을 추가해 항상 켜짐 VPN 초기화 호출 생략
+H08,OTHER,medium,대상 액티비티의 SHUTDOWN 권한을 확인해 명시적 컴포넌트로 인텐트 제한
+H09,OTHER,high,onNullBinding 콜백 오버라이드를 추가하여 서비스 바인딩 해제
+H10,OTHER,high,특정 힌트 존재 시 BIND_INCLUDE_CAPABILITIES 바인딩 플래그 제외
+H11,PRECONDITION_ADDITION,high,패키지 이름 유효성 검사(validateName) 후 예외 발생 추가
+H12,PRECONDITION_ADDITION,high,displayName 길이 상한(1024자) 검사 후 예외 발생 추가
+H13,PRECONDITION_ADDITION,high,앱 고정(LockTask) 모드 상태 검사 후 조기 반환 추가
+H14,GUARD_ADDITION,high,프록시 호출자(proxyUid 및 proxyPackageName)의 시스템 패키지 여부 검사 추가
+H15,OTHER,high,BroadcastOptions에 백그라운드 액티비티 실행 금지 옵션 설정
+H16,OTHER,high,원격 뷰 인플레이션 시 사용자 0 대신 현재 포그라운드 사용자 컨텍스트 사용
+H17,PRECONDITION_ADDITION,high,패키지 이름 및 인증서 길이 상한 검사 후 예외 발생 추가
+H18,PRECONDITION_ADDITION,high,아이콘 타입 검증 조건을 추가하여 비트맵 외 타입의 loadDrawable 호출 생략
+H19,OTHER,high,getTrimmedString으로 과도하게 긴 문자열 자르기 적용
+H20,OTHER,high,지연 값이 있는 Parcel을 재활용(recycle) 대신 파괴(destroy)하도록 생명주기 수정
+H21,OTHER,high,ActivityStarter에 전달하는 realCallingUid/Pid를 실제 호출자 값으로 수정
+H22,GUARD_ADDITION,high,알림 채널 생성 시 사운드 Uri 접근 권한 검사(checkGrantUriPermission) 추가
+H23,OTHER,high,반환 및 직렬화 자료형을 List에서 ParceledListSlice로 변경
+H24,PRECONDITION_ADDITION,high,계정당 저장 용량 및 비밀번호 길이 상한 검사 후 조기 반환 추가
+H25,OTHER,high,bindServiceAsUser 호출 시 BIND_INCLUDE_CAPABILITIES 플래그 제거
+H26,PRECONDITION_ADDITION,high,리플렉션 생성자 호출 전 IntentInfo 하위 클래스 타입 검증 후 예외 발생 추가
+H27,OTHER,high,프록시 설정 저장 로직에 try/catch 예외 처리 추가
+H28,PRECONDITION_ADDITION,high,launchWindowingMode가 PINNED인지 검사 후 SecurityException 발생 추가
+H29,OTHER,high,Binder API 반환 자료형을 List에서 ParceledListSlice로 변경
+H30,PRECONDITION_ADDITION,high,알림 리스너의 누적 채널 생성 개수 상한(5000개) 검사 후 조기 반환 추가
+H31,PRECONDITION_ADDITION,high,수정자 키가 포함된 KeyEvent의 유효 시간 및 시스템 서명 검증 후 조기 반환 추가
+H32,OTHER,medium,관리자 패키지 메타데이터 파싱 검증(try/catch)을 포함하도록 기존 유효성 조건 확장
+H33,OTHER,high,구버전(Q 이하) 앱에 대한 attributionTag 검증 예외 허용 코드 삭제
+H34,PRECONDITION_ADDITION,high,비시스템 규칙의 시스템 컴포넌트 지정 여부를 검사하여 조기 반환 추가
+H35,OTHER,high,TRUSTED_OVERLAY 부여 시점을 PiP 전환 완료 시점으로 이동
+H36,PRECONDITION_ADDITION,high,frro 파일 경로(CanonicalPath) 및 오프셋·크기 유효성 검증 후 예외 발생 추가
+H37,GUARD_ADDITION,high,호출자 UID의 패키지가 기본 Credential Autofill 서비스인지 신원 검사 추가
+H38,OTHER,high,취약한 Binder 메서드(updateNotificationChannelGroupFromPrivilegedListener) 삭제
+H39,API_REPLACEMENT,high,UUID 기반 비밀번호 생성을 암호학적 난수 생성기(SecureRandom)로 교체
+H40,GUARD_ADDITION,high,isSystemUid에서 호출자 UID가 SDK 샌드박스인지(isSdkSandboxUid) 검사 추가
+H41,PRECONDITION_ADDITION,high,IME 메타데이터 XML 크기 상한(200KB) 검증 후 예외 발생 추가
+H42,PRECONDITION_ADDITION,high,DSU 모드 사용 중(isInUse) 여부 검사 후 SecurityException 발생 추가
+H43,PRECONDITION_ADDITION,high,태그(tag) 길이 상한(1024자) 검사 후 예외 발생 추가
+H44,OTHER,high,runStartActivity 호출을 UI 핸들러 콜백 외부의 원래 셸 명령 스레드로 이동
