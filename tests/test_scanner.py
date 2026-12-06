@@ -102,3 +102,39 @@ def test_per_cve_candidates_match_schema(tmp_path):
     Candidate(**{k: c[k] for k in ("id", "pattern_id", "score", "label", "public")})
     assert c["missing_guard"].startswith("안전 API: readParcelableArray")
     assert json.loads(paths["CVE-2023-40105"].read_text(encoding="utf-8"))["candidates"] == []
+
+
+def test_candidate_record_round_trips_through_store(tmp_path):
+    """#60 리뷰 2·3: 후보 필드가 schemas.Candidate 에 있어 Store.load 후에도 남고, 메타는 generated_at, UTF-8 로 읽힌다."""
+    import json
+    from aosp1day.schemas import CandidateSet
+    from aosp1day.storage import Store
+    root = _tree(tmp_path)
+    result = scanner.scan(["CVE-2023-40109"], aosp_root=root,
+                          paths_for=lambda t: ["core/**/*.java"], patterns_dir=ROOT / "patterns",
+                          sources_dir=ROOT / "sources", output_root=tmp_path / "out", max_other_hits=0)
+    path = scanner.write_per_cve(result, tmp_path / "out")[0]
+    assert "generated_at" in json.loads(path.read_text(encoding="utf-8"))["meta"]
+    loaded = Store(path.parent.parent, path.parent.name).load(CandidateSet)
+    c = loaded.candidates[0]
+    assert c.template_id == "api_usage" and c.api == "readParcelableArray" and c.missing_check
+    assert loaded.meta.generated_at
+
+
+def test_candidate_id_is_unique_per_call_on_same_line():
+    """#60 리뷰 4: 같은 줄의 다른 호출은 다른 ID."""
+    a = scanner.candidate_id("CVE-1", "R", "F.java", "m()", 10, "foo")
+    b = scanner.candidate_id("CVE-1", "R", "F.java", "m()", 10, "bar")
+    assert a != b and a.startswith("CVE-1:") and a == scanner.candidate_id("CVE-1", "R", "F.java", "m()", 10, "foo")
+
+
+def test_scan_rules_stops_on_unpinned_tree(tmp_path, capsys):
+    """#60 리뷰 1: 고정 revision 이 아니면 기본은 중단, --allow-revision-mismatch 면 진행."""
+    from aosp1day.cli import main
+    root = tmp_path / "fb"
+    root.mkdir()
+    assert main(["scan-rules", "CVE-2023-40109", "--aosp-root", str(root),
+                 "--output-root", str(tmp_path / "o")]) == 2
+    assert "중단" in capsys.readouterr().err
+    assert main(["scan-rules", "CVE-2023-40109", "--aosp-root", str(root), "--output-root", str(tmp_path / "o"),
+                 "--allow-revision-mismatch"]) == 0

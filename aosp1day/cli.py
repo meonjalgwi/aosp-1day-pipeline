@@ -84,6 +84,8 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--max-other-hits", type=int, default=0, help="차분 검증 WARN 기준 (기본 0: 엄격)")
     sc.add_argument("--allow-warn", action="store_true", help="WARN 규칙도 스캔에 사용")
     sc.add_argument("--workers", type=int, default=1, help="병렬 프로세스 수")
+    sc.add_argument("--allow-revision-mismatch", action="store_true",
+                    help="고정 revision 이 아니거나 로컬 수정이 있어도 스캔 (예비 결과. revision_matches=false 로 기록)")
 
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
@@ -194,6 +196,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"AOSP 소스가 없습니다: {aosp_root}. scripts/fetch_aosp_target.sh 로 받거나 --aosp-root 를 주세요.",
                   file=sys.stderr)
             return 2
+        if not args.allow_revision_mismatch:
+            from .snapshot import SnapshotError, verify_aosp_snapshot
+            try:   # #53 결정: 고정 revision 불일치·dirty tree 면 중단 (#60 리뷰 1)
+                verify_aosp_snapshot(aosp_root, config.scan.aosp_revision)
+            except SnapshotError as e:
+                print(f"[scan-rules] 중단: {e}\n예비 결과가 필요하면 --allow-revision-mismatch", file=sys.stderr)
+                return 2
         output_root = Path(args.output_root) if args.output_root else config.output_root
         result = scanner.scan(
             cves, aosp_root=aosp_root, paths_for=config.scan.paths_for,

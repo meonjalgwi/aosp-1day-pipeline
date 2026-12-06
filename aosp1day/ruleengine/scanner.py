@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import json
 import re
 import subprocess
@@ -27,7 +28,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .matcher import _leaf, match_methods, parsed_methods
+from .matcher import _leaf, match_methods, parsed_methods, type_hierarchy
+from ..analysis.javatypes import TypeHierarchy
 from .spec import RuleSpec
 from .templates import build_rule
 from .validator import validate_cve
@@ -108,6 +110,16 @@ def git_revision(aosp_root: Path) -> str:
         return ""
 
 
+_WORKER_HIER: dict[str, TypeHierarchy] = {}
+
+
+def _hierarchy(root: str) -> TypeHierarchy:
+    """프로세스(worker)마다 스캔 트리 기준 상속 지도 하나 (#61·#60 리뷰: 차분 검증과 같은 오버로드 판정)."""
+    if root not in _WORKER_HIER:
+        _WORKER_HIER[root] = TypeHierarchy([Path(root)])
+    return _WORKER_HIER[root]
+
+
 def _scan_one(args: tuple[str, str, list[dict]]) -> list[dict]:
     """프로세스 하나에서 파일 하나를 파싱하고 해당 규칙들을 적용한다."""
     root, rel, rules = args
@@ -119,9 +131,10 @@ def _scan_one(args: tuple[str, str, list[dict]]) -> list[dict]:
     except (OSError, ValueError):
         return []
     out = []
-    for spec in specs:
-        for h in match_methods(rel, methods, spec):
-            out.append({"rule_id": spec.rule_id, **asdict(h)})
+    with type_hierarchy(_hierarchy(root)):
+        for spec in specs:
+            for h in match_methods(rel, methods, spec):
+                out.append({"rule_id": spec.rule_id, **asdict(h)})
     return out
 
 
@@ -170,7 +183,8 @@ def scan(
             continue
         try:
             v = validate_cve(cve, pattern_path=pattern, sources_root=sources_dir / cve,
-                             output_root=output_root, max_other_hits=max_other_hits)
+                             output_root=output_root, max_other_hits=max_other_hits,
+                             decl_roots=[aosp_root])
         except (OSError, ValueError) as e:
             result.excluded.append({"cve": cve, "reason": "RULE_ERROR", "detail": str(e)})
             continue
@@ -218,7 +232,7 @@ def scan(
             seen.add(key)
             rule = by_rule[h["rule_id"]]
             result.candidates.append(ScanCandidate(
-                id=f"{rule.cve_id}:{h['file']}:{h['line']}", cve_id=rule.cve_id, rule_id=rule.rule_id,
+                id=candidate_id(rule.cve_id, rule.rule_id, h["file"], h["method"], h["line"], h["api"]), cve_id=rule.cve_id, rule_id=rule.rule_id,
                 template_id=rule.template_id, file=h["file"], cls=h["cls"], method=h["method"], line=h["line"],
                 api=h["api"], receiver=h["receiver"], snippet=h["snippet"], missing_check=missing_check(rule),
                 reason=h["reason"]))
@@ -226,6 +240,12 @@ def scan(
     for r in result.rules:
         r["candidates"] = sum(1 for c in result.candidates if c.rule_id == r["rule_id"])
     return result
+
+
+def candidate_id(cve_id: str, rule_id: str, file: str, method: str, line: int, api: str) -> str:
+    """같은 줄에 호출이 둘 이상이어도 겹치지 않는 안정적 ID (#60 리뷰 4). 앞은 사람이 읽는 CVE."""
+    digest = hashlib.sha1(f"{rule_id}|{file}|{method}|{line}|{api}".encode("utf-8")).hexdigest()[:12]
+    return f"{cve_id}:{digest}"
 
 
 def missing_text(check: dict[str, Any]) -> str:
@@ -248,6 +268,7 @@ def candidate_record(c: ScanCandidate, revision: str) -> dict[str, Any]:
         # 스캔 근거 (M7·검토용)
         "cve_id": c.cve_id, "template_id": c.template_id, "api": c.api, "receiver": c.receiver,
         "missing_check": c.missing_check, "reason": c.reason, "review_status": c.review_status,
+        "scan_snapshot": revision,
     }
 
 
@@ -257,7 +278,7 @@ def write_per_cve(result: ScanResult, output_root: Path) -> list[Path]:
     paths = []
     for r in result.rules:
         cands = [candidate_record(c, result.aosp_revision) for c in result.candidates if c.cve_id == r["cve"]]
-        data = {"meta": {"stage": "M6", "schema_version": SCHEMA_VERSION, "created_at": result.scanned_at},
+        data = {"meta": {"stage": "M6", "schema_version": SCHEMA_VERSION, "generated_at": result.scanned_at},
                 "cve_id": r["cve"], "aosp_revision": result.aosp_revision,
                 "revision_matches": result.revision_matches, "rule": r, "candidates": cands}
         path = output_root / r["cve"] / ScanResult.ARTIFACT
