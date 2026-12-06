@@ -80,7 +80,14 @@
     "core/java/android/inputmethodservice/IInputMethodSessionWrapper.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "IME 키 이벤트 검증 실패 시 return 추가 (dispatch 앞)"
+   "gt_note": "IME 키 이벤트 검증 실패 시 return 추가 (dispatch 앞)",
+   "blind_id": "H31",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-06",
@@ -92,7 +99,14 @@
     "core/java/android/content/res/ResourcesImpl.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "frro 경로·offset 검사 후 throw (로드 앞)"
+   "gt_note": "frro 경로·offset 검사 후 throw (로드 앞)",
+   "blind_id": "H36",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-06",
@@ -103,7 +117,14 @@
     "services/core/java/com/android/server/location/provider/LocationProviderManager.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "PendingIntent 옵션 값 설정 추가, 검사 없음"
+   "gt_note": "PendingIntent 옵션 값 설정 추가, 검사 없음",
+   "blind_id": "H15",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-06",
@@ -114,7 +135,14 @@
     "services/accessibility/java/com/android/server/accessibility/AccessibilityServiceConnection.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "onNullBinding 오버라이드 추가 (unbind)"
+   "gt_note": "onNullBinding 오버라이드 추가 (unbind)",
+   "blind_id": "H02",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-06",
@@ -125,7 +153,14 @@
     "core/java/android/content/pm/PackageParser.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "isAssignableFrom 검사 후 throw (생성 앞)"
+   "gt_note": "isAssignableFrom 검사 후 throw (생성 앞)",
+   "blind_id": "H26",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-06",
@@ -136,7 +171,14 @@
     "services/credentials/java/com/android/server/credentials/CredentialManagerService.java"
    ],
    "gt_type": "GUARD_ADDITION",
-   "gt_note": "호출자 패키지가 자격 증명 자동완성 패키지인지 확인 후 SecurityException (UID_PACKAGE_BINDING 성격, 사전 API 아님)"
+   "gt_note": "호출자 패키지가 자격 증명 자동완성 패키지인지 확인 후 SecurityException (UID_PACKAGE_BINDING 성격, 사전 API 아님)",
+   "blind_id": "H37",
+   "label_claude_pre": "GUARD_ADDITION",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "GUARD_ADDITION",
+   "gt_type_final": "GUARD_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-06",
@@ -147,7 +189,14 @@
     "services/companion/java/com/android/server/companion/CompanionDeviceManagerService.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "tag 길이 상한 throw"
+   "gt_note": "tag 길이 상한 throw",
+   "blind_id": "H43",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-06",
@@ -163,7 +212,14 @@
     "services/tests/uiservicestests/src/com/android/server/notification/ZenModeConfigTest.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "List -> ParceledListSlice, readString -> readString8 (페이지 나눔, 검사 추가 아님)"
+   "gt_note": "List -> ParceledListSlice, readString -> readString8 (페이지 나눔, 검사 추가 아님)",
+   "blind_id": "H23",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-06",
@@ -175,7 +231,14 @@
     "apex/blobstore/service/java/com/android/server/blob/BlobStoreSession.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "packageName·certificate 길이 Preconditions.checkArgument"
+   "gt_note": "packageName·certificate 길이 Preconditions.checkArgument",
+   "blind_id": "H17",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -186,7 +249,14 @@
     "services/core/java/com/android/server/am/ActivityManagerShellCommand.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "shell 명령 실행 흐름 변경"
+   "gt_note": "shell 명령 실행 흐름 변경",
+   "blind_id": "H44",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -197,7 +267,14 @@
     "packages/SystemUI/src/com/android/systemui/keyguard/KeyguardService.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "lock task 모드면 return"
+   "gt_note": "lock task 모드면 return",
+   "blind_id": "H13",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -208,7 +285,14 @@
     "core/java/android/companion/AssociationRequest.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "displayName 길이 상한 throw"
+   "gt_note": "displayName 길이 상한 throw",
+   "blind_id": "H12",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -221,7 +305,14 @@
     "services/tests/wmtests/src/com/android/server/wm/TaskLaunchParamsModifierTests.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "launchWindowingMode==PINNED 이면 SecurityException (호출자 권한이 아닌 값 검사)"
+   "gt_note": "launchWindowingMode==PINNED 이면 SecurityException (호출자 권한이 아닌 값 검사)",
+   "blind_id": "H28",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -232,7 +323,14 @@
     "services/devicepolicy/java/com/android/server/devicepolicy/DevicePolicyManagerService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "설정 저장을 try/catch 로 감쌈"
+   "gt_note": "설정 저장을 try/catch 로 감쌈",
+   "blind_id": "H27",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -244,7 +342,14 @@
     "services/devicepolicy/java/com/android/server/devicepolicy/DevicePolicyManagerService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "관리자 패키지 유효성 헬퍼로 리팩터링·OOM 처리"
+   "gt_note": "관리자 패키지 유효성 헬퍼로 리팩터링·OOM 처리",
+   "blind_id": "H32",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "3:1 다수결"
   },
   {
    "month": "2025-09",
@@ -256,7 +361,14 @@
     "core/tests/coretests/src/android/app/NotificationChannelTest.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "문자열 자르기(getTrimmedString) 추가"
+   "gt_note": "문자열 자르기(getTrimmedString) 추가",
+   "blind_id": "H19",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -267,7 +379,14 @@
     "services/core/java/com/android/server/BatteryService.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "시작 전 대상 activity 가 시스템인지 확인 후 return (새 헬퍼로 이동)"
+   "gt_note": "시작 전 대상 activity 가 시스템인지 확인 후 return (새 헬퍼로 이동)",
+   "blind_id": "H08",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "GUARD_ADDITION",
+   "gt_type_final": "OTHER",
+   "adjudication": "사람 판정(나연): 과반 없음. 사전 유형 정의 기준으로 GUARD(호출자 검사 아님)·PRECONDITION(동작을 멈추지 않음) 모두 해당 안 됨"
   },
   {
    "month": "2025-09",
@@ -278,7 +397,14 @@
     "services/autofill/java/com/android/server/autofill/RemoteFillService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "onNullBinding 오버라이드 추가 (unbind)"
+   "gt_note": "onNullBinding 오버라이드 추가 (unbind)",
+   "blind_id": "H09",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -293,7 +419,14 @@
     "packages/SystemUI/tests/src/com/android/systemui/wallet/ui/WalletScreenControllerTest.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "Icon 타입이 BITMAP 계열일 때만 loadDrawable"
+   "gt_note": "Icon 타입이 BITMAP 계열일 때만 loadDrawable",
+   "blind_id": "H18",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "3:1 다수결"
   },
   {
    "month": "2025-09",
@@ -304,7 +437,14 @@
     "packages/SettingsLib/src/com/android/settingslib/bluetooth/LocalBluetoothLeBroadcast.java"
    ],
    "gt_type": "API_REPLACEMENT",
-   "gt_note": "UUID.randomUUID 일부 -> SecureRandom 비밀번호 (다른 API 로 교체)"
+   "gt_note": "UUID.randomUUID 일부 -> SecureRandom 비밀번호 (다른 API 로 교체)",
+   "blind_id": "H39",
+   "label_claude_pre": "API_REPLACEMENT",
+   "label_gemini": "API_REPLACEMENT",
+   "label_chatgpt": "API_REPLACEMENT",
+   "label_claude_agent": "API_REPLACEMENT",
+   "gt_type_final": "API_REPLACEMENT",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -318,7 +458,14 @@
     "services/tests/uiservicestests/src/com/android/server/notification/ZenModeHelperTest.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "시스템 규칙이 아닌데 시스템 component 면 return"
+   "gt_note": "시스템 규칙이 아닌데 시스템 component 면 return",
+   "blind_id": "H34",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "3:1 다수결"
   },
   {
    "month": "2025-09",
@@ -329,7 +476,14 @@
     "services/core/java/com/android/server/accounts/AccountManagerService.java"
    ],
    "gt_type": "GUARD_ADDITION",
-   "gt_note": "Process.isSdkSandboxUid(callingUid) 면 false (CALLER_UID 성격)"
+   "gt_note": "Process.isSdkSandboxUid(callingUid) 면 false (CALLER_UID 성격)",
+   "blind_id": "H40",
+   "label_claude_pre": "GUARD_ADDITION",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "GUARD_ADDITION",
+   "gt_type_final": "GUARD_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -340,7 +494,14 @@
     "packages/PrintSpooler/src/com/android/printspooler/model/RemotePrintDocument.java"
    ],
    "gt_type": "API_REPLACEMENT",
-   "gt_note": "openOutputStream(uri) -> openOutputStream(uri, \"wt\") (같은 이름, 인자 수 변경)"
+   "gt_note": "openOutputStream(uri) -> openOutputStream(uri, \"wt\") (같은 이름, 인자 수 변경)",
+   "blind_id": "H04",
+   "label_claude_pre": "API_REPLACEMENT",
+   "label_gemini": "API_REPLACEMENT",
+   "label_chatgpt": "API_REPLACEMENT",
+   "label_claude_agent": "API_REPLACEMENT",
+   "gt_type_final": "API_REPLACEMENT",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -351,7 +512,14 @@
     "services/core/java/com/android/server/pm/PackageManagerService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "기존 조건식에 SystemUI 패키지 추가 (조건 변경)"
+   "gt_note": "기존 조건식에 SystemUI 패키지 추가 (조건 변경)",
+   "blind_id": "H05",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -362,7 +530,14 @@
     "services/core/java/com/android/server/accounts/AccountManagerService.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "비밀번호 길이·저장 용량 상한 return false"
+   "gt_note": "비밀번호 길이·저장 용량 상한 return false",
+   "blind_id": "H24",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -373,7 +548,14 @@
     "services/core/java/com/android/server/slice/SlicePermissionManager.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "enforceValidPackage() throw 추가"
+   "gt_note": "enforceValidPackage() throw 추가",
+   "blind_id": "H11",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-09",
@@ -384,7 +566,14 @@
     "services/core/java/com/android/server/appop/AppOpsService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "AppOps 프록시 검증 로직 변경"
+   "gt_note": "AppOps 프록시 검증 로직 변경",
+   "blind_id": "H14",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "GUARD_ADDITION",
+   "gt_type_final": "GUARD_ADDITION",
+   "adjudication": "3:1 다수결"
   },
   {
    "month": "2025-12",
@@ -400,7 +589,14 @@
     "services/tests/uiservicestests/src/com/android/server/notification/PreferencesHelperTest.java"
    ],
    "gt_type": "GUARD_ADDITION",
-   "gt_note": "알림 채널 사운드 Uri 에 checkGrantUriPermission 추가 (URI_USER_BOUNDARY)"
+   "gt_note": "알림 채널 사운드 Uri 에 checkGrantUriPermission 추가 (URI_USER_BOUNDARY)",
+   "blind_id": "H22",
+   "label_claude_pre": "GUARD_ADDITION",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "GUARD_ADDITION",
+   "gt_type_final": "GUARD_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -411,7 +607,14 @@
     "services/print/java/com/android/server/print/RemotePrintService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "BIND_INCLUDE_CAPABILITIES 플래그 제거"
+   "gt_note": "BIND_INCLUDE_CAPABILITIES 플래그 제거",
+   "blind_id": "H25",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -426,7 +629,14 @@
     "services/autofill/java/com/android/server/autofill/ui/SaveUi.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "사용자 context·calling identity 처리 변경"
+   "gt_note": "사용자 context·calling identity 처리 변경",
+   "blind_id": "H16",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -438,7 +648,14 @@
     "services/core/java/com/android/server/media/MediaSessionService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "BAL 허용 옵션 제거·send 시그니처 변경 (sendBroadcastAsUser 인자 수도 바뀌나 의미는 허용 로직 변경)"
+   "gt_note": "BAL 허용 옵션 제거·send 시그니처 변경 (sendBroadcastAsUser 인자 수도 바뀌나 의미는 허용 로직 변경)",
+   "blind_id": "H06",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -449,7 +666,14 @@
     "services/core/java/com/android/server/media/MediaSessionRecord.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "tempAllowlist 호출 제거"
+   "gt_note": "tempAllowlist 호출 제거",
+   "blind_id": "H03",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -461,7 +685,14 @@
     "media/java/android/service/media/MediaBrowserService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "bindService 플래그 조건 변경"
+   "gt_note": "bindService 플래그 조건 변경",
+   "blind_id": "H10",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -474,7 +705,14 @@
     "core/tests/mockingcoretests/src/android/os/BundleRecyclingTest.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "Parcel recycle -> destroy (다른 이름)"
+   "gt_note": "Parcel recycle -> destroy (다른 이름)",
+   "blind_id": "H20",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "API_REPLACEMENT",
+   "gt_type_final": "OTHER",
+   "adjudication": "3:1 다수결"
   },
   {
    "month": "2025-12",
@@ -486,7 +724,14 @@
     "services/tests/VpnTests/java/com/android/server/connectivity/VpnTest.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "safe mode 면 setAlwaysOnPackage 호출 안 함 (if 로 감쌈)"
+   "gt_note": "safe mode 면 setAlwaysOnPackage 호출 안 함 (if 로 감쌈)",
+   "blind_id": "H07",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -497,7 +742,14 @@
     "services/companion/java/com/android/server/companion/association/DisassociationProcessor.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "shared UID 패키지 전부 해제 (로직 변경)"
+   "gt_note": "shared UID 패키지 전부 해제 (로직 변경)",
+   "blind_id": "H01",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "API_REPLACEMENT",
+   "gt_type_final": "OTHER",
+   "adjudication": "3:1 다수결"
   },
   {
    "month": "2025-12",
@@ -509,7 +761,14 @@
     "services/core/java/com/android/server/wm/RootWindowContainer.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "TRUSTED_OVERLAY 부여 시점 변경"
+   "gt_note": "TRUSTED_OVERLAY 부여 시점 변경",
+   "blind_id": "H35",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -520,7 +779,14 @@
     "services/core/java/com/android/server/wm/ActivityTaskManagerService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "real calling uid/pid 값 변경"
+   "gt_note": "real calling uid/pid 값 변경",
+   "blind_id": "H21",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -532,7 +798,14 @@
     "services/core/java/com/android/server/notification/NotificationManagerService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "Binder 메서드 삭제"
+   "gt_note": "Binder 메서드 삭제",
+   "blind_id": "H38",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -546,7 +819,14 @@
     "services/tests/uiservicestests/src/com/android/server/notification/RoleObserverTest.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "NLS 가 만들 수 있는 채널 수 상한 검사"
+   "gt_note": "NLS 가 만들 수 있는 채널 수 상한 검사",
+   "blind_id": "H30",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -557,7 +837,14 @@
     "services/core/java/com/android/server/appop/AppOpsService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "예외 경로 삭제"
+   "gt_note": "예외 경로 삭제",
+   "blind_id": "H33",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -568,7 +855,14 @@
     "core/java/android/view/inputmethod/InputMethodInfo.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "메타데이터 크기 검사 후 throw (파싱 앞)"
+   "gt_note": "메타데이터 크기 검사 후 throw (파싱 앞)",
+   "blind_id": "H41",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -581,7 +875,14 @@
     "services/core/java/com/android/server/appop/AppOpsService.java"
    ],
    "gt_type": "OTHER",
-   "gt_note": "List -> ParceledListSlice"
+   "gt_note": "List -> ParceledListSlice",
+   "blind_id": "H29",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치"
   },
   {
    "month": "2025-12",
@@ -592,7 +893,44 @@
     "core/java/android/os/RecoverySystem.java"
    ],
    "gt_type": "PRECONDITION_ADDITION",
-   "gt_note": "DSU 사용 중이면 SecurityException (초기화 앞)"
+   "gt_note": "DSU 사용 중이면 SecurityException (초기화 앞)",
+   "blind_id": "H42",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치"
   }
- ]
+ ],
+ "labeling": {
+  "method": "사전 등록 1차 라벨(Claude) + 블라인드 LLM 3개(Gemini, ChatGPT, Claude 에이전트, 새 채팅·CVE 번호 가림·순서 섞음). 4명 중 3명 이상 일치하면 확정, 아니면 사람(나연)이 유형 정의 기준으로 판정",
+  "request_file": "evaluation/holdout/blind_label_request.md",
+  "post_hoc_changes": [
+   {
+    "cve": "CVE-2025-48559",
+    "blind_id": "H14",
+    "from": "OTHER",
+    "to": "GUARD_ADDITION",
+    "why": "블라인드 LLM 3개 모두 GUARD. 프록시 호출자 시스템 앱 검사를 root UID 경로에 새로 추가"
+   },
+   {
+    "cve": "CVE-2025-48558",
+    "blind_id": "H08",
+    "from": "PRECONDITION_ADDITION",
+    "to": "OTHER",
+    "why": "과반 없음. 권한 검사 대상이 호출자가 아닌 받는 쪽 앱이고, 검사 결과로 실행을 멈추지 않음. 우리 분류기는 GUARD 로 냈으므로 이 판정은 점수를 낮추는 쪽"
+   }
+  ]
+ },
+ "type_rules_added_after_labeling": [
+  "권한을 검사하는 대상이 호출자가 아니라 받는 쪽이면 GUARD 가 아니다",
+  "검사 결과로 동작을 멈추지 않고 대상만 고른다면 OTHER 다"
+ ],
+ "counts_final": {
+  "PRECONDITION_ADDITION": 16,
+  "OTHER": 22,
+  "GUARD_ADDITION": 4,
+  "API_REPLACEMENT": 2
+ }
 }
