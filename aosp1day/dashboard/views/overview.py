@@ -43,10 +43,19 @@ def _exclusion(s: data.StatusEntry) -> None:
 
 
 def _patch_info(e: data.CveEntry) -> None:
+    # 맨 위 한 줄: 처리 상태와 이유 + (없으면) advisory 안내. 같은 줄에 둬서 탭 높이를 늘리지 않는다.
+    # EXCLUDED 이유는 바로 아래 제외 상자에 있으므로 빼서 겹치지 않게 한다.
+    p = ui.processing(e.cve_id)
+    line = p.text_without("EXCLUDED") if p else ""
+    if line or not e.advisory:
+        with st.container(horizontal=True, gap="medium"):
+            if line:
+                icon = ":material/check_circle:" if p.representative else ":material/info:"
+                st.caption(f"{icon} 처리 상태: {line}", width="content")
+            if not e.advisory:
+                st.caption(":material/info: advisory 는 PR #57 병합 후 표시", width="content")
     for s in e.exclusions:
         _exclusion(s)
-    if not e.advisory:
-        st.caption(":material/info: advisory 는 PR #57 병합 후 표시")
     note = data.bulletin_note(e)
     cells = [
         ("컴포넌트", e.component, None),
@@ -74,7 +83,7 @@ def _diff(e: data.CveEntry) -> None:
         st.caption(f"커밋 {e.commit}" + (f" · 부모 커밋 {e.parent_commit}" if e.parent_commit else ""))
     diff = ui.patch_diff(e.cve_id)
     if diff is None:
-        st.caption(f":material/info: diff 는 READY CVE 만 제공 (sources/{e.cve_id}/patch.diff)")
+        st.caption(f":material/info: diff 는 sources/{e.cve_id}/patch.diff 가 있는 CVE 만 제공")
         return
     if e.changed_files:
         st.caption("바뀐 파일 " + " · ".join(e.changed_files))

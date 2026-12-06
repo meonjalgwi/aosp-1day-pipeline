@@ -258,7 +258,7 @@ FAKE_DIFF = "diff --git a/X.java b/X.java\n--- a/X.java\n+++ b/X.java\n@@ -1 +1 
 
 
 def _diff_note(at: AppTest) -> list[str]:
-    return [c.value for c in at.caption if "diff 는 READY CVE 만 제공" in c.value]
+    return [c.value for c in at.caption if "patch.diff 가 있는 CVE 만 제공" in c.value]
 
 
 def test_diff_tab_with_patch_diff(tmp_repo: Path) -> None:
@@ -291,7 +291,7 @@ def test_diff_tab_without_patch_diff(tmp_repo: Path) -> None:
     at = _run("views/overview.py", "CVE-0000-0001")
     assert not at.exception, [e.value for e in at.exception]
     assert [c for c in at.code if c.language == "diff"] == []
-    assert _diff_note(at) == ["diff 는 READY CVE 만 제공 (sources/CVE-0000-0001/patch.diff)".join([":material/info: ", ""])]
+    assert _diff_note(at) == [":material/info: diff 는 sources/CVE-0000-0001/patch.diff 가 있는 CVE 만 제공"]
     assert f"커밋 {'e' * 40}" in [c.value for c in at.caption]
     assert not any("http" in c.value for c in at.caption)
 
@@ -404,8 +404,8 @@ def test_patterns_precondition_addition(tmp_repo: Path) -> None:
 def test_patterns_missing_file(tmp_repo: Path) -> None:
     at = _run("views/patterns.py", "CVE-2023-40105")  # tmp_repo 에는 patterns/ 가 없음
     assert not at.exception, [e.value for e in at.exception]
-    notes = [c.value for c in at.caption if "취약 패턴은 READY CVE 만 제공" in c.value]
-    assert notes == [":material/info: 취약 패턴은 READY CVE 만 제공 (patterns/CVE-2023-40105.json)"] * 3
+    notes = [c.value for c in at.caption if "취약 패턴 없음" in c.value]
+    assert notes == [":material/info: 취약 패턴 없음 — 대표 결과 세트 밖 (PR #57 Q1 합의)"] * 3
     assert _card_titles(at) == [] and _codes(at) == [] and len(at.dataframe) == 0
 
 
@@ -490,8 +490,8 @@ def test_rules_fail_shows_reason_and_after_hits(tmp_repo: Path) -> None:
 def test_rules_missing_result(tmp_repo: Path) -> None:
     at = _run("views/rules.py", "CVE-2023-40105")   # tmp_repo 에는 examples/output 이 없음
     assert not at.exception, [e.value for e in at.exception]
-    notes = [c.value for c in at.caption if "탐지 규칙은 READY CVE 만 제공" in c.value]
-    assert notes == [":material/info: 탐지 규칙은 READY CVE 만 제공 (examples/output/CVE-2023-40105/)"] * 3
+    notes = [c.value for c in at.caption if "탐지 규칙 없음" in c.value]
+    assert notes == [":material/info: 탐지 규칙 없음 — 대표 결과 세트 밖 (PR #57 Q1 합의)"] * 3
     assert len(at.code) == 0 and len(at.dataframe) == 0 and len(at.json) == 0
 
 
@@ -516,3 +516,123 @@ def test_patterns_source_card_has_no_line_basis(tmp_repo: Path) -> None:
     basis = [c.value for c in at.caption if c.value.startswith("줄 번호:")]
     # Guard 카드 + Sink 카드 + evidence 1 = 3, Source 카드에는 없음
     assert basis == ["줄 번호: 패치 후 코드 기준"] * 3
+
+
+# ----------------------------------------------------------------- 변종 후보 · 절대 경로
+
+CANDIDATE_HEADERS = ["서비스", "메서드", "Sink", "누락 Guard", "점수", "검토", "라벨", "회고"]
+HEADER_ONLY_TABLE = "| " + " | ".join(CANDIDATE_HEADERS) + " |\n|" + " --- |" * len(CANDIDATE_HEADERS)
+
+
+def _make_representative(root: Path, cve: str) -> None:
+    """대표 결과 판정에 필요한 파일 두 가지(patterns/<CVE>.json, examples/output/<CVE>/)만 tmp 에 만든다."""
+    (root / "patterns").mkdir(exist_ok=True)
+    (root / "patterns" / f"{cve}.json").write_text("{}", encoding="utf-8")
+    (root / "examples/output" / cve).mkdir(parents=True, exist_ok=True)
+SCAN_NOTE = ":material/hourglass_empty: 아직 스캔하지 않았습니다 (ranked_candidates.json / candidates.json 없음)"
+
+
+def test_candidates_before_scan(tmp_repo: Path) -> None:
+    """대표 결과 CVE, 후보 파일 없음 → '아직 스캔하지 않았습니다' + 열 머리만 (빈 표 'empty' 없음)."""
+    _make_representative(tmp_repo, "CVE-2023-40105")
+    at = _run("views/candidates.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    assert SCAN_NOTE in [c.value for c in at.caption]
+    assert len(at.dataframe) == 0 and len(at.table) == 0   # 'empty' 글자를 그리는 표 요소를 쓰지 않음
+    assert HEADER_ONLY_TABLE in [m.value for m in at.markdown]
+    assert len(at.button) == 1   # 머리의 '다시 읽기' 뿐, 라벨 버튼 없음
+
+
+def test_candidates_not_scan_target(tmp_repo: Path) -> None:
+    """대표 결과가 아니면 '스캔 대상 아님 — <이유>'."""
+    at = _run("views/candidates.py", "CVE-2023-40105")   # tmp_repo 에는 patterns·examples 없음
+    assert not at.exception, [e.value for e in at.exception]
+    caps = [c.value for c in at.caption]
+    assert ":material/info: 스캔 대상 아님 — 대표 결과 세트 밖 (PR #57 Q1 합의)" in caps
+    assert SCAN_NOTE not in caps
+    assert HEADER_ONLY_TABLE in [m.value for m in at.markdown]
+
+
+def test_candidates_table_from_fake_file(tmp_repo: Path) -> None:
+    """design.md §2 필드만 쓴 가짜 후보 2개 (tmp_path)."""
+    folder = tmp_repo / "examples/output/CVE-2023-40105"
+    folder.mkdir(parents=True)
+    cand = {
+        "id": "c0ffee000001", "pattern_id": "p-1",
+        "location": {"file": "services/X.java", "side": "aosp", "start_line": 10, "method": "doX(int)"},
+        "matched": {"sink": {"file": "services/X.java", "side": "aosp", "start_line": 12}},
+        "score": 0.7, "label": "unreviewed", "public": False, "missing_guard": "G",
+        "reachability": "resolved", "review": {"verdict": "unsure"}, "retro": None, "status": "open",
+    }
+    (folder / "ranked_candidates.json").write_text(
+        json.dumps({"candidates": [cand, dict(cand, id="c0ffee000002", public=True, score=0.4)]}), encoding="utf-8")
+    at = _run("views/candidates.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    assert SCAN_NOTE not in [c.value for c in at.caption]
+    assert "후보 2개" in [c.value for c in at.caption]
+    df = at.dataframe[0].value
+    assert list(df.columns) == CANDIDATE_HEADERS and len(df) == 2
+    assert len(df.columns) == 8 and "도달성" not in df.columns and "상태" not in df.columns
+    assert list(df["메서드"]) == ["doX(int)", "doX(int)"] and list(df["점수"]) == [0.7, 0.4]
+    assert "public" not in df.columns
+
+
+def test_rules_hide_absolute_paths(tmp_repo: Path) -> None:
+    """validation_result·규칙 json 에 절대 경로가 있어도 화면에는 상대 경로만 (파일은 그대로)."""
+    _write_result(tmp_repo, "CVE-2023-40105", "PASS")
+    folder = tmp_repo / "examples/output/CVE-2023-40105"
+    path = folder / "validation_result.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["rule_file"] = str(tmp_repo / "output/CVE-2023-40105/rules/r.json")
+    raw["query_file"] = "/home/someone/elsewhere/r.scm"
+    raw["skipped_files"] = ["/home/someone/elsewhere/skip.java"]
+    raw["before"]["hits"][0]["file"] = str(tmp_repo / "sources/CVE-2023-40105/before/A.java")
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    rule = folder / "rules/CVE-2023-40105-t.json"
+    rule.write_text(json.dumps({"rule_id": "x", "template_file": "/home/someone/t.scm"}), encoding="utf-8")
+
+    at = _run("views/rules.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    shown = " ".join([json.dumps(json.loads(j.value), ensure_ascii=False) for j in at.json]
+                     + [at.dataframe[0].value.to_csv()])
+    assert "/home/" not in shown and str(tmp_repo) not in shown
+    assert "output/CVE-2023-40105/rules/r.json" in shown and "<저장소 밖>/r.scm" in shown
+    assert "<저장소 밖>/skip.java" in shown and "<저장소 밖>/t.scm" in shown
+    assert "sources/CVE-2023-40105/before/A.java" in shown
+    assert json.loads(path.read_text(encoding="utf-8"))["query_file"] == "/home/someone/elsewhere/r.scm"   # 원본 그대로
+
+
+# ----------------------------------------------------------------- 처리 상태 한 줄 (개요)
+
+
+def _status_line(at: AppTest) -> list[str]:
+    return [c.value for c in at.caption if "처리 상태:" in c.value]
+
+
+def test_overview_status_line_real_cases() -> None:
+    assert _status_line(_run("views/overview.py", "CVE-2023-40105")) == [":material/check_circle: 처리 상태: 대표 결과"]
+    assert _status_line(_run("views/overview.py", "CVE-2021-0327")) == [":material/info: 처리 상태: 범위(2023~2025) 밖 참고용"]
+    assert _status_line(_run("views/overview.py", "CVE-2023-21244")) == [
+        ":material/info: 처리 상태: 보류 — 보류 사유는 PR #57 병합 후 표시"]
+    # EXCLUDED 만 있으면 제외 상자가 이미 이유를 보여 주므로 한 줄을 더 쓰지 않음
+    assert _status_line(_run("views/overview.py", "CVE-2023-40091")) == []
+    # 상태 둘: 보류 이유만 한 줄, 제외 이유는 제외 상자에
+    at = _run("views/overview.py", "CVE-2025-48549")
+    assert _status_line(at) == [":material/info: 처리 상태: 보류 — 보류 사유는 PR #57 병합 후 표시"]
+    assert sum("제외 사유" in m.value for m in at.markdown) == 1
+
+
+def test_missing_notes_use_processing_text() -> None:
+    """취약 패턴·탐지 규칙·변종 후보의 '결과 없음' 안내가 같은 이유 문구를 쓴다 (실제 데이터)."""
+    from aosp1day.dashboard import data as d
+    entry = {e.cve_id: e for e in d.load_cve_list()}["CVE-2021-0327"]
+    reason = d.processing_status(entry).text
+    caps = lambda page: [c.value for c in _run(page, "CVE-2021-0327").caption]
+    assert f":material/info: 취약 패턴 없음 — {reason}" in caps("views/patterns.py")
+    assert f":material/info: 탐지 규칙 없음 — {reason}" in caps("views/rules.py")
+    assert f":material/info: 스캔 대상 아님 — {reason}" in caps("views/candidates.py")
+    assert SCAN_NOTE in caps_for("CVE-2023-40105")
+
+
+def caps_for(cve: str) -> list[str]:
+    return [c.value for c in _run("views/candidates.py", cve).caption]

@@ -24,8 +24,7 @@ result = ui.rule_result(entry.cve_id) if entry else None
 
 
 def _missing() -> None:
-    cve = entry.cve_id if entry else "<CVE>"
-    st.caption(f":material/info: 탐지 규칙은 READY CVE 만 제공 (examples/output/{cve}/)")
+    ui.missing_note("탐지 규칙", entry.cve_id if entry else None)
 
 
 def _ids(ids: list[str]) -> str:
@@ -50,7 +49,7 @@ def _hits(title: str, side: str, hits: list[dict]) -> None:
     if not hits:
         st.caption("없음 (0건)")
         return
-    rows = [{k: h.get(k, "") for k in HIT_COLUMNS} for h in hits]
+    rows = [{k: data.display_path(h.get(k, "")) for k in HIT_COLUMNS} for h in hits]   # 절대 경로는 화면에서만 상대 경로로
     st.dataframe(pd.DataFrame(rows, columns=list(HIT_COLUMNS)), hide_index=True, height="auto")
 
 
@@ -70,20 +69,29 @@ def _locations_tab(r: data.RuleResult) -> None:
     _hits("패치 후 탐지 (after.hits)", "after", r.after_hits)
 
 
+def _rule_json(text: str):
+    """규칙 .json 을 화면용으로: 절대 경로 문자열만 상대 경로로 바꾼 사본 (파일은 그대로)."""
+    try:
+        return data.mask_abs_paths(json.loads(text))
+    except ValueError:
+        return text
+
+
 def _json_tab(r: data.RuleResult) -> None:
+    """원문 표시. 단, 로컬 절대 경로(--output-root 를 절대 경로로 준 경우)는 화면에 내보내지 않는다 (#54)."""
     rule_json = [f for f in r.rule_files if f.kind == "json"]
     left, right = st.columns(2, gap="small")
     with left:
         for f in rule_json:
             st.caption(f"rules/{f.name}")
             with st.container(height=JSON_HEIGHT, border=True):
-                st.json(f.text)
+                st.json(_rule_json(f.text))
         if not rule_json:
             st.caption("–")
     with right:
         st.caption("validation_result.json")
         with st.container(height=JSON_HEIGHT, border=True):
-            st.json(r.raw)
+            st.json(data.mask_abs_paths(r.raw))
 
 
 rule_tab, loc_tab, json_tab = st.tabs(["규칙 원문", "탐지 위치", "원본 JSON"], height=TAB_HEIGHT)

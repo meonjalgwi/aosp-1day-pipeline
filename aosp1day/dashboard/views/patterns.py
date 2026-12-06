@@ -35,8 +35,7 @@ pattern = ui.pattern(entry.cve_id) if entry else None
 
 
 def _missing() -> None:
-    cve = entry.cve_id if entry else "<CVE>"
-    st.caption(f":material/info: 취약 패턴은 READY CVE 만 제공 (patterns/{cve}.json)")
+    ui.missing_note("취약 패턴", entry.cve_id if entry else None)
 
 
 def _value(value) -> str:

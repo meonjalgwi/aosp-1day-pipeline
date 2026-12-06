@@ -526,3 +526,148 @@ def test_unsafe_api_line_is_not_after_code() -> None:
     unsafe = data.load_pattern("CVE-2023-40109")["vuln_pattern"]["unsafe_api"][0]
     assert _starts_at("CVE-2023-40109", "before", unsafe["file"], unsafe["line"], unsafe["snippet"])
     assert not _starts_at("CVE-2023-40109", "after", unsafe["file"], unsafe["line"], unsafe["snippet"])
+
+
+# ----------------------------------------------------------------- 변종 후보 · 화면용 경로
+
+# design.md §2 Candidate 필드만 쓴 가짜 후보 (tmp_path 에만 씀)
+FAKE_CANDIDATE = {
+    "id": "c0ffee000001", "pattern_id": "p-1",
+    "location": {"file": "services/X.java", "side": "aosp", "start_line": 10, "method": "doX(int)"},
+    "matched": {"sink": {"file": "services/X.java", "side": "aosp", "start_line": 12}},
+    "score": 0.7, "label": "unreviewed", "public": False,
+    "missing_guard": "UID_PACKAGE_BINDING", "reachability": "partial",
+    "review": {"verdict": "likely"}, "retro": {"later_cve": "CVE-0000-0002", "level": "guard"},
+    "status": "open",
+}
+
+
+def test_candidates_keep_public_and_map_columns(tmp_path: Path) -> None:
+    folder = tmp_path / "examples/output/CVE-X"
+    folder.mkdir(parents=True)
+    second = dict(FAKE_CANDIDATE, id="c0ffee000002", public=True, review=None, retro=None)
+    (folder / "candidates.json").write_text(json.dumps({"candidates": [FAKE_CANDIDATE, second]}), encoding="utf-8")
+    cands = data.load_candidates("CVE-X", root=tmp_path, local_output=False)
+    assert [c["public"] for c in cands] == [False, True]          # public 을 버리지 않음
+    assert cands[0] == FAKE_CANDIDATE                              # 원래 dict 그대로
+    rows = [data.candidate_row(c) for c in cands]
+    assert list(rows[0]) == list(data.CANDIDATE_COLUMNS)
+    assert rows[0] == {"서비스": "", "메서드": "doX(int)", "Sink": "services/X.java:12",
+                       "누락 Guard": "UID_PACKAGE_BINDING", "점수": 0.7, "검토": "likely", "라벨": "unreviewed",
+                       "회고": "CVE-0000-0002 · guard"}
+    assert len(data.CANDIDATE_COLUMNS) == 8
+    assert "도달성" not in data.CANDIDATE_COLUMNS and "상태" not in data.CANDIDATE_COLUMNS
+    assert rows[1]["검토"] == "" and rows[1]["회고"] == ""
+
+
+def test_display_path(tmp_path: Path) -> None:
+    inside = tmp_path / "output/CVE-1/rules/r.json"
+    assert data.display_path(str(inside), root=tmp_path) == "output/CVE-1/rules/r.json"
+    assert data.display_path("/elsewhere/a/b.scm", root=tmp_path) == "<저장소 밖>/b.scm"
+    assert data.display_path("C:\\Users\\me\\r.json", root=tmp_path) == "<저장소 밖>/r.json"
+    for keep in ("output/x.json", "// note", "/* c */", "x.doA(i)", 12, None):
+        assert data.display_path(keep, root=tmp_path) == keep
+    masked = data.mask_abs_paths({"a": [str(inside), {"b": "/x/y.json"}], "n": 1}, root=tmp_path)
+    assert masked == {"a": ["output/CVE-1/rules/r.json", {"b": "<저장소 밖>/y.json"}], "n": 1}
+
+
+# ----------------------------------------------------------------- 처리 상태와 이유 (final-demo §2)
+
+
+def _fake_repo(tmp_path: Path, inventory_cases: list[dict], excluded_cases: list[dict] | None = None,
+               inventory_extra: dict | None = None) -> Path:
+    """tmp_path 에 가짜 inventory·excluded. repo 에는 아무것도 만들지 않는다."""
+    ds = tmp_path / "dataset"
+    ds.mkdir()
+    (ds / "cve_inventory.json").write_text(
+        json.dumps({"cases": inventory_cases, **(inventory_extra or {})}), encoding="utf-8")
+    (ds / "excluded_cases.json").write_text(json.dumps({
+        "reason_codes": {"FAKE_CODE": "가짜 설명"}, "cases": excluded_cases or []}), encoding="utf-8")
+    return tmp_path
+
+
+def _inv(cve: str, status: str, **extra) -> dict:
+    return {"patch": {"cve": cve, "support_status": status}, **extra}
+
+
+def _status(root: Path, cve: str) -> data.Processing:
+    entry = {e.cve_id: e for e in data.load_cve_list(root)}[cve]
+    return data.processing_status(entry, root=root)
+
+
+def test_processing_representative(tmp_path: Path) -> None:
+    root = _fake_repo(tmp_path, [_inv("CVE-0000-0001", "READY")])
+    (root / "patterns").mkdir()
+    (root / "patterns/CVE-0000-0001.json").write_text("{}", encoding="utf-8")
+    assert not _status(root, "CVE-0000-0001").representative          # 패턴만 있으면 아님
+    (root / "examples/output/CVE-0000-0001").mkdir(parents=True)
+    p = _status(root, "CVE-0000-0001")
+    assert p.representative and p.text == "대표 결과" and p.reasons == []
+
+
+def test_processing_ready_outside_set(tmp_path: Path) -> None:
+    root = _fake_repo(tmp_path, [_inv("CVE-0000-0001", "READY")])
+    assert _status(root, "CVE-0000-0001").text == "대표 결과 세트 밖 (PR #57 Q1 합의)"
+
+
+def test_processing_needs_work_without_and_with_hold_reasons(tmp_path: Path) -> None:
+    root = _fake_repo(
+        tmp_path,
+        [_inv("CVE-0000-0001", "NEEDS_WORK"),
+         _inv("CVE-0000-0002", "NEEDS_WORK", hold_reasons=["FAKE_HOLD", "NO_TEXT"]),
+         _inv("CVE-0000-0003", "NEEDS_WORK", hold_reasons=[])],
+        inventory_extra={"hold_reason_codes": {"FAKE_HOLD": "가짜 보류 설명"}},
+    )
+    assert _status(root, "CVE-0000-0001").text == "보류 — 보류 사유는 PR #57 병합 후 표시"
+    assert _status(root, "CVE-0000-0002").text == "보류 — FAKE_HOLD (가짜 보류 설명), NO_TEXT"
+    assert _status(root, "CVE-0000-0003").text == "보류 — hold_reasons 비어 있음"
+
+
+def test_processing_historical(tmp_path: Path) -> None:
+    root = _fake_repo(tmp_path, [_inv("CVE-0000-0001", "HISTORICAL")])
+    assert _status(root, "CVE-0000-0001").text == "범위(2023~2025) 밖 참고용"
+
+
+def test_processing_excluded_and_two_statuses(tmp_path: Path) -> None:
+    root = _fake_repo(
+        tmp_path,
+        [_inv("CVE-0000-0002", "NEEDS_WORK")],
+        [{"cve": "CVE-0000-0001", "exclude_reason": "FAKE_CODE", "detail": "가짜 상세"},
+         {"cve": "CVE-0000-0002", "exclude_reason": "FAKE_CODE", "detail": "부분 제외 상세"}],
+    )
+    assert _status(root, "CVE-0000-0001").text == "제외 — FAKE_CODE (가짜 설명) · 가짜 상세"
+    two = _status(root, "CVE-0000-0002")
+    assert [r.status for r in two.reasons] == ["NEEDS_WORK", "EXCLUDED"]
+    assert two.text == "보류 — 보류 사유는 PR #57 병합 후 표시 / 제외 — FAKE_CODE (가짜 설명) · 부분 제외 상세"
+    assert two.text_without("EXCLUDED") == "보류 — 보류 사유는 PR #57 병합 후 표시"
+    assert _status(root, "CVE-0000-0001").text_without("EXCLUDED") == ""
+
+
+def _excluded_detail(cve: str) -> tuple[str, str, str]:
+    raw = json.loads((ROOT / "dataset/excluded_cases.json").read_text(encoding="utf-8"))
+    case = next(c for c in raw["cases"] if c["cve"] == cve)
+    return case["exclude_reason"], raw["reason_codes"][case["exclude_reason"]], case["detail"]
+
+
+def _real(cve: str) -> data.Processing:
+    return data.processing_status({e.cve_id: e for e in data.load_cve_list()}[cve])
+
+
+def test_processing_real_final_demo_cases() -> None:
+    """final-demo §2 4건 + CVE-2025-48549 (main 값 기준. PR #57 병합 전이라 hold_reasons 없음)."""
+    code, text, detail = _excluded_detail("CVE-2023-40091")
+    assert (code, text) == ("NATIVE_CODE", "C/C++ 네이티브 수정")
+    assert _real("CVE-2023-40091").text == f"제외 — NATIVE_CODE (C/C++ 네이티브 수정) · {detail}"
+    code, text, detail = _excluded_detail("CVE-2023-21029")
+    assert code == "NO_PUBLIC_COMMIT"
+    assert _real("CVE-2023-21029").text == f"제외 — NO_PUBLIC_COMMIT ({text}) · {detail}"
+    assert _real("CVE-2023-21244").text == "보류 — 보류 사유는 PR #57 병합 후 표시"
+    assert _real("CVE-2021-0327").text == "범위(2023~2025) 밖 참고용"
+    code, text, detail = _excluded_detail("CVE-2025-48549")
+    p = _real("CVE-2025-48549")
+    assert p.text == f"보류 — 보류 사유는 PR #57 병합 후 표시 / 제외 — {code} ({text}) · {detail}"
+
+
+@pytest.mark.parametrize("cve", OFFICIAL)
+def test_processing_real_representative(cve: str) -> None:
+    assert _real(cve).representative and _real(cve).text == "대표 결과"

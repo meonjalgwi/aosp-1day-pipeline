@@ -81,6 +81,23 @@ def eval_result() -> dict | None:
     return data.load_eval()
 
 
+def processing(cve_id: str) -> data.Processing | None:
+    """처리 상태와 이유 (data.processing_status). CVE 목록에 없으면 None."""
+    entry = entries_by_id().get(cve_id)
+    return _processing(entry) if entry else None
+
+
+@st.cache_data(show_spinner=False)
+def _processing(entry: data.CveEntry) -> data.Processing:
+    return data.processing_status(entry)
+
+
+def missing_note(what: str, cve_id: str | None) -> None:
+    """'결과 없음' 안내: '<what> 없음 — <처리 상태와 이유>' 한 줄."""
+    p = processing(cve_id) if cve_id else None
+    st.caption(f":material/info: {what} 없음 — {p.text if p else '–'}")
+
+
 # --------------------------------------------------------------------------- 선택된 CVE
 
 

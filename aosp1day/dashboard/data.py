@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -104,6 +105,8 @@ class StatusEntry:
     reason_text: str = ""     # reason_codes 설명 (예: C/C++ 네이티브 수정)
     detail: str = ""          # 사람이 쓴 설명 (inventory notes / excluded detail)
     scope: str = ""           # excluded scope (부분 제외 범위 등, 있는 경우만)
+    # inventory 보류 사유 (code, 설명). 키가 파일에 없으면 None (PR #57 병합 전 main), 있으면 그 값 그대로
+    hold_reasons: list[tuple[str, str]] | None = None
 
 
 @dataclass
@@ -172,6 +175,7 @@ def load_cve_list(root: Path | None = None) -> list[CveEntry]:
     entries: dict[str, CveEntry] = {}
 
     inventory = _read_json(base / INVENTORY_FILE) or {}
+    hold_codes = inventory.get("hold_reason_codes", {}) or {}
     for case in inventory.get("cases", []):
         patch = case.get("patch", {})
         cve = patch.get("cve", "")
@@ -184,6 +188,7 @@ def load_cve_list(root: Path | None = None) -> list[CveEntry]:
                 status=patch.get("support_status", ""),
                 reason=patch.get("exclude_reason", ""),
                 detail=case.get("notes", ""),
+                hold_reasons=_hold_reasons(case, hold_codes),
             )
         )
         entry.pattern_type = case.get("pattern_type", "")
@@ -225,6 +230,15 @@ def load_cve_list(root: Path | None = None) -> list[CveEntry]:
         return rank, e.cve_id
 
     return sorted(entries.values(), key=sort_key)
+
+
+def _hold_reasons(case: dict, codes: dict) -> list[tuple[str, str]] | None:
+    """case["hold_reasons"](PR #57: 코드 문자열 목록)을 (코드, hold_reason_codes 설명) 으로. 키가 없으면 None."""
+    if "hold_reasons" not in case:
+        return None
+    value = case.get("hold_reasons")
+    items = value if isinstance(value, list) else ([value] if value else [])
+    return [(str(code), str(codes.get(code, "")) if isinstance(codes, dict) else "") for code in items]
 
 
 def status_counts(entries: list[CveEntry]) -> dict[str, int]:
@@ -407,6 +421,75 @@ def load_rule_result(
     )
 
 
+# --------------------------------------------------------------------------- 처리 상태와 이유
+# final-demo §2: 처리하지 못하는 패치를 조용히 틀리지 않고 이유와 함께 걸러낸다.
+# #54 본문: CVE 목록은 inventory·excluded 를 합쳐 사유와 함께 표시.
+# 판정은 파일 존재와 inventory/excluded 의 실제 값만 쓴다.
+
+REPRESENTATIVE_TEXT = "대표 결과"
+OUTSIDE_SET_TEXT = "대표 결과 세트 밖 (PR #57 Q1 합의)"
+HOLD_PENDING_TEXT = "보류 사유는 PR #57 병합 후 표시"
+HISTORICAL_TEXT = "범위(2023~2025) 밖 참고용"
+
+
+@dataclass
+class ProcessingReason:
+    status: str               # READY | NEEDS_WORK | HISTORICAL | EXCLUDED
+    text: str                 # 화면 문구
+
+
+@dataclass
+class Processing:
+    cve_id: str
+    representative: bool      # patterns/<CVE>.json 과 examples/output/<CVE>/ 가 모두 있음
+    reasons: list[ProcessingReason] = field(default_factory=list)   # 대표 결과가 아닐 때의 이유 (상태별)
+
+    @property
+    def text(self) -> str:
+        if self.representative:
+            return REPRESENTATIVE_TEXT
+        return " / ".join(r.text for r in self.reasons) or "–"
+
+    def text_without(self, status: str) -> str:
+        """특정 상태의 이유를 뺀 문구 (예: 개요에서 제외 상자와 겹치지 않게). 남는 것이 없으면 ''."""
+        if self.representative:
+            return REPRESENTATIVE_TEXT
+        return " / ".join(r.text for r in self.reasons if r.status != status)
+
+
+def _reason_text(s: StatusEntry) -> str:
+    if s.status == "READY":
+        return OUTSIDE_SET_TEXT
+    if s.status == "NEEDS_WORK":
+        if s.hold_reasons is None:
+            return f"보류 — {HOLD_PENDING_TEXT}"
+        codes = ", ".join(f"{c} ({t})" if t else c for c, t in s.hold_reasons)
+        return f"보류 — {codes or 'hold_reasons 비어 있음'}"
+    if s.status == "HISTORICAL":
+        return HISTORICAL_TEXT
+    if s.status == "EXCLUDED":
+        reason = f"{s.reason} ({s.reason_text})" if s.reason_text else (s.reason or "–")
+        return f"제외 — {reason}" + (f" · {s.detail}" if s.detail else "")
+    return s.status or "–"
+
+
+def processing_status(entry: CveEntry, root: Path | None = None) -> Processing:
+    """CVE 하나의 처리 상태와 이유. 상태가 두 개인 CVE(48549 등)는 이유를 모두 담는다."""
+    base = _root(root)
+    representative = (base / PATTERNS_DIR / f"{entry.cve_id}.json").is_file() and (
+        base / EXAMPLES_OUTPUT_DIR / entry.cve_id
+    ).is_dir()
+    reasons: list[ProcessingReason] = []
+    if not representative:
+        seen: set[tuple[str, str]] = set()
+        for s in entry.statuses:
+            item = (s.status, _reason_text(s))
+            if item not in seen:
+                seen.add(item)
+                reasons.append(ProcessingReason(*item))
+    return Processing(cve_id=entry.cve_id, representative=representative, reasons=reasons)
+
+
 # --------------------------------------------------------------------------- 기준선 정답 일치
 
 
@@ -582,6 +665,86 @@ def load_candidates(
         if data is not None:
             return candidate_list(data)
     return None
+
+
+# 변종 후보 표 열: design.md §12 candidate_table 열(서비스·메서드·Sink·누락 Guard·점수·검토·라벨)
+# + #54 본문 4번 회고(Candidate.retro). 제안서 V3 의 신뢰도 = 점수, 회고 검증 상태 = 회고.
+# 출처 필드 (design.md §2 Candidate, schemas.py 확장은 M6 PR 에서. 여기서는 읽기만):
+#   서비스   : TODO 출처 미정 — M6 PR(현아 님) 때 확인. 지금은 비워 둠
+#   메서드   : location.method (CodeRef, side="aosp")
+#   Sink     : matched["sink"] (CodeRef) → "file:start_line"
+#   누락 Guard: missing_guard
+#   점수     : score
+#   검토     : review.verdict (CandidateReview, M7)
+#   라벨     : label
+#   회고     : retro (RetroMatch, M11) → "later_cve · level"
+# Sink·회고의 문자열 모양은 대시보드 표시용. 후보 파일이 생기면 다시 확인.
+# TODO(D-7·#54): 상태(status: superseded 등)는 표 열이 아니라 배지 5종(inferred · flag_gated · superseded ·
+#   synthesized · exploratory)으로 표시 — 후보 데이터가 생긴 뒤.
+# TODO(design.md §12 candidate_detail): 도달성(reachability)은 후보 상세의 점수 근거에서 표시 — 후보 데이터가 생긴 뒤.
+# public 은 열로 보이지 않지만 load_candidates 가 원래 dict 를 그대로 들고 있다 (#54 본문 6번).
+# TODO(#54): 라벨 파일 — #54 결정은 라벨러별 labels.<라벨러>.json, design.md §2·§12 는 labels.json.
+#            라벨 로더·판정 버튼은 라벨 이름 팀 확인 전이라 만들지 않음.
+CANDIDATE_COLUMNS = ("서비스", "메서드", "Sink", "누락 Guard", "점수", "검토", "라벨", "회고")
+
+
+def _code_ref_text(ref: Any) -> str:
+    if not isinstance(ref, dict):
+        return ""
+    file, line = ref.get("file", ""), ref.get("start_line")
+    return f"{file}:{line}" if file and line else file
+
+
+def candidate_row(c: dict) -> dict[str, Any]:
+    """후보 하나 → 표 한 줄 (CANDIDATE_COLUMNS). 값이 없으면 빈 문자열."""
+    location = c.get("location") or {}
+    review = c.get("review") or {}
+    retro = c.get("retro") or {}
+    return {
+        "서비스": "",   # TODO 출처 미정 — M6 PR(현아 님) 때 확인
+        "메서드": location.get("method", "") if isinstance(location, dict) else "",
+        "Sink": _code_ref_text((c.get("matched") or {}).get("sink")),
+        "누락 Guard": c.get("missing_guard", ""),
+        "점수": c.get("score", ""),
+        "검토": review.get("verdict", "") if isinstance(review, dict) else "",
+        "라벨": c.get("label", ""),
+        "회고": " · ".join(str(x) for x in (retro.get("later_cve"), retro.get("level")) if x)
+        if isinstance(retro, dict) else "",
+    }
+
+
+# --------------------------------------------------------------------------- 화면용 경로 정리
+
+
+_ABS_PATH = re.compile(r"(/(?![/*])|[A-Za-z]:[\\/])[^\n]*")   # /… 또는 C:\… 한 줄 전체 (// · /* 주석 같은 코드는 제외)
+
+
+def _is_abs_path(text: str) -> bool:
+    return bool(_ABS_PATH.fullmatch(text))
+
+
+def display_path(text: str, root: Path | None = None) -> str:
+    """절대 경로면 저장소 기준 상대 경로로. 저장소 밖이면 '<저장소 밖>/파일명'. 원본 파일은 바꾸지 않는다."""
+    if not isinstance(text, str) or not _is_abs_path(text):
+        return text
+    name = Path(text.replace("\\", "/")).name
+    if not text.startswith("/"):
+        return f"<저장소 밖>/{name}"   # Windows 경로: 이 저장소 경로와 비교할 수 없음
+    try:
+        return Path(text).resolve().relative_to(_root(root).resolve()).as_posix()
+    except ValueError:
+        return f"<저장소 밖>/{name}"
+
+
+def mask_abs_paths(value: Any, root: Path | None = None) -> Any:
+    """JSON 값 안의 절대 경로 문자열을 화면용으로 바꾼 사본 (dict·list 재귀)."""
+    if isinstance(value, dict):
+        return {k: mask_abs_paths(v, root) for k, v in value.items()}
+    if isinstance(value, list):
+        return [mask_abs_paths(v, root) for v in value]
+    if isinstance(value, str):
+        return display_path(value, root)
+    return value
 
 
 @dataclass
