@@ -11,6 +11,9 @@ import re
 from pathlib import Path
 
 from ..analysis.java_ast import Call, Method, parse_methods
+from contextlib import contextmanager
+
+from ..analysis.javatypes import TypeHierarchy, call_shape_matches
 from .spec import ApiShape, MatchTarget, RuleHit, RuleSpec
 
 
@@ -48,17 +51,42 @@ def _receiver_matches(actual: str, expected: str) -> bool:
     return actual == expected or actual.endswith("." + expected) or expected.endswith("." + actual)
 
 
-def _call_matches_shape(call: Call, shape: ApiShape) -> bool:
-    return call.name == _leaf(shape.name) and (
-        shape.argc is None or len(call.args) == shape.argc
+# 오버로드 비교에 쓰는 상속 지도. validator 가 실행 동안만 설정한다 (type_hierarchy).
+_HIERARCHY: TypeHierarchy | None = None
+
+
+@contextmanager
+def type_hierarchy(hierarchy: TypeHierarchy | None):
+    global _HIERARCHY
+    previous, _HIERARCHY = _HIERARCHY, hierarchy
+    try:
+        yield
+    finally:
+        _HIERARCHY = previous
+
+
+def _same_overload(call: Call, shape: ApiShape | MatchTarget) -> bool:
+    """같은 이름이라도 다른 오버로드면 제외한다 (인자 타입·가변 인자 고려, javatypes)."""
+
+    return call_shape_matches(
+        list(call.arg_types) or [""] * len(call.args),
+        argc=shape.argc,
+        arg_types=shape.arg_types,
+        overloads=shape.overloads,
+        params=shape.params,
+        hier=_HIERARCHY,
     )
+
+
+def _call_matches_shape(call: Call, shape: ApiShape) -> bool:
+    return call.name == _leaf(shape.name) and _same_overload(call, shape)
 
 
 def _call_matches_target_shape(call: Call, target: MatchTarget) -> bool:
     return (
         call.name == _leaf(target.api)
         and _receiver_matches(call.receiver, target.receiver)
-        and (target.argc is None or len(call.args) == target.argc)
+        and _same_overload(call, target)
     )
 
 

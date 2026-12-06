@@ -21,6 +21,7 @@ CVE 전체 pattern_type 는 헬퍼가 아닌 변경 중 가장 높은 것 (GUARD
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,10 +49,17 @@ class GuardHit:
     receiver: str = ""
     args: list[str] = field(default_factory=list)
     arg_types: list[str] = field(default_factory=list)
+    # 어떻게 막는지 (guard_semantics.json, 헬퍼면 헬퍼 선언에서 판정)
+    mode: str | None = None          # caller | value_check | sanitizer | identity
+    effect: str | None = None        # throws | returns_result | returns_value | none
+    subject_args: list[str] = field(default_factory=list)   # 검사 대상 인자의 실제 식
+    used_as: str = ""                # statement | condition | value
+    effective: bool | None = None    # returns_result 인데 결과를 버리면 False
 
     def to_dict(self) -> dict:
         d = {"type": self.type, "api": self.api, "receiver": self.receiver, "args": self.args,
-             "arg_types": self.arg_types,
+             "arg_types": self.arg_types, "mode": self.mode, "effect": self.effect,
+             "subject_args": self.subject_args, "used_as": self.used_as, "effective": self.effective,
              "line": self.line, "snippet": self.snippet}
         if self.via:
             d["via_helper"] = " → ".join(self.via)
@@ -316,6 +324,7 @@ class Extractor:
         seen = seen | {m.key}
         for call in m.calls():
             types: dict[str, list[str]] = {t: [] for t in self.gd.match(call)}
+            helper_of: dict[str, tuple[Method, str | None]] = {}
             if depth > 0:
                 for h in index.get(call.name, []):
                     if h.key in seen or not _may_call(call, m, h):
@@ -323,10 +332,12 @@ class Extractor:
                     for sub in self._guards(h, index, depth - 1, seen):
                         if not types.get(sub.type):   # 헬퍼 경로가 있으면 근거로 남긴다
                             types[sub.type] = [call.name] + (sub.via or [sub.api])
+                            helper_of[sub.type] = (h, sub.effect)
             for t in self.gd.apply_suppression(set(types)):
+                beh = _helper_behavior(call, *helper_of[t]) if types[t] else self.gd.behavior(call)
                 hits.append(GuardHit(type=t, api=call.name, line=call.line, snippet=call.text,
                                      via=types[t], receiver=call.receiver, args=list(call.args),
-                                     arg_types=list(call.arg_types)))
+                                     arg_types=list(call.arg_types), **_behavior_fields(call, beh, m)))
         return hits
 
     def _sinks(self, a: Method, anchor_line: int, top: int = 5, skip: list[tuple[int, int]] = (),
@@ -451,7 +462,8 @@ class Extractor:
                             "candidates": [loc(c, params=c["params"]) for c in main]}
             hits = [(c, g) for c in main for g in c["added_guards"] if not self.gd.is_identity_only(g["type"])]
             vp["guard"] = {"types": guard_types, "apis": sorted({g["api"] for _, g in hits}),
-                           "locations": [loc(c, **{k: g[k] for k in ("type", "api", "receiver", "args", "arg_types", "line",
+                           "locations": [loc(c, **{k: g[k] for k in ("type", "api", "receiver", "args", "arg_types", "mode", "effect",
+                                                                     "subject_args", "effective", "line",
                                                                      "snippet", "via_helper")
                                                    if k in g}) for c, g in hits]}
             vp["sink"] = top_sinks()
@@ -550,6 +562,68 @@ def _replaced(removed: list[Call], added: list[Call]) -> list[dict]:
              "before_receiver": r.receiver, "before_args": list(r.args),
              "after_receiver": a.receiver, "after_args": list(a.args)}
             for r, a in _replaced_pairs(removed, added)]
+
+
+def _helper_behavior(call: Call, helper: Method, inner_effect: str | None = None) -> dict:
+    """헬퍼 안에서 Guard 를 찾은 경우, 헬퍼 선언·결과 쓰임으로 동작 방식을 정한다.
+
+    인자가 없으면 caller, 있으면 value_check(인자 전부를 검사 대상으로). void 헬퍼는 본문에 throw 가 있거나
+    안쪽 Guard 가 throws 일 때만 throws, 아니면 unknown. boolean 이거나 조건식에서 쓰면 returns_result,
+    다른 값을 돌려주고 그 값을 쓰면 sanitizer (예: template = sanitizeRemoteView(...)).
+    """
+    subject = list(range(len(call.args)))
+    mode = "value_check" if subject else "caller"
+    rt = helper.return_type
+    if rt in ("void", ""):
+        body = helper.body_text() or ""
+        evidence = inner_effect == "throws" or bool(re.search(r"\bthrow\b", body))
+        return {"mode": mode, "effect": "throws" if evidence else "unknown", "subject": subject}
+    if rt == "boolean" or call.used_as == "condition":
+        return {"mode": mode, "effect": "returns_result", "subject": subject}
+    if call.used_as == "value":
+        return {"mode": "sanitizer", "effect": "returns_value", "subject": subject}
+    return {"mode": mode, "effect": "returns_result", "subject": subject}
+
+
+def _blocking_condition(call: Call, method: Method | None) -> bool:
+    """호출이 조기 종료(return·throw 등)하는 if 조건식 안에 있는가."""
+    if method is None or call.used_as != "condition":
+        return False
+    return any(c.kind == "if" and c.early_exit and c.line <= call.line <= max(c.line, c.end_line)
+               and call.text in c.text for c in method.conditions())
+
+
+def _effective(call: Call, beh: dict, method: Method | None) -> bool | None:
+    """보호로 인정할 수 있는가. True=인정, False=보호 아님, None=흐름 확인 전 (C 가 판정).
+
+    #58 리뷰 기준:
+    - throws: True / unknown·모호: None
+    - returns_result: 조건식 True, 결과 버림 False, 값으로 씀 None
+    - sanitizer(returns_value): 결과 버림 False, 그 밖은 반환값이 Sink 까지 이어지는지 C 가 확인 (None)
+    - identity_source: 조기 종료하는 조건식 안이면 True, 아니면 None
+    - identity: False
+    """
+    mode, effect = beh.get("mode"), beh.get("effect")
+    if mode == "identity" or effect == "none":
+        return False
+    if mode == "identity_source":
+        return True if _blocking_condition(call, method) else None
+    if effect == "throws":
+        return True
+    if effect == "returns_result":
+        return {"condition": True, "statement": False}.get(call.used_as)
+    if effect == "returns_value":
+        return False if call.used_as == "statement" else None
+    return None
+
+
+def _behavior_fields(call: Call, beh: dict, method: Method | None = None) -> dict:
+    if not beh:
+        return {"used_as": call.used_as}
+    subject_args = [call.receiver if i == "receiver" else call.args[i]
+                    for i in beh.get("subject", []) if i == "receiver" or i < len(call.args)]
+    return {"mode": beh["mode"], "effect": beh["effect"], "subject_args": subject_args,
+            "used_as": call.used_as, "effective": _effective(call, beh, method)}
 
 
 def _may_call(call: Call, caller: Method, helper: Method) -> bool:

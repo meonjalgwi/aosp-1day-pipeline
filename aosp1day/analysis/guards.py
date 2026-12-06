@@ -1,14 +1,16 @@
-"""Guard 사전(config/guard_dictionary.json) 로드와 호출 하나의 Guard 유형 판정."""
+"""Guard 사전(config/guard_dictionary.json) 로드와 호출 하나의 Guard 유형·동작 방식 판정."""
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .java_ast import Call
+from .javatypes import arity_ok, select_overload
 
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "guard_dictionary.json"
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @dataclass
@@ -17,13 +19,40 @@ class GuardDictionary:
     priority: list[str]
     ignore_calls: set[str]
     ignore_receivers: set[str]
+    semantics: dict[str, dict] = field(default_factory=dict)   # API -> {"signatures": [...]}
 
     @classmethod
     def load(cls, path: Path | str | None = None) -> "GuardDictionary":
-        data = json.loads(Path(path or DEFAULT_PATH).read_text(encoding="utf-8"))
+        path = Path(path or DEFAULT_PATH)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        sem_path = ROOT / data["semantics_file"] if data.get("semantics_file") else None
+        if sem_path is not None and not sem_path.is_file():
+            sem_path = path.parent / Path(data["semantics_file"]).name
+        semantics = json.loads(sem_path.read_text(encoding="utf-8"))["apis"] if sem_path and sem_path.is_file() else {}
         return cls(types=data["types"], priority=data["priority"],
                    ignore_calls=set(data.get("ignore_calls", [])),
-                   ignore_receivers=set(data.get("ignore_receivers", [])))
+                   ignore_receivers=set(data.get("ignore_receivers", [])),
+                   semantics=semantics)
+
+    def behavior(self, call: Call) -> dict:
+        """호출 하나가 어떻게 막는지: mode·effect·subject(인자 번호 또는 "receiver").
+
+        AOSP 선언(guard_semantics.json) 중 인자 수가 맞는 것을 고르고, 여러 개면 인자 타입으로 오버로드를 고른다.
+        그래도 여러 개이고 동작이 서로 다르면 섞지 않고 unknown 으로 둔다 (#58 리뷰). 선언이 없으면 빈 dict.
+        """
+        sigs = [x for x in self.semantics.get(call.name, {}).get("signatures", [])
+                if arity_ok(len(call.args), [t for t, _ in x["params"]])]
+        if not sigs:
+            return {}
+        best = select_overload(list(call.arg_types), [[t for t, _ in x["params"]] for x in sigs])
+        picked = [sigs[i] for i in best] or sigs
+        shapes = {(x["mode"], x["effect"], tuple(map(str, x["subject"]))) for x in picked}
+        if len(shapes) > 1:
+            # 오버로드를 하나로 못 정했고 동작도 서로 다름: 섞어서 만들지 않고 unknown (보호로 인정 안 함)
+            return {"mode": "unknown", "effect": "unknown", "subject": [], "signature": None}
+        x = picked[0]
+        return {"mode": x["mode"], "effect": x["effect"], "subject": list(x["subject"]),
+                "signature": [n for _, n in x["params"]]}
 
     def match(self, call: Call) -> list[str]:
         """호출 이름이 사전에 있으면 Guard 유형 목록. condition_apis 는 조건식 안일 때만."""

@@ -52,6 +52,7 @@ class Call:
     in_condition: bool
     receiver_type: str = ""     # receiver 식의 정적 타입 추정 (javatypes). 모르면 ""
     arg_types: list[str] = field(default_factory=list)   # 인자별 정적 타입 추정. 모르면 ""
+    used_as: str = ""           # 반환값 쓰임: statement(버림) | condition(조건식) | value(대입·인자 등)
 
 
 @dataclass
@@ -75,6 +76,7 @@ class Method:
     node: Node = field(repr=False)
     source: bytes = field(repr=False)
     dup: int = 0        # 같은 키가 파일 안에 또 있을 때 등장 순번
+    return_type: str = ""   # 단순 타입 이름. 생성자는 ""
 
     @property
     def signature(self) -> str:
@@ -193,9 +195,10 @@ def parse_methods_src(src: bytes, rel: str) -> list[Method]:
         n = stack.pop()
         if n.type in _METHOD_TYPES:
             name = _txt(src, n.child_by_field_name("name"))
+            rt = n.child_by_field_name("type")
             out.append(Method(file=rel, cls=_class_path(n, src), name=name, params=_params(n, src),
                               start_line=_start_line_with_doc(n), end_line=n.end_point[0] + 1,
-                              node=n, source=src))
+                              node=n, source=src, return_type=_simple_type(_txt(src, rt)) if rt else ""))
         stack.extend(reversed(n.children))
     out.sort(key=lambda m: m.start_line)
     # 그래도 키가 겹치면(같은 단순 타입의 오버로드 등) 등장 순서로 구분
@@ -251,8 +254,21 @@ def _iter_calls(root: Node, src: bytes):
                        args=[normalize(_txt(src, a)) for a in arg_nodes], line=n.start_point[0] + 1,
                        text=normalize(_txt(src, n)), in_condition=_in_condition(n),
                        receiver_type=receiver_type(obj, src),
-                       arg_types=[expr_type(a, src) for a in arg_nodes])
+                       arg_types=[expr_type(a, src) for a in arg_nodes], used_as=_used_as(n))
         stack.extend(reversed(n.children))
+
+
+def _used_as(n: Node) -> str:
+    """호출 결과가 어떻게 쓰이는가. 결과를 버리면 statement."""
+    p = n.parent
+    while p is not None and p.type == "parenthesized_expression":
+        p = p.parent
+    if p is not None and p.type == "expression_statement":
+        return "statement"
+    if _in_condition(n) or (p is not None and p.type in ("unary_expression", "binary_expression")
+                            and _in_condition(p)):
+        return "condition"
+    return "value"
 
 
 def _iter_creations(root: Node, src: bytes):
