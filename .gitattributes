@@ -3,3 +3,4 @@
 # Windows 에서 core.autocrlf 가 켜져 있어도 LF 로 체크아웃되도록 고정한다.
 # 확인: python sources/verify_sources.py
 sources/** text eol=lf
+*.sh text eol=lf

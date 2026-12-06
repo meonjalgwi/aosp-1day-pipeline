@@ -115,7 +115,7 @@ flowchart LR
     PIPE["Pipeline 오케스트레이터<br/>결정적 순서 M1 → M9"]:::code
     STORE[("output/&lt;CVE-ID&gt;/*.json<br/>+ prompts/")]:::io
     BASE[("baselines/&lt;CVE-ID&gt;.json<br/>기준선 정답")]:::io
-    AOSP[("AOSP frameworks/base<br/>scan_paths · 고정 revision")]:::io
+    AOSP[("AOSP frameworks/base<br/>scan 범위 · 고정 revision")]:::io
     OSV[("OSV · Gitiles · ASB")]:::io
     subgraph LLMS["LlmClient (generate_structured)"]
         REV["리뷰어 / 생성자<br/>M4 · M5 · M7"]:::llm
