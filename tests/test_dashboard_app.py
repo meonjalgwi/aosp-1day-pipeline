@@ -636,3 +636,64 @@ def test_missing_notes_use_processing_text() -> None:
 
 def caps_for(cve: str) -> list[str]:
     return [c.value for c in _run("views/candidates.py", cve).caption]
+
+
+# ----------------------------------------------------------------- 보고서 페이지 (tmp_path 가짜 report·eval)
+
+GLOBAL_NOTE = ":material/public: 전체 CVE 기준 (상단 CVE 선택과 무관)"
+
+
+def _report(cve: str = "CVE-2023-40105") -> AppTest:
+    at = _run("views/report.py", cve)
+    assert not at.exception, [e.value for e in at.exception]
+    return at
+
+
+def _texts(at: AppTest) -> list[str]:
+    return [m.value for m in at.markdown] + [c.value for c in at.caption]
+
+
+def test_report_page_before_eval_and_report(tmp_repo: Path) -> None:
+    at = _report()
+    assert [t.label for t in at.tabs] == ["평가 결과", "보고서 미리보기", "다운로드"]
+    texts = _texts(at)
+    assert GLOBAL_NOTE in texts
+    assert ":gray[:material/hourglass_empty: **평가 전 (M11, 3주차)**]" in texts
+    assert texts.count(":gray[:material/hourglass_empty: **보고서 생성 전 (M9, 3주차)**]") == 2   # 미리보기·다운로드
+    assert len(at.get("download_button")) == 0
+    # 범위 밖 표: 제외 사유 (실제 dataset 복사본), 보류 사유는 main 처럼 키 없음
+    df = at.dataframe[0].value
+    assert list(df["사유"]) == ["NATIVE_CODE", "NO_PUBLIC_COMMIT"] and list(df["기록 수"]) == [2, 1]
+    assert "부분 제외" in df["메모"][0] and df["메모"][1] == ""
+    assert ":material/info: 보류 사유는 PR #57 병합 후 표시" in texts
+    assert not any("합계" in t for t in texts)
+
+
+def test_report_page_with_eval_and_report(tmp_repo: Path) -> None:
+    out = tmp_repo / "examples/output"
+    (out / "CVE-2023-40105").mkdir(parents=True)
+    (out / "eval.json").write_text(json.dumps({
+        "per_cve": [{"cve_id": "CVE-2023-40105", "method_match": 1.0}],
+        "detection_rate": 0.5, "analysis_accuracy": None,
+        "retro_fake_key": 999,          # Evaluation 에 없는 키 → 화면에 나오면 안 됨
+    }), encoding="utf-8")
+    (out / "CVE-2023-40105/report.md").write_text("# 가짜 보고서\n\n본문 줄", encoding="utf-8")
+    (out / "CVE-2023-40105/report.json").write_text("{}", encoding="utf-8")
+    (out / "CVE-2023-40105/report.html").write_text("<p>x</p>", encoding="utf-8")
+    at = _report()
+    texts = _texts(at)
+    assert "평가 전 (M11, 3주차)" not in " ".join(texts)
+    assert [c.value for c in at.caption if c.value in data.EVAL_METRICS] == list(data.EVAL_METRICS)
+    assert "0.5" in texts and "per_cve 1건" in texts
+    assert not any("retro_fake_key" in t or "999" in t for t in texts)
+    assert list(at.dataframe[0].value.columns) == list(data.EVAL_PER_CVE)
+    assert "# 가짜 보고서\n\n본문 줄" in texts                                   # 미리보기
+    assert [b.label for b in at.get("download_button")] == ["report.md", "report.json", "report.html"]
+
+
+def test_report_eval_tab_independent_of_cve(tmp_repo: Path) -> None:
+    """평가 결과 탭은 상단 CVE 와 무관: 두 CVE 에서 같은 내용."""
+    a, b = _report("CVE-2023-40105"), _report("CVE-2023-40091")
+    pick = lambda at: ([m.value for m in at.tabs[0].markdown], [c.value for c in at.tabs[0].caption],
+                       [d.value.to_dict() for d in at.tabs[0].dataframe])
+    assert pick(a) == pick(b)

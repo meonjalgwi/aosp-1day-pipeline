@@ -671,3 +671,50 @@ def test_processing_real_final_demo_cases() -> None:
 @pytest.mark.parametrize("cve", OFFICIAL)
 def test_processing_real_representative(cve: str) -> None:
     assert _real(cve).representative and _real(cve).text == "대표 결과"
+
+
+# ----------------------------------------------------------------- 범위 밖 사유별 건수 · 보고서 파일
+
+
+def test_scope_reasons_real_excluded() -> None:
+    """main 실제 값: type_coverage.md '제외 사유 분포' 와 같은 NATIVE_CODE 2 · NO_PUBLIC_COMMIT 1."""
+    r = data.scope_reasons()
+    assert [(x.code, x.count) for x in r.excluded] == [("NATIVE_CODE", 2), ("NO_PUBLIC_COMMIT", 1)]
+    native = r.excluded[0]
+    assert native.text == "C/C++ 네이티브 수정"
+    assert len(native.notes) == 1 and native.notes[0].startswith("CVE-2025-48549: ") and "부분 제외" in native.notes[0]
+    assert r.excluded[1].notes == []
+    assert r.hold is None   # main 에는 hold_reasons 키가 없음
+
+
+def test_scope_reasons_hold_from_pr57_format(tmp_path: Path) -> None:
+    """PR #57 형식: case 의 코드 list + 최상위 hold_reason_codes. 값은 가짜."""
+    root = _fake_repo(
+        tmp_path,
+        [_inv("CVE-0000-0001", "NEEDS_WORK", hold_reasons=["FAKE_A"]),
+         _inv("CVE-0000-0002", "NEEDS_WORK", hold_reasons=["FAKE_B", "FAKE_A"]),
+         _inv("CVE-0000-0003", "HISTORICAL", hold_reasons=["FAKE_C"]),
+         _inv("CVE-0000-0004", "READY")],
+        [{"cve": "CVE-0000-0005", "exclude_reason": "FAKE_CODE", "detail": "d"}],
+        inventory_extra={"hold_reason_codes": {"FAKE_A": "설명 A", "FAKE_B": "설명 B"}},
+    )
+    r = data.scope_reasons(root)
+    assert [(x.code, x.text, x.count) for x in r.hold] == [
+        ("FAKE_A", "설명 A", 2), ("FAKE_B", "설명 B", 1), ("FAKE_C", "", 1)]
+    assert [(x.code, x.text, x.count) for x in r.excluded] == [("FAKE_CODE", "가짜 설명", 1)]
+
+
+def test_scope_reasons_hold_key_absent(tmp_path: Path) -> None:
+    root = _fake_repo(tmp_path, [_inv("CVE-0000-0001", "NEEDS_WORK")])
+    r = data.scope_reasons(root)
+    assert r.hold is None and r.excluded == []
+
+
+def test_report_files_only_existing(tmp_path: Path) -> None:
+    assert data.report_files("CVE-X", root=tmp_path, local_output=False) == []
+    folder = tmp_path / "examples/output/CVE-X"
+    folder.mkdir(parents=True)
+    (folder / "report.md").write_text("# r", encoding="utf-8")
+    (folder / "report.html").write_bytes(b"<p>r</p>")
+    assert data.report_files("CVE-X", root=tmp_path, local_output=False) == [
+        ("report.md", "# r".encode()), ("report.html", b"<p>r</p>")]

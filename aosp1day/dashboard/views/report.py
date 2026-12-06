@@ -1,12 +1,105 @@
-"""보고서 — eval.json 상세 · 보고서 미리보기 · 다운로드 (D-9)."""
+"""보고서 — 평가 결과(전체 CVE) · 보고서 미리보기 · 다운로드 (D-9).
+
+#54 합의: 상단 메뉴 5페이지, 각 페이지 안 요소는 탭으로. eval.json 상세 결과는 보고서 화면 (본문 4번·정리표).
+- 평가 결과 탭: 전체 CVE 기준 (상단 CVE 선택과 무관). eval.json(Evaluation 에 있는 키만) + 범위 밖 사유 표.
+  TODO(#54): 나연 님이 말한 '전체 요약'(유형별 개수·전체 PASS 등)은 카드 범위 질문에 현아 님 답이 온 뒤.
+  TODO(M11): 회고·Vanir 키는 M11 에서 정한 뒤 연결.
+- 보고서 미리보기 탭: 선택한 CVE 의 report.md.
+- 다운로드 탭: 선택한 CVE 의 report.* (파일 있을 때만).
+  TODO(F-1006·#54): 공개 모드(_public) 는 4주차.
+"""
 
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
-from aosp1day.dashboard import ui
+from aosp1day.dashboard import data, ui
 
-tabs = st.tabs(['평가 결과', '보고서 미리보기', '다운로드'], height=560)
-for tab in tabs:
-    with tab:
-        ui.empty_state("화면 준비 중", "3단계는 틀만 만듭니다. 내용은 다음 단계에서 채웁니다.")
+TAB_HEIGHT = 560
+PREVIEW_HEIGHT = 470   # report.md 미리보기 칸. 넘치면 칸 안에서만 스크롤
+EVAL_PENDING = "평가 전 (M11, 3주차)"
+REPORT_PENDING = "보고서 생성 전 (M9, 3주차)"
+
+entry = ui.current_cve()
+
+
+def _eval_section() -> None:
+    st.markdown("**평가 (eval.json)**")
+    ev = ui.eval_result()
+    if ev is None:
+        ui.empty_state(EVAL_PENDING, "eval.json 이 아직 생성되지 않았습니다.")
+        return
+    with st.container(horizontal=True, gap="small"):
+        for key in data.EVAL_METRICS:
+            value = ev.get(key)
+            with st.container(border=True):
+                st.caption(key)
+                st.markdown("–" if value is None else str(value))
+    per_cve = [c for c in ev.get("per_cve", []) or [] if isinstance(c, dict)]
+    st.caption(f"per_cve {len(per_cve)}건")
+    if per_cve:
+        rows = [{k: c.get(k) for k in data.EVAL_PER_CVE} for c in per_cve]
+        st.dataframe(pd.DataFrame(rows, columns=list(data.EVAL_PER_CVE)), hide_index=True, height=260,
+                     placeholder="–")
+
+
+def _reason_table(items: list[data.ReasonCount], with_notes: bool) -> None:
+    rows = [{"사유": r.code, "설명": r.text, "기록 수": r.count, **({"메모": " / ".join(r.notes)} if with_notes else {})}
+            for r in items]
+    if not rows:
+        st.caption("없음")
+        return
+    st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto")
+
+
+def _scope_section() -> None:
+    reasons = ui.scope_reasons()
+    st.markdown("**제외 사유** :gray[· excluded_cases.json 기록 수]",
+                help="dataset/type_coverage.md 와 같은 방식. 두 표를 더한 합계는 내지 않습니다.")
+    _reason_table(reasons.excluded, with_notes=True)
+    st.markdown("**보류 사유** :gray[· cve_inventory.json hold_reasons 기록 수]")
+    if reasons.hold is None:
+        st.caption(f":material/info: {data.HOLD_PENDING_TEXT}")
+    else:
+        _reason_table(reasons.hold, with_notes=False)
+
+
+def _eval_tab() -> None:
+    st.caption(":material/public: 전체 CVE 기준 (상단 CVE 선택과 무관)")
+    left, right = st.columns([1, 1], gap="medium")
+    with left:
+        _eval_section()
+    with right:
+        _scope_section()
+
+
+def _preview_tab() -> None:
+    md = ui.optional(entry.cve_id, "report.md") if entry else None
+    if md is None:
+        ui.empty_state(REPORT_PENDING, "report.md 가 아직 생성되지 않았습니다.")
+        return
+    st.caption(f"{entry.cve_id} · report.md")
+    with st.container(height=PREVIEW_HEIGHT, border=True):
+        st.markdown(md)
+
+
+def _download_tab() -> None:
+    files = ui.report_files(entry.cve_id) if entry else []
+    if not files:
+        ui.empty_state(REPORT_PENDING, "내려받을 report.* 파일이 없습니다.")
+        return
+    st.caption(f"{entry.cve_id} · 있는 파일만 표시")
+    with st.container(horizontal=True, gap="small"):
+        for name, content in files:
+            st.download_button(name, content, file_name=f"{entry.cve_id}-{name}", mime=data.REPORT_MIME.get(name),
+                               icon=":material/download:", key=f"dl_report_{name}")
+
+
+eval_tab, preview_tab, download_tab = st.tabs(["평가 결과", "보고서 미리보기", "다운로드"], height=TAB_HEIGHT)
+with eval_tab:
+    _eval_tab()
+with preview_tab:
+    _preview_tab()
+with download_tab:
+    _download_tab()

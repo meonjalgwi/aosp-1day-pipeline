@@ -81,6 +81,16 @@ def eval_result() -> dict | None:
     return data.load_eval()
 
 
+@st.cache_data(show_spinner=False)
+def scope_reasons() -> data.ScopeReasons:
+    return data.scope_reasons()
+
+
+@st.cache_data(show_spinner=False)
+def report_files(cve_id: str) -> list[tuple[str, bytes]]:
+    return data.report_files(cve_id)
+
+
 def processing(cve_id: str) -> data.Processing | None:
     """처리 상태와 이유 (data.processing_status). CVE 목록에 없으면 None."""
     entry = entries_by_id().get(cve_id)

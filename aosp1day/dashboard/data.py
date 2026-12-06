@@ -490,6 +490,54 @@ def processing_status(entry: CveEntry, root: Path | None = None) -> Processing:
     return Processing(cve_id=entry.cve_id, representative=representative, reasons=reasons)
 
 
+@dataclass
+class ReasonCount:
+    code: str
+    text: str                 # reason_codes / hold_reason_codes 설명 (없으면 "")
+    count: int                # 기록 수 (dataset/type_coverage.md 방식)
+    notes: list[str] = field(default_factory=list)   # 예: 부분 제외 scope
+
+
+@dataclass
+class ScopeReasons:
+    """범위 밖 사유별 건수 (final-demo §2 보고서 '한계', design.md §11 scope_report). 전체 CVE 기준.
+
+    excluded: excluded_cases.json 기록 수 (exclude_reason 별).
+    hold    : inventory hold_reasons 코드별 기록 수. 어느 case 에도 키가 없으면 None (PR #57 병합 전 main).
+    두 표를 더한 합계는 내지 않는다 (48549 처럼 두 파일에 다 있는 CVE 가 있음).
+    """
+
+    excluded: list[ReasonCount]
+    hold: list[ReasonCount] | None
+
+
+def _count_reasons(items: list[tuple[str, str, str]]) -> list[ReasonCount]:
+    """(code, text, note) 목록 → 코드별 기록 수. 많은 순, 같으면 코드 순."""
+    out: dict[str, ReasonCount] = {}
+    for code, text, note in items:
+        rc = out.setdefault(code, ReasonCount(code=code, text=text, count=0))
+        rc.count += 1
+        if note:
+            rc.notes.append(note)
+    return sorted(out.values(), key=lambda r: (-r.count, r.code))
+
+
+def scope_reasons(root: Path | None = None) -> ScopeReasons:
+    """load_cve_list 와 같은 읽기(StatusEntry)를 재사용."""
+    excluded: list[tuple[str, str, str]] = []
+    hold: list[tuple[str, str, str]] = []
+    any_hold_key = False
+    for e in load_cve_list(root):
+        for s in e.statuses:
+            if s.source_file == EXCLUDED_FILE.name:
+                note = f"{e.cve_id}: {s.scope}" if s.scope else ""
+                excluded.append((s.reason or "–", s.reason_text, note))
+            elif s.hold_reasons is not None:
+                any_hold_key = True
+                hold += [(code, text, "") for code, text in s.hold_reasons]
+    return ScopeReasons(excluded=_count_reasons(excluded), hold=_count_reasons(hold) if any_hold_key else None)
+
+
 # --------------------------------------------------------------------------- 기준선 정답 일치
 
 
@@ -636,6 +684,27 @@ def load_optional(
     if path.suffix == ".json":
         return json.loads(path.read_text(encoding="utf-8"))
     return path.read_text(encoding="utf-8", errors="replace")
+
+
+REPORT_FILES = ("report.md", "report.json", "report.html")   # M9 (design.md §10)
+REPORT_MIME = {"report.md": "text/markdown", "report.json": "application/json", "report.html": "text/html"}
+# TODO(F-1006·#54): 공개 모드(report_public.*, `_public` 만 읽기)는 4주차.
+
+
+def report_files(cve_id: str, root: Path | None = None, local_output: bool | None = None) -> list[tuple[str, bytes]]:
+    """있는 report.* 만 (이름, 바이트). 다운로드용이라 내용은 손대지 않는다."""
+    out = []
+    for name in REPORT_FILES:
+        path = find_optional(cve_id, name, root, local_output)
+        if path is not None:
+            out.append((name, path.read_bytes()))
+    return out
+
+
+# Evaluation(schemas.py) 에 지금 있는 키만 화면에 쓴다.
+# TODO(M11): 회고·Vanir 키는 M11 에서 정한 뒤 연결 (지금 Evaluation 에 없음 → 만들지 않음).
+EVAL_METRICS = ("analysis_accuracy", "detection_rate", "false_positive_rate", "time_saved")
+EVAL_PER_CVE = ("cve_id", "method_match", "root_cause_match", "reproduced", "tool_minutes")
 
 
 def load_eval(root: Path | None = None, local_output: bool | None = None) -> dict | None:
