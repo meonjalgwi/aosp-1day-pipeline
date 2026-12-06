@@ -73,6 +73,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="패치 후 다른 위치 탐지가 이 값을 넘으면 WARN. 생략 시 건수만 기록",
     )
 
+    # M6 제한 경로 스캔 (PASS 규칙만)
+    sc = sub.add_parser("scan-rules", help="M5 차분 검증을 통과한 규칙으로 AOSP 제한 경로 스캔 -> candidates.json")
+    sc.add_argument("cve_ids", nargs="*", help="CVE 목록 (생략 시 dataset/cve_inventory.json 의 READY 전부)")
+    sc.add_argument("--aosp-root", help="frameworks/base 루트 (기본: config.aosp_root)")
+    sc.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
+    sc.add_argument("--out", help="후보 파일 (기본: <output-root>/candidates.json)")
+    sc.add_argument("--max-other-hits", type=int, default=0, help="차분 검증 WARN 기준 (기본 0: 엄격)")
+    sc.add_argument("--allow-warn", action="store_true", help="WARN 규칙도 스캔에 사용")
+    sc.add_argument("--workers", type=int, default=1, help="병렬 프로세스 수")
+
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
     dash.add_argument("--port", type=int, default=8501)
@@ -164,6 +174,41 @@ def main(argv: list[str] | None = None) -> int:
             f"after_other={result.after.other_hits}"
         )
         return 0 if result.status in {"PASS", "WARN"} else 1
+
+    if args.command == "scan-rules":
+        import json as _json
+        from pathlib import Path
+        from .ruleengine import scanner
+
+        inv_path = Path("dataset/cve_inventory.json")
+        inventory = {}
+        if inv_path.is_file():
+            for c in _json.loads(inv_path.read_text(encoding="utf-8")).get("cases", []):
+                inventory[c["patch"]["cve"]] = c["patch"]
+        cves = args.cve_ids or [c for c, p in inventory.items() if p.get("support_status") == "READY"]
+        aosp_root = Path(args.aosp_root) if args.aosp_root else config.aosp_root
+        if not aosp_root.is_dir():
+            print(f"AOSP 소스가 없습니다: {aosp_root}. scripts/fetch_aosp_target.sh 로 받거나 --aosp-root 를 주세요.",
+                  file=sys.stderr)
+            return 2
+        output_root = Path(args.output_root) if args.output_root else config.output_root
+        result = scanner.scan(
+            cves, aosp_root=aosp_root, paths_for=config.scan.paths_for,
+            expected_revision=config.scan.aosp_revision, patterns_dir=Path("patterns"),
+            sources_dir=Path("sources"), output_root=output_root, max_other_hits=args.max_other_hits,
+            allow_warn=args.allow_warn, workers=args.workers, inventory=inventory or None,
+        )
+        out = scanner.write(result, Path(args.out) if args.out else output_root / scanner.ScanResult.ARTIFACT)
+        if not result.revision_matches:
+            print(f"[scan-rules] 주의: 스캔한 revision({result.aosp_revision[:12] or '알 수 없음'})이 "
+                  f"고정 revision({config.scan.aosp_revision[:12]})과 다릅니다.", file=sys.stderr)
+        for r in result.rules:
+            print(f"[scan-rules] {r['cve']} {r['template_id']}: 파일 {r['files_parsed']}/{r['files_in_scope']} 파싱, "
+                  f"후보 {r['candidates']}건")
+        for e in result.excluded:
+            print(f"[scan-rules] {e['cve']} 제외: {e['reason']} {e['detail']}")
+        print(f"[scan-rules] 후보 {len(result.candidates)}건 -> {out}")
+        return 0
 
     if args.command == "run":
         run = pipeline.run_all(args.cve_id, start=args.start, params=_params(args))

@@ -218,11 +218,28 @@ def _match_api_usage(
 def match_java_file(path: Path, logical_file: str, rule: RuleSpec) -> list[RuleHit]:
     """Java 파일 하나에 규칙을 적용한다."""
 
-    hits: list[RuleHit] = []
+    return match_methods(logical_file, parsed_methods(path, logical_file), rule)
+
+
+def parsed_methods(path: Path, logical_file: str) -> list[tuple[Method, list[Call]]]:
+    """파일을 한 번 파싱해 (메서드, 줄 순 호출 목록)을 만든다. 규칙 여러 개에 재사용 (M6 스캔)."""
+
+    out = []
     for method in parse_methods(path, _norm_path(logical_file)):
         calls = list(method.calls()) + list(method.creations())
         # Python sort는 stable하므로 같은 줄에서는 AST 순서를 유지한다.
         calls.sort(key=lambda call: call.line)
+        out.append((method, calls))
+    return out
+
+
+def match_methods(
+    logical_file: str, methods: list[tuple[Method, list[Call]]], rule: RuleSpec
+) -> list[RuleHit]:
+    """파싱해 둔 메서드들에 규칙 하나를 적용한다."""
+
+    hits: list[RuleHit] = []
+    for method, calls in methods:
         if rule.template_id == "perm_guard":
             hits.extend(_match_perm_guard(logical_file, method, calls, rule))
         elif rule.template_id == "api_guard":
