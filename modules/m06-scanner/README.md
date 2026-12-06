@@ -49,10 +49,11 @@ python -m aosp1day scan-rules CVE-2023-40109 --workers 4 --out output/candidates
 | CVE-2024-0037 | perm_guard | 11 / 3,833 | 2 |
 | CVE-2023-40111 | api_guard | 583 / 3,833 | 1 (`MediaSessionService.dispatchMediaKeyEventLocked`) |
 | CVE-2023-40109 | api_usage | 32 / 7,724 | 1 (`UsbInterface.CREATOR.createFromParcel` 의 1인자 `readParcelableArray`) |
-| CVE-2023-40094 | perm_guard | 14 / 3,833 | 32 (`forAllDisplays` 가 흔한 내부 호출이라 대부분 오탐 예상) |
+| CVE-2023-40094 | perm_guard | 14 / 3,833 | 31 (`forAllDisplays` 가 흔한 내부 호출이라 대부분 오탐) |
 
 - 최신 AOSP 의 CVE-2023-40111 수정 위치는 `if (...) { if (compat) throw; else return; }` 처럼 조기 종료가 한 단계 안쪽에 있어, 처음에는 수정된 자리도 후보로 잡혔습니다. if/else 두 갈래가 모두 종료하면 조기 종료로 보도록 고쳐 해결했습니다.
-- CVE-2023-40094 처럼 Sink 가 흔한 내부 호출이면 후보가 많습니다. android16-release 예시(20건)보다 12건 늘었는데, 모두 `forAllDisplays` 호출 자리가 android17 에서 늘어난 것입니다 (새 클래스 `DisplayUpdater`·`TaskRestorationController` 등). 대부분 `Locked`·내부 메서드라 Binder 진입점이 아닐 가능성이 높아, 3주차 검토·M7 우선순위에서 진입점 여부로 거릅니다.
+- CVE-2023-40094 처럼 Sink 가 흔한 내부 호출이면 후보가 많습니다. android16-release 예시(20건)보다 11건 늘었는데, 모두 `forAllDisplays` 호출 자리가 android17 에서 늘어난 것입니다 (새 클래스 `DisplayUpdater`·`TaskRestorationController` 등). 대부분 `Locked`·내부 메서드라 Binder 진입점이 아닐 가능성이 높아, 3주차 검토·M7 우선순위에서 진입점 여부로 거릅니다.
+- #60 리뷰 반영(상속 지도 적용, #58 사전 정규화) 후 다시 스캔해 `DisplayAreaOrganizerController.registerOrganizer`(안에 `enforceTaskPermission`)가 빠져 32 → 31건이 됐습니다.
 
 ## 남은 것
 

@@ -48,23 +48,23 @@
       "template_id": "perm_guard",
       "files_in_scope": 3833,
       "files_parsed": 14,
-      "candidates": 32
+      "candidates": 31
     }
   ],
   "accuracy": {
     "all": {
-      "candidates": 36,
+      "candidates": 35,
       "tp": 1,
-      "fp": 34,
+      "fp": 33,
       "hold": 1,
       "unreviewed": 0,
-      "precision": 0.0286,
-      "fp_rate": 0.9714
+      "precision": 0.0294,
+      "fp_rate": 0.9706
     },
     "track_A_B": {
-      "candidates": 35,
+      "candidates": 34,
       "tp": 0,
-      "fp": 34,
+      "fp": 33,
       "hold": 1,
       "unreviewed": 0,
       "precision": 0.0,
@@ -72,9 +72,9 @@
     },
     "tracks": {
       "A": {
-        "candidates": 34,
+        "candidates": 33,
         "tp": 0,
-        "fp": 33,
+        "fp": 32,
         "hold": 1,
         "unreviewed": 0,
         "precision": 0.0,
@@ -101,9 +101,9 @@
     },
     "per_cve": {
       "CVE-2023-40094": {
-        "candidates": 32,
+        "candidates": 31,
         "tp": 0,
-        "fp": 31,
+        "fp": 30,
         "hold": 1,
         "unreviewed": 0,
         "precision": 0.0,
@@ -143,15 +143,15 @@
       "INTERNAL_ONLY": 21,
       "INTERPROCEDURAL_GUARD": 5,
       "NO_SECURITY_EFFECT": 3,
-      "GUARD_NOT_IN_DICT": 2,
-      "DUPLICATE": 2
+      "DUPLICATE": 2,
+      "GUARD_NOT_IN_DICT": 1
     },
     "all": {
       "INTERNAL_ONLY": 21,
       "INTERPROCEDURAL_GUARD": 5,
       "NO_SECURITY_EFFECT": 3,
-      "GUARD_NOT_IN_DICT": 2,
       "DUPLICATE": 2,
+      "GUARD_NOT_IN_DICT": 1,
       "SOURCE_NOT_APP": 1
     },
     "B": {
