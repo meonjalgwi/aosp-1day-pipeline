@@ -72,6 +72,9 @@ def _role_card(role: data.PatternRole, vp: dict) -> None:
         types = (vp.get("guard") or {}).get("types", [])
         subtitle = f"Guard 유형: {', '.join(types)}" if types else ""
     with ui.card(role.name, subtitle=subtitle, badge=badge, height=CARD_HEIGHT, key=f"role_{role.key}"):
+        basis = data.line_basis(data.LINE_SIDE.get(role.key))   # source 는 줄 번호가 없어 표시 안 함
+        if basis:
+            st.caption(basis)
         if not role.items:
             st.caption("–")
         for i, item in enumerate(role.items):
@@ -112,6 +115,9 @@ def _evidence_tab() -> None:
             )
             if ev.get("method"):
                 st.caption(ev["method"])
+            basis = data.line_basis(ev.get("side"))   # evidence 는 항목의 side 값을 그대로 따름
+            if basis:
+                st.caption(basis)
             st.code(ev.get("snippet", ""), language="java", wrap_lines=True)
 
 

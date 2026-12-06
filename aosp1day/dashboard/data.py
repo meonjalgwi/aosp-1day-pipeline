@@ -49,6 +49,31 @@ PATTERN_ROLES: dict[str, tuple[tuple[str, str], ...]] = {
     "API_REPLACEMENT": (("위험 API", "unsafe_api"), ("안전 API", "safe_api")),
 }
 
+# 역할별 줄 번호 기준: 그 코드가 실제로 있는 쪽 파일의 줄 (aosp1day/analysis/extractor.py, main edd3b33)
+#   guard        = after 메서드에서 찾은 추가 guard (272·275행 → 454행 line)
+#   precondition = after 메서드의 추가 조건 (254·255행 → 462행 line)
+#   sink·target_api = after 메서드에서 찾은 sink 후보 (298·301행 → 445행 line)
+#   unsafe_api   = 지워진 호출의 줄 before_line (470행, 549행 r.line)
+#   safe_api     = 추가된 호출의 줄 after_line (474행)
+#   source       = 줄 번호 없음 (파라미터 후보만) → 표에 넣지 않음
+#   evidence     = 각 항목의 side 값을 그대로 따름 (458·464·476행 side="after")
+# tests/test_dashboard_data.py 가 실제 sources/<CVE>/before·after 의 그 줄과 대조한다.
+LINE_SIDE: dict[str, str] = {
+    "guard": "after",
+    "sink": "after",
+    "precondition": "after",
+    "target_api": "after",
+    "unsafe_api": "before",
+    "safe_api": "after",
+}
+SIDE_TEXT = {"before": "패치 전", "after": "패치 후"}
+
+
+def line_basis(side: str | None) -> str:
+    """'줄 번호: 패치 전/후 코드 기준'. 모르는 값이면 빈 문자열."""
+    text = SIDE_TEXT.get(side or "")
+    return f"줄 번호: {text} 코드 기준" if text else ""
+
 
 def _root(root: Path | None) -> Path:
     return Path(root) if root is not None else REPO_ROOT
@@ -271,7 +296,7 @@ def _role_items(key: str, value: Any) -> list[dict]:
 class OtherHitsCheck:
     """③ 패치 후 다른 위치 탐지 수 ≤ 상한.
 
-    상한(max_other_hits)이 null 이면 팀이 N 을 아직 정하지 않은 것(#40 "WARN 기준 N값 결정")이므로
+    상한(max_other_hits)이 null 이면 팀이 N 을 아직 정하지 않은 것(docs/design.md 차분 검증 N값)이므로
     통과로 단정하지 않고 state="no_limit" 으로 넘긴다.
     """
 
@@ -286,9 +311,14 @@ class OtherHitsCheck:
 
     @property
     def label(self) -> str:
+        """③ 값: 'N건'. 상한은 limit_label 로 따로 표시."""
+        return f"{self.count}건"
+
+    @property
+    def limit_label(self) -> str:
         if self.limit is None:
-            return f"{self.count}건 (상한 미정)"
-        return f"{self.count}건 / 상한 {self.limit}"
+            return "허용 상한: 미정"
+        return f"허용 상한: {self.limit}건"
 
 
 @dataclass
@@ -308,11 +338,16 @@ class RuleResult:
     before_target_hits: int   # ① 패치 전 탐지
     after_target_hits: int    # ② 패치 후 미탐지 → 0 이어야 통과
     other: OtherHitsCheck     # ③ 패치 후 다른 위치 탐지
-    before_hits: list[dict]
-    after_hits: list[dict]
+    before_hits: list[dict]   # 줄 번호 = 패치 전 코드
+    after_hits: list[dict]    # 줄 번호 = 패치 후 코드
     expected_target_ids: list[str]
     rule_files: list[RuleFile]
-    raw: dict                 # validation_result.json 원문
+    raw: dict                 # validation_result.json 원문 (원본 JSON 탭 표시용)
+    before_matched_target_ids: list[str] = field(default_factory=list)
+    after_matched_target_ids: list[str] = field(default_factory=list)
+    analysis_scope: str = ""                 # 분석 한계: 값 그대로
+    path_sensitive: bool | None = None
+    caller_guard_checked: bool | None = None
 
     @property
     def before_detected(self) -> bool:
@@ -323,11 +358,22 @@ class RuleResult:
         return self.after_target_hits == 0
 
 
-def load_rule_result(cve_id: str, root: Path | None = None) -> RuleResult | None:
-    """examples/output/<CVE>/ 의 rules/ 와 validation_result.json. 없으면 None."""
-    folder = _root(root) / EXAMPLES_OUTPUT_DIR / cve_id
-    raw = _read_json(folder / "validation_result.json")
-    if raw is None:
+def load_rule_result(
+    cve_id: str, root: Path | None = None, local_output: bool | None = None
+) -> RuleResult | None:
+    """<산출물 폴더>/<CVE>/ 의 rules/ 와 validation_result.json. 없으면 None.
+
+    폴더 순서는 다른 로더와 같다 (_artifact_dirs): 기본은 examples/output/ 만,
+    환경변수를 켜면 output/ 을 먼저 찾는다. validation_result.json 이 있는 첫 폴더를 쓴다.
+    """
+    base = _root(root)
+    folder = raw = None
+    for d in _artifact_dirs(local_output):
+        raw = _read_json(base / d / cve_id / "validation_result.json")
+        if raw is not None:
+            folder = base / d / cve_id
+            break
+    if raw is None or folder is None:
         return None
     before = raw.get("before", {}) or {}
     after = raw.get("after", {}) or {}
@@ -353,6 +399,11 @@ def load_rule_result(cve_id: str, root: Path | None = None) -> RuleResult | None
         expected_target_ids=list(raw.get("expected_target_ids", [])),
         rule_files=rule_files,
         raw=raw,
+        before_matched_target_ids=list(before.get("matched_target_ids", []) or []),
+        after_matched_target_ids=list(after.get("matched_target_ids", []) or []),
+        analysis_scope=raw.get("analysis_scope", "") or "",
+        path_sensitive=raw.get("path_sensitive"),
+        caller_guard_checked=raw.get("caller_guard_checked"),
     )
 
 

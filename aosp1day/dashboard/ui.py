@@ -124,6 +124,12 @@ def status_text(status: str) -> str:
     return f":{color}-badge[{icon} {status}]"
 
 
+def verdict_text(verdict: str) -> str:
+    """markdown 안에 넣는 판정 배지 문자열."""
+    color, icon = VERDICT_STYLE.get(verdict, ("gray", ":material/help:"))
+    return f":{color}-badge[{icon} {verdict or '판정 없음'}]"
+
+
 # --------------------------------------------------------------------------- 페이지 머리 · 필터 줄
 
 

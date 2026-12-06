@@ -137,7 +137,7 @@ def test_rule_result_ignores_path_values_in_json(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("cve", OFFICIAL)
 def test_other_hits_without_limit_is_not_a_pass(cve: str) -> None:
-    """max_other_hits 가 null 이면 ③ 을 통과로 단정하지 않는다 (#40 N값 미정).
+    """max_other_hits 가 null 이면 ③ 을 통과로 단정하지 않는다 (docs/design.md 차분 검증 N값 미정).
 
     PR #55 이후 대표 결과 5건은 모두 패치 후 다른 위치 0건.
     """
@@ -146,11 +146,12 @@ def test_other_hits_without_limit_is_not_a_pass(cve: str) -> None:
     assert result.other.count == 0
     assert result.other.limit is None
     assert result.other.state == "no_limit"
-    assert result.other.label == "0건 (상한 미정)"
+    assert result.other.label == "0건"
+    assert result.other.limit_label == "허용 상한: 미정"
 
 
 def test_other_hits_n_without_limit_from_file(tmp_path: Path) -> None:
-    """실제 데이터에 1건 이상 사례가 없어도 'N건 (상한 미정)' 경로를 검사한다.
+    """실제 데이터에 1건 이상 사례가 없어도 'N건' + '허용 상한: 미정' 경로를 검사한다.
 
     repo 의 결과를 tmp_path 로 복사한 뒤 after.other_hits 만 바꾼 가짜 validation_result.json.
     """
@@ -166,13 +167,16 @@ def test_other_hits_n_without_limit_from_file(tmp_path: Path) -> None:
     result = data.load_rule_result("CVE-2023-40111", root=tmp_path)
     assert result.other.count == 2
     assert result.other.state == "no_limit"
-    assert result.other.label == "2건 (상한 미정)"
+    assert result.other.label == "2건"
+    assert result.other.limit_label == "허용 상한: 미정"
 
 
 def test_other_hits_with_limit() -> None:
     assert data.OtherHitsCheck(count=1, limit=3).state == "within"
     assert data.OtherHitsCheck(count=4, limit=3).state == "over"
-    assert data.OtherHitsCheck(count=0, limit=0).label == "0건 / 상한 0"
+    assert data.OtherHitsCheck(count=0, limit=0).label == "0건"
+    assert data.OtherHitsCheck(count=0, limit=0).limit_label == "허용 상한: 0건"
+    assert data.OtherHitsCheck(count=4, limit=3).limit_label == "허용 상한: 3건"
 
 
 def test_rule_result_missing() -> None:
@@ -415,3 +419,110 @@ def test_entry_commit_fields() -> None:
     assert entry.commit.startswith("387d258c")
     assert entry.parent_commit.startswith("935eb5ed")
     assert entry.changed_files == ["core/java/android/hardware/usb/UsbConfiguration.java"]
+
+
+# ----------------------------------------------------------------- 탐지 규칙: 필드 · 로컬 output
+
+
+@pytest.mark.parametrize("cve", OFFICIAL)
+def test_rule_result_fields_from_validation_result(cve: str) -> None:
+    raw = json.loads((ROOT / f"examples/output/{cve}/validation_result.json").read_text(encoding="utf-8"))
+    result = data.load_rule_result(cve)
+    assert result.before_matched_target_ids == raw["before"]["matched_target_ids"]
+    assert result.after_matched_target_ids == raw["after"]["matched_target_ids"]
+    assert result.analysis_scope == raw["analysis_scope"] == "same_method_order"
+    assert result.path_sensitive is False and result.caller_guard_checked is False
+
+
+def _copy_result(dst_root: Path, folder: str, cve: str, status: str) -> None:
+    dst = dst_root / folder / cve
+    shutil.copytree(ROOT / "examples/output" / cve, dst)
+    path = dst / "validation_result.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["status"] = status
+    path.write_text(json.dumps(raw), encoding="utf-8")
+
+
+def test_rule_result_local_output_rule(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """다른 로더와 같은 규칙: 기본은 examples/output, 켜면 output/ 을 먼저."""
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    cve = "CVE-2023-40105"
+    _copy_result(tmp_path, "examples/output", cve, "PASS")
+    _copy_result(tmp_path, "output", cve, "WARN")
+    assert data.load_rule_result(cve, root=tmp_path).status == "PASS"
+    assert data.load_rule_result(cve, root=tmp_path, local_output=True).status == "WARN"
+    monkeypatch.setenv(data.LOCAL_OUTPUT_ENV, "1")
+    assert data.load_rule_result(cve, root=tmp_path).status == "WARN"
+    assert data.load_rule_result(cve, root=tmp_path, local_output=False).status == "PASS"
+
+
+def test_rule_result_local_output_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """output/ 에만 있으면 기본 설정에서는 없음, 켜면 읽음."""
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    _copy_result(tmp_path, "output", "CVE-2023-40109", "FAIL")
+    assert data.load_rule_result("CVE-2023-40109", root=tmp_path) is None
+    assert data.load_rule_result("CVE-2023-40109", root=tmp_path, local_output=True).status == "FAIL"
+
+
+# ----------------------------------------------------------------- 줄 번호 기준 (실제 sources 와 대조)
+
+
+def test_line_basis_text() -> None:
+    assert data.line_basis("before") == "줄 번호: 패치 전 코드 기준"
+    assert data.line_basis("after") == "줄 번호: 패치 후 코드 기준"
+    assert data.line_basis(None) == "" and data.line_basis("x") == ""
+    assert "source" not in data.LINE_SIDE
+
+
+def _starts_at(cve: str, side: str, file: str, line: int, snippet: str) -> bool:
+    """sources/<CVE>/<side>/<file> 의 line 줄에서 snippet(여러 줄이면 첫 줄)이 시작하는지.
+
+    공백은 무시한다. 소스에서 한 문장이 여러 줄로 나뉘어 있으면 다음 줄까지 이어 붙여 비교한다.
+    """
+    path = ROOT / "sources" / cve / side / file
+    if not path.is_file():
+        return False
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not 0 < line <= len(lines):
+        return False
+    first = "".join(snippet.splitlines()[0].split()).rstrip(";")
+    if not first:
+        return False
+    head_len = len("".join(lines[line - 1].split()))
+    joined = "".join("".join(x.split()) for x in lines[line - 1:line + 30])
+    return any(joined.startswith(first, i) for i in range(head_len))
+
+
+def _located_items(cve: str) -> list[tuple[str, str, dict]]:
+    """(이름, 기준 쪽, 항목): 패턴 역할(LINE_SIDE) + evidence(side) + validation hits."""
+    vp = data.load_pattern(cve)["vuln_pattern"]
+    out = []
+    for key, side in data.LINE_SIDE.items():
+        value = vp.get(key)
+        items = (value or {}).get("locations", []) if key == "guard" else (value or [])
+        out += [(f"{key}[{i}]", side, it) for i, it in enumerate(items)]
+    out += [(f"evidence[{i}]", ev["side"], ev) for i, ev in enumerate(vp.get("evidence", []))]
+    result = data.load_rule_result(cve, local_output=False)
+    out += [(f"before.hits[{i}]", "before", h) for i, h in enumerate(result.before_hits)]
+    out += [(f"after.hits[{i}]", "after", h) for i, h in enumerate(result.after_hits)]
+    return out
+
+
+@pytest.mark.parametrize("cve", OFFICIAL)
+def test_line_side_matches_sources(cve: str) -> None:
+    """역할별 줄 기준 표(LINE_SIDE)·evidence side·hits 기준이 실제 before/after 파일과 맞는지."""
+    items = _located_items(cve)
+    assert items
+    wrong = []
+    for name, side, it in items:
+        snippet = it.get("snippet") or it.get("text") or ""
+        if not _starts_at(cve, side, it["file"], it["line"], snippet):
+            wrong.append((name, side, it["file"], it["line"], snippet))
+    assert not wrong, wrong
+
+
+def test_unsafe_api_line_is_not_after_code() -> None:
+    """40109: 175행은 양쪽에 있지만 위험 API snippet 은 패치 전 코드에만 있다."""
+    unsafe = data.load_pattern("CVE-2023-40109")["vuln_pattern"]["unsafe_api"][0]
+    assert _starts_at("CVE-2023-40109", "before", unsafe["file"], unsafe["line"], unsafe["snippet"])
+    assert not _starts_at("CVE-2023-40109", "after", unsafe["file"], unsafe["line"], unsafe["snippet"])

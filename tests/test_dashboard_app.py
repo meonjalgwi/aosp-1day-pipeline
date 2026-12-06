@@ -407,3 +407,112 @@ def test_patterns_missing_file(tmp_repo: Path) -> None:
     notes = [c.value for c in at.caption if "취약 패턴은 READY CVE 만 제공" in c.value]
     assert notes == [":material/info: 취약 패턴은 READY CVE 만 제공 (patterns/CVE-2023-40105.json)"] * 3
     assert _card_titles(at) == [] and _codes(at) == [] and len(at.dataframe) == 0
+
+
+# ----------------------------------------------------------------- 탐지 규칙 (tmp_path 가짜 결과)
+
+SCM_TEXT = "; 가짜 규칙\n(method_invocation\n  name: (identifier) @call.name) @call\n"
+HIT_COLUMNS = ["file", "method", "line", "api", "snippet", "reason", "target_id"]
+N_HELP = "WARN 기준 N값은 아직 정하지 않음 (docs/design.md 차분 검증 N값)"
+
+
+def _write_result(root: Path, cve: str, status: str, reason: str = "", max_other_hits: int | None = None,
+                  other_hits: int = 0, after_target_hits: int = 0) -> None:
+    folder = root / "examples/output" / cve
+    (folder / "rules").mkdir(parents=True)
+    (folder / "rules" / f"{cve}-t.scm").write_text(SCM_TEXT, encoding="utf-8")
+    (folder / "rules" / f"{cve}-t.json").write_text(json.dumps({"rule_id": f"{cve}-t"}), encoding="utf-8")
+    hit = {"file": "A.java", "cls": "A", "method": "a(int)", "line": 7, "api": "doA", "receiver": "x",
+           "snippet": "x.doA(i)", "reason": "r", "target_id": "target-1"}
+    raw = {
+        "cve_id": cve, "rule_id": f"{cve}-t", "template_id": "t", "status": status, "reason": reason,
+        "before": {"target_hits": 1, "other_hits": 0, "matched_target_ids": ["target-1"], "hits": [hit]},
+        "after": {"target_hits": after_target_hits, "other_hits": other_hits,
+                  "matched_target_ids": ["target-1"] if after_target_hits else [],
+                  "hits": [dict(hit, line=9)] if after_target_hits else []},
+        "expected_target_ids": ["target-1"], "max_other_hits": max_other_hits,
+        "analysis_scope": "same_method_order", "path_sensitive": False, "caller_guard_checked": False,
+    }
+    (folder / "validation_result.json").write_text(json.dumps(raw), encoding="utf-8")
+
+
+def _rules_md(at: AppTest) -> list[str]:
+    return [m.value for m in at.markdown]
+
+
+def test_rules_pass_without_limit(tmp_repo: Path) -> None:
+    _write_result(tmp_repo, "CVE-2023-40105", "PASS", reason="ok")
+    at = _run("views/rules.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    md = _rules_md(at)
+    assert ":gray[rule_id] CVE-2023-40105-t · :gray[template_id] t · :gray[판정] " \
+           ":green-badge[:material/check_circle: PASS]" in md
+    assert not any(c.value.startswith("reason:") for c in at.caption)   # PASS 면 reason 없음
+    # .scm 원문 (st.code 는 끝 줄바꿈 하나를 떼고 표시)
+    assert [c.value for c in at.code] == [SCM_TEXT.rstrip("\n")]
+    assert "**① 패치 전 대상 탐지** 1 / 1 · :gray[matched_target_ids] target-1" in md
+    assert "**② 패치 후 대상 미탐지** :gray[target_hits] 0 · :gray[matched_target_ids] –" in md
+    assert "**③ 패치 후 다른 위치** 0건" in md
+    limit = [m for m in at.markdown if m.value == ":gray[허용 상한: 미정]"]
+    assert len(limit) == 1 and limit[0].help == N_HELP
+    caps = [c.value for c in at.caption]
+    assert "분석 한계 · analysis_scope same_method_order · path_sensitive false · caller_guard_checked false" in caps
+    assert "**패치 전 탐지 (before.hits)** :gray[· 줄 번호: 패치 전 코드 기준]" in md
+    assert "**패치 후 탐지 (after.hits)** :gray[· 줄 번호: 패치 후 코드 기준]" in md
+    assert len(at.dataframe) == 1 and list(at.dataframe[0].value.columns) == HIT_COLUMNS   # cls·receiver 없음
+    assert "없음 (0건)" in caps
+    assert len(at.json) == 2
+
+
+def test_rules_warn_with_limit(tmp_repo: Path) -> None:
+    _write_result(tmp_repo, "CVE-2023-40105", "WARN", reason="other hits 5 > 3", max_other_hits=3, other_hits=5)
+    at = _run("views/rules.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    md = _rules_md(at)
+    assert any(":orange-badge[:material/warning: WARN]" in v for v in md)
+    assert "reason: other hits 5 > 3" in [c.value for c in at.caption]
+    assert "**③ 패치 후 다른 위치** 5건" in md
+    assert ":gray[허용 상한: 3건]" in md
+
+
+def test_rules_fail_shows_reason_and_after_hits(tmp_repo: Path) -> None:
+    _write_result(tmp_repo, "CVE-2023-40105", "FAIL", reason="after target hit", after_target_hits=1)
+    at = _run("views/rules.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    md = _rules_md(at)
+    assert any(":red-badge[:material/cancel: FAIL]" in v for v in md)
+    assert "reason: after target hit" in [c.value for c in at.caption]
+    assert "**② 패치 후 대상 미탐지** :gray[target_hits] 1 · :gray[matched_target_ids] target-1" in md
+    assert len(at.dataframe) == 2
+    assert [int(df.value["line"][0]) for df in at.dataframe] == [7, 9]
+
+
+def test_rules_missing_result(tmp_repo: Path) -> None:
+    at = _run("views/rules.py", "CVE-2023-40105")   # tmp_repo 에는 examples/output 이 없음
+    assert not at.exception, [e.value for e in at.exception]
+    notes = [c.value for c in at.caption if "탐지 규칙은 READY CVE 만 제공" in c.value]
+    assert notes == [":material/info: 탐지 규칙은 READY CVE 만 제공 (examples/output/CVE-2023-40105/)"] * 3
+    assert len(at.code) == 0 and len(at.dataframe) == 0 and len(at.json) == 0
+
+
+def test_patterns_line_basis_per_card(tmp_repo: Path) -> None:
+    """카드마다 줄 기준: 위험 API = 패치 전, 안전 API = 패치 후, evidence 는 side 값."""
+    _write_pattern(tmp_repo, "CVE-2023-40109", {
+        "pattern_type": "API_REPLACEMENT",
+        "unsafe_api": [{"file": "U.java", "method": "m()", "line": 5, "name": "read", "argc": 1, "snippet": "in.read(a)"}],
+        "safe_api": [{"file": "U.java", "method": "m()", "line": 5, "name": "read", "argc": 2, "snippet": "in.read(a, b)"}],
+        "evidence": [{"file": "U.java", "method": "m()", "side": "after", "line": 5, "snippet": "in.read(a, b)",
+                      "what": "replaced_call"}],
+    })
+    at = _run("views/patterns.py", "CVE-2023-40109")
+    assert not at.exception, [e.value for e in at.exception]
+    basis = [c.value for c in at.caption if c.value.startswith("줄 번호:")]
+    assert basis == ["줄 번호: 패치 전 코드 기준", "줄 번호: 패치 후 코드 기준", "줄 번호: 패치 후 코드 기준"]
+
+
+def test_patterns_source_card_has_no_line_basis(tmp_repo: Path) -> None:
+    _write_pattern(tmp_repo, "CVE-2023-40105", GUARD_PATTERN)
+    at = _run("views/patterns.py", "CVE-2023-40105")
+    basis = [c.value for c in at.caption if c.value.startswith("줄 번호:")]
+    # Guard 카드 + Sink 카드 + evidence 1 = 3, Source 카드에는 없음
+    assert basis == ["줄 번호: 패치 후 코드 기준"] * 3
