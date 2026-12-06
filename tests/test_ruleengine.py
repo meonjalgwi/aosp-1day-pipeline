@@ -471,3 +471,13 @@ def test_api_guard_uses_class_hierarchy_without_declarations(tmp_path: Path) -> 
     result = validate_cve("CVE-TEST", pattern_path=pattern, sources_root=sources,
                           output_root=tmp_path / "output", max_other_hits=0, decl_roots=[decls])
     assert (result.status, result.after.other_hits) == ("PASS", 0)
+
+
+def test_argument_count_picks_call_with_same_receiver() -> None:
+    """#61 리뷰 1: 같은 이름·다른 receiver 호출이 섞여 있으면 receiver 가 같은 호출의 인자 수를 쓴다."""
+    from aosp1day.ruleengine.templates import _argument_count
+    snippet = "Helper.create(x, y) + Holder.create(a, b, c)"
+    assert _argument_count(snippet, "create", "Holder") == 3
+    assert _argument_count(snippet, "create", "Helper") == 2
+    # receiver 로 못 좁히고 인자 수가 갈리면 추측하지 않음
+    assert _argument_count(snippet, "create") is None
