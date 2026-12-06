@@ -20,7 +20,8 @@ python -m aosp1day scan-rules CVE-2023-40109 --workers 4 --out output/candidates
 ```
 
 - `--max-other-hits` 기본 0 (엄격). `--allow-warn` 을 주면 WARN 규칙도 스캔
-- 스캔한 실제 revision 이 고정 revision 과 다르면 경고를 내고 `revision_matches: false` 로 기록
+- 스캔 전 `verify_aosp_snapshot()` 으로 고정 revision·로컬 수정을 확인하고, 다르면 **중단** (#53 결정). 예비 결과가 필요할 때만 `--allow-revision-mismatch` (결과에 `revision_matches: false`)
+- 차분 검증과 스캔 모두 스캔 트리 기준 상속 지도(`TypeHierarchy`)로 오버로드를 판정 (worker 마다 1개)
 
 ## 동작
 
@@ -36,7 +37,7 @@ python -m aosp1day scan-rules CVE-2023-40109 --workers 4 --out output/candidates
 | `aosp_revision` · `expected_revision` · `revision_matches` | 스캔한 커밋과 고정 커밋, 일치 여부 |
 | `rules[]` | 사용한 규칙: CVE, 템플릿, 검증 결과, 스캔 경로, 범위 안 파일 수, 파싱한 파일 수, 후보 수 |
 | `excluded[]` | 스캔에서 뺀 CVE 와 사유 |
-| `candidates[]` | `file`·`cls`·`method`·`line`·`api`·`receiver`·`snippet`, `rule_id`·`template_id`, `missing_check`(빠졌다고 본 검사), `reason`, `review_status`(`unreviewed` → 3주차에 `tp`·`fp`·`unknown`) |
+| `candidates[]` | `id`(= `CVE:` + rule·파일·메서드·줄·API 해시 12자, 같은 줄 다른 호출도 구분), `file`·`cls`·`method`·`line`·`api`·`receiver`·`snippet`, `rule_id`·`template_id`, `missing_check`(빠졌다고 본 검사), `reason`, `review_status`(`unreviewed` → 3주차에 `tp`·`fp`·`unknown`) |
 
 ## 2주차 결과 (예시)
 

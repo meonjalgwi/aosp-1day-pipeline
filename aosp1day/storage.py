@@ -112,17 +112,17 @@ class Store:
             meta.inputs = {a: sha256_file(self.path(a)) for a in inputs if self.exists(a)}
         self.dir.mkdir(parents=True, exist_ok=True)
         p = self.path(artifact)
-        p.write_text(json.dumps(to_dict(obj), indent=2, ensure_ascii=False))
+        p.write_text(json.dumps(to_dict(obj), indent=2, ensure_ascii=False), encoding="utf-8")
         return p
 
     def load(self, cls: Type[T]) -> T:
         """``cls.ARTIFACT`` 파일을 읽어 dataclass 로 복원."""
         artifact = getattr(cls, "ARTIFACT")
-        raw = json.loads(self.path(artifact).read_text())
+        raw = json.loads(self.path(artifact).read_text(encoding="utf-8"))
         return from_dict(cls, raw)
 
     def save_text(self, name: str, content: str) -> Path:
         p = self.path(name)
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(content)
+        p.write_text(content, encoding="utf-8")
         return p
