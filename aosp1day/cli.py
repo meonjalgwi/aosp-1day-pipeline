@@ -199,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
             allow_warn=args.allow_warn, workers=args.workers, inventory=inventory or None,
         )
         out = scanner.write(result, Path(args.out) if args.out else output_root / scanner.ScanResult.ARTIFACT)
+        scanner.write_per_cve(result, output_root)   # CVE 별 candidates.json (대시보드·M7 입력)
         if not result.revision_matches:
             print(f"[scan-rules] 주의: 스캔한 revision({result.aosp_revision[:12] or '알 수 없음'})이 "
                   f"고정 revision({config.scan.aosp_revision[:12]})과 다릅니다.", file=sys.stderr)

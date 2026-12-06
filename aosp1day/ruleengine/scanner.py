@@ -228,10 +228,49 @@ def scan(
     return result
 
 
+def missing_text(check: dict[str, Any]) -> str:
+    """대시보드 "누락 Guard" 열에 쓰는 한 줄."""
+    if check.get("kind") == "guard":
+        return ", ".join(check.get("guard_types") or check.get("guard_apis") or [])
+    if check.get("kind") == "precondition":
+        return "조건: " + ", ".join(check.get("predicate_apis") or [])
+    safe = check.get("safe") or []
+    return "안전 API: " + ", ".join(f"{s['name']}({s.get('argc', '')})" for s in safe)
+
+
+def candidate_record(c: ScanCandidate, revision: str) -> dict[str, Any]:
+    """schemas.Candidate 모양 (design.md §2): location·matched 는 CodeRef(side="aosp")."""
+    ref = {"revision": revision, "patch_commit": "", "file": c.file, "side": "aosp",
+           "start_line": c.line, "end_line": c.line, "snippet": c.snippet, "class": c.cls, "method": c.method}
+    return {
+        "id": c.id, "pattern_id": c.rule_id, "location": ref, "matched": {"sink": dict(ref)},
+        "missing_guard": missing_text(c.missing_check), "score": 0.0, "label": "unreviewed", "public": False,
+        # 스캔 근거 (M7·검토용)
+        "cve_id": c.cve_id, "template_id": c.template_id, "api": c.api, "receiver": c.receiver,
+        "missing_check": c.missing_check, "reason": c.reason, "review_status": c.review_status,
+    }
+
+
+def write_per_cve(result: ScanResult, output_root: Path) -> list[Path]:
+    """CVE 별 ``<output_root>/<CVE>/candidates.json`` (schemas.CandidateSet 모양). 스캔한 CVE 는 후보 0건이어도 쓴다
+    (대시보드가 "스캔 전" 과 "후보 없음" 을 구분할 수 있게)."""
+    paths = []
+    for r in result.rules:
+        cands = [candidate_record(c, result.aosp_revision) for c in result.candidates if c.cve_id == r["cve"]]
+        data = {"meta": {"stage": "M6", "schema_version": SCHEMA_VERSION, "created_at": result.scanned_at},
+                "cve_id": r["cve"], "aosp_revision": result.aosp_revision,
+                "revision_matches": result.revision_matches, "rule": r, "candidates": cands}
+        path = output_root / r["cve"] / ScanResult.ARTIFACT
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        paths.append(path)
+    return paths
+
+
 def write(result: ScanResult, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result.to_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path
 
 
-__all__ = ["scan", "write", "ScanResult", "ScanCandidate", "key_names", "scan_files"]
+__all__ = ["scan", "write", "write_per_cve", "candidate_record", "ScanResult", "ScanCandidate", "key_names", "scan_files"]

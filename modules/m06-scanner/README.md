@@ -7,7 +7,9 @@
 
 - 입력: `patterns/<CVE>.json` (M2) → M5 규칙 생성·차분 검증 → **PASS 규칙만**
 - 스캔 대상: `frameworks/base` (고정 커밋: [dataset/aosp_target.md](../../dataset/aosp_target.md), `scripts/fetch_aosp_target.sh`) 중 `config.scan.paths_for(template_id)` 경로, 테스트·목 코드 제외
-- 출력: `candidates.json`
+- 출력
+  - `<output-root>/candidates.json`: 전체 요약 (사용 규칙·제외 사유·후보)
+  - `<output-root>/<CVE>/candidates.json`: CVE 별, `schemas.Candidate` 모양 (`location`·`matched.sink` 가 CodeRef `side="aosp"`, `missing_guard`, `score`, `label`). 스캔한 CVE 는 후보 0건이어도 써서 대시보드가 "스캔 전" 과 "후보 없음" 을 구분
 
 ## 실행
 

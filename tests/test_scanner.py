@@ -83,3 +83,22 @@ def test_nested_if_else_exit_counts_as_early_exit(tmp_path):
                  encoding="utf-8")
     cond = parse_methods(f, "A.java")[0].conditions()[0]
     assert cond.early_exit and cond.exit_kind == "mixed"
+
+
+def test_per_cve_candidates_match_schema(tmp_path):
+    """CVE 별 candidates.json 은 schemas.Candidate 모양(location·matched 가 CodeRef)이고, 후보 0건이어도 쓴다."""
+    from aosp1day.schemas import Candidate, CodeRef
+    root = _tree(tmp_path)
+    result = scanner.scan(["CVE-2023-40109", "CVE-2023-40105"], aosp_root=root,
+                          paths_for=lambda t: ["core/**/*.java"] if t == "api_usage" else ["services/**/*.java"],
+                          patterns_dir=ROOT / "patterns", sources_dir=ROOT / "sources",
+                          output_root=tmp_path / "out", max_other_hits=0)
+    paths = {p.parent.name: p for p in scanner.write_per_cve(result, tmp_path / "out")}
+    import json
+    d = json.loads(paths["CVE-2023-40109"].read_text(encoding="utf-8"))
+    c = d["candidates"][0]
+    ref = {k: v for k, v in c["location"].items() if k != "class"}
+    assert CodeRef(**ref).side == "aosp" and c["location"]["start_line"] == 4
+    Candidate(**{k: c[k] for k in ("id", "pattern_id", "score", "label", "public")})
+    assert c["missing_guard"].startswith("안전 API: readParcelableArray")
+    assert json.loads(paths["CVE-2023-40105"].read_text(encoding="utf-8"))["candidates"] == []
