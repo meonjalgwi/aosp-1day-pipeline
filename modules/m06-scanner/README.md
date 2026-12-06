@@ -25,7 +25,7 @@ python -m aosp1day scan-rules CVE-2023-40109 --workers 4 --out output/candidates
 ## 동작
 
 1. CVE 마다 규칙 생성·차분 검증. READY 가 아니거나, 패턴이 없거나, PASS 가 아니면 `excluded` 에 사유 기록 (`NOT_READY:<상태>`, `NO_PATTERN`, `VALIDATION_WARN` 등)
-2. 규칙마다 후보가 될 수 있는 호출 이름(Sink·Target API·unsafe API)이 본문에 있는 파일만 파싱 (예: CVE-2023-40105 는 2,953개 중 2개)
+2. 규칙마다 후보가 될 수 있는 호출 이름(Sink·Target API·unsafe API)이 본문에 있는 파일만 파싱 (예: CVE-2023-40105 는 3,833개 중 2개)
 3. 파일은 한 번만 파싱하고 해당 규칙을 모두 적용 (`matcher.parsed_methods` + `match_methods`)
 4. 같은 규칙·같은 위치는 하나로 병합 (F-602)
 
@@ -40,18 +40,18 @@ python -m aosp1day scan-rules CVE-2023-40109 --workers 4 --out output/candidates
 
 ## 2주차 결과 (예시)
 
-[`examples/output/candidates.json`](../../examples/output/candidates.json): android16-release(GitHub 미러)로 만든 예시입니다. 고정 revision(android17-qpr2-release)으로 다시 만들어야 합니다.
+[`examples/output/candidates.json`](../../examples/output/candidates.json): #53 고정 revision `android17-qpr2-release`@`008444ab` 로 만든 결과입니다 (`revision_matches: true`).
 
 | CVE | 템플릿 | 파싱 / 범위 | 후보 |
 | --- | --- | --- | --- |
-| CVE-2023-40105 | perm_guard | 2 / 2,953 | 0 |
-| CVE-2024-0037 | perm_guard | 9 / 2,953 | 2 |
-| CVE-2023-40111 | api_guard | 447 / 2,953 | 1 (`MediaSessionService.dispatchMediaKeyEventLocked`) |
-| CVE-2023-40109 | api_usage | 21 / 6,157 | 1 (`UsbInterface.CREATOR.createFromParcel` 의 1인자 `readParcelableArray`) |
-| CVE-2023-40094 | perm_guard | 10 / 2,953 | 20 (`forAllDisplays` 가 흔한 내부 호출이라 대부분 오탐 예상) |
+| CVE-2023-40105 | perm_guard | 2 / 3,833 | 0 |
+| CVE-2024-0037 | perm_guard | 11 / 3,833 | 2 |
+| CVE-2023-40111 | api_guard | 583 / 3,833 | 1 (`MediaSessionService.dispatchMediaKeyEventLocked`) |
+| CVE-2023-40109 | api_usage | 32 / 7,724 | 1 (`UsbInterface.CREATOR.createFromParcel` 의 1인자 `readParcelableArray`) |
+| CVE-2023-40094 | perm_guard | 14 / 3,833 | 32 (`forAllDisplays` 가 흔한 내부 호출이라 대부분 오탐 예상) |
 
 - 최신 AOSP 의 CVE-2023-40111 수정 위치는 `if (...) { if (compat) throw; else return; }` 처럼 조기 종료가 한 단계 안쪽에 있어, 처음에는 수정된 자리도 후보로 잡혔습니다. if/else 두 갈래가 모두 종료하면 조기 종료로 보도록 고쳐 해결했습니다.
-- CVE-2023-40094 처럼 Sink 가 흔한 내부 호출이면 후보가 많습니다. 3주차 검토·M7 우선순위에서 다룹니다.
+- CVE-2023-40094 처럼 Sink 가 흔한 내부 호출이면 후보가 많습니다. android16-release 예시(20건)보다 12건 늘었는데, 모두 `forAllDisplays` 호출 자리가 android17 에서 늘어난 것입니다 (새 클래스 `DisplayUpdater`·`TaskRestorationController` 등). 대부분 `Locked`·내부 메서드라 Binder 진입점이 아닐 가능성이 높아, 3주차 검토·M7 우선순위에서 진입점 여부로 거릅니다.
 
 ## 남은 것
 
