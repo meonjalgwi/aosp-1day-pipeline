@@ -1,0 +1,175 @@
+{
+  "aosp_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+  "revision_matches": true,
+  "rule_validity": {
+    "rules_scanned": 5,
+    "rules_pass": 5,
+    "inventory_total": 15,
+    "inventory_status": {
+      "READY": 5,
+      "NEEDS_WORK": 7,
+      "HISTORICAL": 3
+    },
+    "target_non_historical": 12,
+    "adoption_rate_ready": 1.0,
+    "adoption_rate_target": 0.4167
+  },
+  "scan": [
+    {
+      "cve": "CVE-2023-40105",
+      "template_id": "perm_guard",
+      "files_in_scope": 3833,
+      "files_parsed": 2,
+      "candidates": 0
+    },
+    {
+      "cve": "CVE-2024-0037",
+      "template_id": "perm_guard",
+      "files_in_scope": 3833,
+      "files_parsed": 11,
+      "candidates": 2
+    },
+    {
+      "cve": "CVE-2023-40111",
+      "template_id": "api_guard",
+      "files_in_scope": 3833,
+      "files_parsed": 583,
+      "candidates": 1
+    },
+    {
+      "cve": "CVE-2023-40109",
+      "template_id": "api_usage",
+      "files_in_scope": 7724,
+      "files_parsed": 32,
+      "candidates": 1
+    },
+    {
+      "cve": "CVE-2023-40094",
+      "template_id": "perm_guard",
+      "files_in_scope": 3833,
+      "files_parsed": 14,
+      "candidates": 32
+    }
+  ],
+  "accuracy": {
+    "all": {
+      "candidates": 36,
+      "tp": 1,
+      "fp": 34,
+      "hold": 1,
+      "unreviewed": 0,
+      "precision": 0.0286,
+      "fp_rate": 0.9714
+    },
+    "track_A_B": {
+      "candidates": 35,
+      "tp": 0,
+      "fp": 34,
+      "hold": 1,
+      "unreviewed": 0,
+      "precision": 0.0,
+      "fp_rate": 1.0
+    },
+    "tracks": {
+      "A": {
+        "candidates": 34,
+        "tp": 0,
+        "fp": 33,
+        "hold": 1,
+        "unreviewed": 0,
+        "precision": 0.0,
+        "fp_rate": 1.0
+      },
+      "B": {
+        "candidates": 1,
+        "tp": 0,
+        "fp": 1,
+        "hold": 0,
+        "unreviewed": 0,
+        "precision": 0.0,
+        "fp_rate": 1.0
+      },
+      "C": {
+        "candidates": 1,
+        "tp": 1,
+        "fp": 0,
+        "hold": 0,
+        "unreviewed": 0,
+        "precision": 1.0,
+        "fp_rate": 0.0
+      }
+    },
+    "per_cve": {
+      "CVE-2023-40094": {
+        "candidates": 32,
+        "tp": 0,
+        "fp": 31,
+        "hold": 1,
+        "unreviewed": 0,
+        "precision": 0.0,
+        "fp_rate": 1.0
+      },
+      "CVE-2023-40109": {
+        "candidates": 1,
+        "tp": 1,
+        "fp": 0,
+        "hold": 0,
+        "unreviewed": 0,
+        "precision": 1.0,
+        "fp_rate": 0.0
+      },
+      "CVE-2023-40111": {
+        "candidates": 1,
+        "tp": 0,
+        "fp": 1,
+        "hold": 0,
+        "unreviewed": 0,
+        "precision": 0.0,
+        "fp_rate": 1.0
+      },
+      "CVE-2024-0037": {
+        "candidates": 2,
+        "tp": 0,
+        "fp": 2,
+        "hold": 0,
+        "unreviewed": 0,
+        "precision": 0.0,
+        "fp_rate": 1.0
+      }
+    }
+  },
+  "fp_reasons": {
+    "A": {
+      "INTERNAL_ONLY": 20,
+      "NO_SECURITY_EFFECT": 5,
+      "INTERPROCEDURAL_GUARD": 4,
+      "GUARD_NOT_IN_DICT": 2,
+      "DUPLICATE": 2
+    },
+    "all": {
+      "INTERNAL_ONLY": 20,
+      "NO_SECURITY_EFFECT": 5,
+      "INTERPROCEDURAL_GUARD": 4,
+      "GUARD_NOT_IN_DICT": 2,
+      "DUPLICATE": 2,
+      "SOURCE_NOT_APP": 1
+    },
+    "B": {
+      "SOURCE_NOT_APP": 1
+    }
+  },
+  "fp_reason_desc": {
+    "INTERNAL_ONLY": "① 일반 앱이 닿는 진입점 없음 (시스템 내부·LocalService·콜백)",
+    "INTERPROCEDURAL_GUARD": "② 상위 caller 또는 호출 대상 메서드 안에 검사 있음 (메서드 하나만 보는 한계)",
+    "GUARD_NOT_IN_DICT": "② 같은 메서드 안에 검사가 있으나 Guard 사전에 없는 모양",
+    "NO_SECURITY_EFFECT": "③ Sink 가 다른 앱·사용자 데이터·상태에 영향 없음 (읽기 전용·의도된 동작)",
+    "SOURCE_NOT_APP": "① 값이 앱이 아닌 시스템 구성요소에서 옴",
+    "DUPLICATE": "같은 메서드의 다른 줄이 이미 후보"
+  },
+  "labelers": {
+    "A": "Claude 1차 라벨 (후보 근거 코드 scripts/dump_candidate_context.py 기준)",
+    "B": "미정 (2인 독립 라벨 + κ 용)"
+  },
+  "kappa": null,
+  "unlabeled": []
+}

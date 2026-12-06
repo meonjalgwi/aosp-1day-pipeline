@@ -278,6 +278,25 @@ class Candidate:
     score_reason: ScoreReason = field(default_factory=ScoreReason)
     label: str = "unreviewed"   # unreviewed | tp | fp | hold
     public: bool = False        # 공개 가능 여부 (기본 비공개, 마스킹 대상)
+    # [M6 스캔 근거] #60 리뷰 2: Store.load 때 유실되지 않게 공식 필드로
+    cve_id: str = ""
+    template_id: str = ""       # perm_guard | api_guard | api_usage
+    api: str = ""               # 매칭된 Sink·대상 API 이름
+    receiver: str = ""
+    missing_guard: str = ""     # 대시보드 한 줄 요약
+    missing_check: dict = field(default_factory=dict)   # 빠진 검사 (kind·guard_types·guard_apis 등)
+    reason: str = ""            # missing_guard_before_sink | missing_precondition_before_api | unsafe_api_usage
+    review_status: str = "unreviewed"
+    scan_snapshot: str = ""     # 스캔한 frameworks/base 커밋
+    # [design.md §2 v2.x] M3·M7·M11 이 채우는 필드 (M6 은 기본값)
+    call_path: list = field(default_factory=list)       # Binder 진입점 → 후보 메서드
+    present_guards: list = field(default_factory=list)  # 경로 위에서 찾은 Guard
+    filters: dict = field(default_factory=dict)         # 필터명 → pass | unknown | 탈락 사유
+    reachability: str = "unknown"                       # resolved | partial | unknown | none
+    review: dict = field(default_factory=dict)          # M7 LLM 검토 (inferred)
+    retro: dict = field(default_factory=dict)           # M11 회고 검증
+    status: str = ""
+    flag_gated: bool = False
 
 
 @dataclass

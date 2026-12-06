@@ -297,6 +297,13 @@ def _exit_of(stmt: Node | None) -> str:
         kids = [c for c in stmt.named_children if c.type not in ("line_comment", "block_comment")]
         if kids:
             return _exit_of(kids[-1])
+    if stmt.type == "if_statement":
+        # if/else 의 두 갈래가 모두 조기 종료면 이 문장도 조기 종료
+        # (예: if (compat) { throw ...; } else { log; return; } - 최신 AOSP 의 CVE-2023-40111 수정 형태)
+        a = _exit_of(stmt.child_by_field_name("consequence"))
+        b = _exit_of(stmt.child_by_field_name("alternative"))
+        if a and b:
+            return a if a == b else "mixed"
     return ""
 
 
