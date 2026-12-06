@@ -106,7 +106,7 @@ Guard 사전은 v0.1 까지 "어떤 경계를 지키는지"(유형 7개)만 있�
 > 사전과 어긋나면 `tests/test_guard_semantics.py` 가 실패해서 알려 줍니다.
 
 - **사람이 손으로 정하지 않는다.** [`scripts/build_guard_semantics.py`](../../scripts/build_guard_semantics.py) 가 AOSP 소스에서 사전 API 의 실제 선언(파라미터 이름·타입, 반환 타입)을 모아 [`config/guard_semantics.json`](../../config/guard_semantics.json) 을 만든다.
-  - 현재 파일: `android16-release` frameworks/base 기준, API 78개·선언 208개 (테스트·목 코드 제외). #53 의 최종 스캔 revision(`android17-qpr2-release`)은 GitHub 미러에 없어 이 환경에서 받을 수 없었다. `scripts/fetch_aosp_target.sh` 로 받은 트리에서 아래 명령으로 다시 만들어야 한다.
+  - 현재 파일: #53 고정 revision `android17-qpr2-release`@`008444ab` frameworks/base 기준, API 77개·선언 217개 (테스트·목 코드 제외). android17 에서 선언·호출이 사라진 `checkCrossUserPermission` 은 사전의 `removed` 로 옮겼다. revision 이 바뀌면 `scripts/fetch_aosp_target.sh` 로 받은 트리에서 아래 명령으로 다시 만든다.
   - 규칙: 파라미터 이름이 신원·대상(uid, pid, user, package, uri, attributionSource ...)이면 `subject`. `sanitizers` 에 적힌 API 는 `sanitizer`, `condition_apis` 는 `identity_source`
   - `throws` 는 근거가 있을 때만: `void` 이면서 본문에 `throw` 가 있거나, `throws` 로 확인된 사전 API 또는 같은 파일의 `throw` 하는 메서드를 부를 때. 근거가 없으면 `unknown` (보호로 인정 안 함). 같은 파라미터 타입의 추상 선언은 구현체 근거를 따른다
   - 같은 선언은 파라미터 **타입**으로 합친다 (이름만 다른 선언이 두 번 들어가지 않음). 소스에서 선언을 찾은 API 는 `extra_signatures` 를 쓰지 않는다
