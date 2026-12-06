@@ -7,7 +7,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from .matcher import match_java_file
+from ..analysis.javatypes import TypeHierarchy
+from .matcher import match_java_file, type_hierarchy
 from .spec import RuleHit, RuleRun, RuleSpec, ValidationResult, load_json
 from .templates import build_rule, template_path
 
@@ -111,6 +112,7 @@ def validate_rule(
     sources_root: Path,
     rule_output_dir: Path,
     result_path: Path,
+    decl_roots: list[Path] = (),
 ) -> ValidationResult:
     pairs, skipped, metadata = load_source_pairs(
         sources_root, expected_cve=rule.cve_id
@@ -118,8 +120,11 @@ def validate_rule(
     rule_path, query_path = rule.write(
         rule_output_dir, template_path(rule.template_id)
     )
-    before = _run(pairs, "before", rule)
-    after = _run(pairs, "after", rule)
+    # 오버로드 구분용 상속 지도: 패치 전·후 소스 + 추가 선언 소스 (예: aosp/frameworks/base)
+    hierarchy = TypeHierarchy([sources_root / "before", sources_root / "after", *decl_roots])
+    with type_hierarchy(hierarchy):
+        before = _run(pairs, "before", rule)
+        after = _run(pairs, "after", rule)
     status, reason = _status(rule, before, after)
     pattern_output = result_path.parent / "pattern.json"
     enriched_pattern = load_json(pattern_path)
@@ -173,6 +178,7 @@ def validate_cve(
     sources_root: Path,
     output_root: Path,
     max_other_hits: int | None = None,
+    decl_roots: list[Path] = (),
 ) -> ValidationResult:
     """CVE 하나의 패턴 → 규칙 생성 → 차분 검증을 한 번에 실행한다."""
 
@@ -186,4 +192,5 @@ def validate_cve(
         sources_root=sources_root,
         rule_output_dir=cve_output / "rules",
         result_path=cve_output / ValidationResult.ARTIFACT,
+        decl_roots=[Path(root) for root in decl_roots],
     )
