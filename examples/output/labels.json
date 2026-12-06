@@ -3,7 +3,7 @@
   "aosp_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
   "criteria": "docs/limitations.md 라벨 판정 기준표 (L4)",
   "labelers": {
-    "A": "Claude 1차 라벨 (후보 근거 코드 scripts/dump_candidate_context.py 기준)",
+    "A": "Claude 1차 라벨. 상위 호출 경로는 android17 실제 파일로 재확인 (verified 필드)",
     "B": "미정 (2인 독립 라벨 + κ 용)"
   },
   "fp_reasons": {
@@ -18,218 +18,256 @@
     "CVE-2023-40094:services/core/java/com/android/server/wm/ActivityTaskManagerService.java:3575": {
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
-      "note": "호출하는 곳 2개 모두 상위에서 검사: setLockScreenShown 은 checkCallingPermission(DEVICE_POWER) 후 호출, WindowOrganizerController.applyKeyguardState 는 applyTransaction(enforceTaskPermission) 안에서만 불림",
-      "labeler": "A"
+      "note": "[android17 확인] 호출자 2곳 모두 상위 검사: ActivityTaskManagerService.java:3538 setLockScreenShown 의 checkCallingPermission(DEVICE_POWER), WindowOrganizerController.applyKeyguardState(2182) 는 applyHierarchyOp(1482) 를 거쳐 applyTransaction(247)·startTransition(319)·finishTransition(492) 의 enforceTaskPermission 뒤에서만 불리고, TaskFragmentOrganizer 경로는 enforceTaskFragmentOrganizerPermission(2749) 이 이 op 를 SecurityException 으로 막음",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/ActivityTaskManagerService.java:4419": {
       "label": "fp",
-      "fp_reason": "NO_SECURITY_EFFECT",
-      "note": "음성 세션 시작 시 화면 깨우기(wakeIfNeeded). 호출자는 내부 Locked 메서드 2개뿐이고 다른 앱·사용자 상태를 바꾸지 않음",
-      "labeler": "A"
+      "fp_reason": "INTERNAL_ONLY",
+      "note": "[android17 확인] 호출자 onLocalVoiceInteractionStartedLocked 는 ActivityTaskManagerService.LocalService(6945).onLocalVoiceInteractionStarted(7088) 와 내부 setLastResumedActivityUncheckLocked(5916) 에서만 불림. 앱 Binder 진입점 아님",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/ActivityTaskManagerService.java:4428": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "호출하는 곳이 setLastResumedActivityUncheckLocked·Task.finishIfVoiceActivity 등 내부 상태 전이뿐, 앱이 직접 부르는 Binder 진입점 없음",
-      "labeler": "A"
+      "note": "[android17 확인] 호출자 setLastResumedActivityUncheckLocked(5918, 내부), Task.finishIfVoiceActivity(private static)",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/ActivityTaskSupervisor.java:2190": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "ActivityTaskManagerInternal.shuttingDown(LocalService) 에서만 불림. 나머지 grep 결과는 이름만 같은 다른 클래스",
-      "labeler": "A"
+      "note": "[android17 확인] ActivityTaskManagerService.LocalService.shuttingDown(7487) 에서만 불림. 그 밖 grep 결과는 이름만 같은 다른 클래스",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/DesktopModeLaunchParamsModifier.java:444": {
       "label": "fp",
       "fp_reason": "NO_SECURITY_EFFECT",
       "note": "forAllDisplays 로 boolean 만 계산하는 읽기 전용 메서드",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/DisplayAreaOrganizerController.java:145": {
       "label": "fp",
       "fp_reason": "GUARD_NOT_IN_DICT",
       "note": "DisplayAreaOrganizerController.java:202 enforceTaskPermission(\"registerOrganizer()\") 가 Sink 앞에 있음. enforceTaskPermission 이 Guard 사전에 없어 놓침",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/DisplayContent.java:7112": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "디스플레이 제거 처리(DisplayManager 콜백 경로). grep 결과 15개는 이름만 같은 remove() 호출",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/DisplayUpdater.java:208": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "DisplayUpdater.onDisplaysChanged(DisplayManager 리스너)에서만 불림",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/DisplayUpdater.java:325": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "DisplayUpdater.onDisplaysChanged(DisplayManager 리스너)에서만 불림",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/DisplayWindowListenerController.java:52": {
       "label": "fp",
-      "fp_reason": "NO_SECURITY_EFFECT",
-      "note": "리스너 등록 후 디스플레이 id 목록만 돌려줌. grep 결과는 이름만 같은 registerListener 라 상위 검사(WindowManagerService.registerDisplayWindowListener)는 따로 확인 필요",
-      "labeler": "A"
+      "fp_reason": "INTERPROCEDURAL_GUARD",
+      "note": "[android17 확인] 유일한 호출자 WindowManagerService.registerDisplayWindowListener(5628) 가 5629 에서 mAtmService.enforceTaskPermission 후 호출. 반환값도 디스플레이 id 목록뿐",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/DragState.java:470": {
       "label": "fp",
       "fp_reason": "NO_SECURITY_EFFECT",
       "note": "앱 자신의 drag 동안 회전 일시정지. 의도된 동작",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/DragState.java:485": {
       "label": "fp",
       "fp_reason": "NO_SECURITY_EFFECT",
       "note": "drag 종료 후 회전 재개. 의도된 동작",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/InputManagerCallback.java:162": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "InputManagerService.notifyInputDevicesChanged(네이티브 콜백)에서만 불림",
-      "labeler": "A"
+      "note": "[android17 확인] InputManagerService.notifyInputDevicesChanged(2640, '// Native callback') 에서만 불림",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/RootWindowContainer.java:877": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "WindowSurfacePlacer 레이아웃 루프. 앱이 직접 부르지 않음",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/RootWindowContainer.java:2981": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "디스플레이 IME 정책 캐시 갱신. 호출자 모두 내부 설정 경로",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/RunningTasks.java:76": {
       "label": "fp",
       "fp_reason": "GUARD_NOT_IN_DICT",
       "note": "RunningTasks.java:863-867 callingUid·FLAG_ALLOWED·FLAG_CROSS_USERS 로 결과를 걸러냄(메서드 안 필터). 사전 Guard 호출 모양이 아니라 놓침",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/TaskRestorationController.java:70": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "RootWindowContainer.switchUser(사용자 전환, 시스템)에서만 불림",
-      "labeler": "A"
+      "note": "[android17 확인] RootWindowContainer.switchUser(2070) <- ActivityTaskManagerService.LocalService.switchUser(8330) <- WindowManagerService 사용자 전환. 앱 진입점 아님",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/TaskRestorationController.java:136": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "RootWindowContainer.switchUser(사용자 전환, 시스템)에서만 불림",
-      "labeler": "A"
+      "note": "[android17 확인] [17] 과 같은 경로",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerConstants.java:104": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "WindowManagerService 생성자에서 DeviceConfig 콜백으로만 불림",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:1070": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "Settings.Global 옵저버. 해당 설정 쓰기는 WRITE_SECURE_SETTINGS 필요",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:1693": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "InputManagerCallback.notifyConfigurationChanged(시스템 입력 콜백)에서 불림. 나머지 grep 결과는 이름만 같은 다른 리스너",
-      "labeler": "A"
+      "note": "[android17 확인] IWindowManager.aidl 에 없음. InputManagerCallback.notifyConfigurationChanged 에서 불림",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:4260": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "startUserSwitchTransition(시스템 사용자 전환)에서만 불림",
-      "labeler": "A"
+      "note": "[android17 확인] 호출자 startUserSwitchTransition 이 IWindowManager.aidl 에 없음 (시스템 내부 사용자 전환)",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:4438": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "부팅 완료 처리(enableScreenAfterBoot·performBootTimeout·H.handleMessage)",
-      "labeler": "A"
+      "note": "[android17 확인] 호출자 enableScreenAfterBoot·performBootTimeout·showBootMessage 가 IWindowManager.aidl 에 없음 (부팅 처리)",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:6162": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "SystemServer.startOtherServices 에서만 불림",
-      "labeler": "A"
+      "note": "[android17 확인] displayReady 가 IWindowManager.aidl 에 없음. SystemServer.startOtherServices 에서만 불림",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:7604": {
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
-      "note": "dumpsys 경로(doDump)에서만 불림. doDump 는 DUMP 권한 검사 후 실행, 출력만 함",
-      "labeler": "A"
+      "note": "[android17 확인] dump(7772) 가 7773 DumpUtils.checkDumpPermission 후 PriorityDump 로 doDump 호출. 출력만 함",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:8015": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "DisplayManagerInternal 오버레이 변경 콜백(SystemServer)에서만 불림",
-      "labeler": "A"
+      "note": "[android17 확인] onOverlayChanged 가 IWindowManager.aidl 에 없음",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:8016": {
       "label": "fp",
       "fp_reason": "DUPLICATE",
       "note": "[26] 과 같은 메서드의 다른 forAllDisplays 호출 줄",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:8019": {
       "label": "fp",
       "fp_reason": "DUPLICATE",
       "note": "[26] 과 같은 메서드의 다른 forAllDisplays 호출 줄",
-      "labeler": "A"
+      "labeler": "A",
+      "verified": "후보 근거 덤프(dump_candidate_context.py, android17) 안의 코드로 판단"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:8903": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "WindowManagerInternal(LocalService). InputMethodManagerService 내부에서만 불림",
-      "labeler": "A"
+      "note": "[android17 확인] WindowManagerService.LocalService.updateImeTargetWindow (WindowManagerInternal)",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:9541": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "WindowManagerInternal(LocalService). CameraServiceProxy 에서만 불림",
-      "labeler": "A"
+      "note": "[android17 확인] WindowManagerService.LocalService.addRefreshRateRangeForPackage (WindowManagerInternal)",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:9550": {
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "note": "WindowManagerInternal(LocalService). CameraServiceProxy 에서만 불림",
-      "labeler": "A"
+      "note": "[android17 확인] WindowManagerService.LocalService.removeRefreshRateRangeForPackage (WindowManagerInternal)",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:10046": {
       "label": "hold",
       "fp_reason": null,
-      "note": "IWindowManager Binder 메서드이고 권한 검사 없이 clearCallingIdentity 후 실행(①② 충족). 하는 일은 대기와 입력 창 동기화라 ③ 다른 앱·사용자 영향 근거가 부족",
-      "labeler": "A"
+      "note": "L5 비공개: 근거는 팀 내부 기록 참조",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40109:core/java/android/hardware/usb/UsbInterface.java:175": {
       "label": "tp",
       "fp_reason": null,
-      "note": "CVE-2023-40109 와 같은 1인자 readParcelableArray(ClassLoader) 가 UsbInterface.CREATOR 에 남아 있음(UsbInterface.java:175). 원 CVE 는 같은 USB Parcelable 계열(UsbConfiguration)을 타입 지정 오버로드로 고침. ① 앱이 보낸 UsbDevice 를 system_server 가 읽는 경로는 2차 라벨러 확인 필요",
-      "labeler": "A"
+      "note": "L5 비공개: 근거는 팀 내부 기록 참조 (android17 실제 코드로 진입점·검사 누락 확인)",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2023-40111:services/core/java/com/android/server/media/MediaSessionService.java:2934": {
       "label": "fp",
       "fp_reason": "SOURCE_NOT_APP",
-      "note": "PendingIntent 가 mCustomMediaKeyDispatcher(OEM 설정 시스템 컴포넌트)에서 옴. 원 CVE 처럼 앱이 넘긴 PendingIntent 가 아님",
-      "labeler": "A"
+      "note": "[android17 확인] PendingIntent 는 mCustomMediaKeyDispatcher.getMediaButtonReceiver 가 돌려줌. 디스패처는 시스템 클래스패스의 클래스를 리플렉션으로 만든 객체라 PendingIntent 를 앱이 직접 넘기지 않음 (원 CVE 는 앱이 넘긴 PendingIntent)",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2024-0037:services/autofill/java/com/android/server/autofill/RemoteInlineSuggestionRenderService.java:92": {
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
-      "note": "호출하는 곳이 RemoteInlineSuggestionViewConnector.renderSuggestion 하나뿐이고, 그 안에서 CVE-2024-0037 수정 검사(sanitizeSlice)를 거침",
-      "labeler": "A"
+      "note": "[android17 확인] 유일한 호출자 RemoteInlineSuggestionViewConnector.renderSuggestion(89) 이 91 에서 Helper.sanitizeSlice(...) == null 이면 중단 후 97 에서 호출",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     },
     "CVE-2024-0037:services/autofill/java/com/android/server/autofill/ui/RemoteInlineSuggestionUi.java:150": {
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
-      "note": "호출 대상 RemoteInlineSuggestionViewConnector.renderSuggestion 안에서 CVE-2024-0037 수정 검사(sanitizeSlice)를 거침. 메서드 사이 검사를 보지 못해 잡힘",
-      "labeler": "A"
+      "note": "[android17 확인] 호출 대상 RemoteInlineSuggestionViewConnector.renderSuggestion 안 91 에서 sanitizeSlice 검사 (CVE-2024-0037 수정 위치)",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     }
-  }
+  },
+  "note_tool_limit": "dump_candidate_context.py 의 [Stub] 표시는 감싸는 클래스가 *.Stub 인지만 본다. 메서드가 AIDL 에 있는지는 aidl 파일로 따로 확인했다",
+  "disclosure": "tp·hold 후보의 위치·근거는 docs/limitations.md L5 에 따라 공개 저장소에 적지 않는다"
 }

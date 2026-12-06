@@ -48,9 +48,9 @@ CVE 별:
 
 | 원인 | 뜻 | 개수 |
 | --- | --- | --- |
-| `INTERNAL_ONLY` | ① 일반 앱이 닿는 진입점 없음 (시스템 내부·LocalService·콜백) | 20 |
-| `NO_SECURITY_EFFECT` | ③ Sink 가 다른 앱·사용자 데이터·상태에 영향 없음 (읽기 전용·의도된 동작) | 5 |
-| `INTERPROCEDURAL_GUARD` | ② 상위 caller 또는 호출 대상 메서드 안에 검사 있음 (메서드 하나만 보는 한계) | 4 |
+| `INTERNAL_ONLY` | ① 일반 앱이 닿는 진입점 없음 (시스템 내부·LocalService·콜백) | 21 |
+| `INTERPROCEDURAL_GUARD` | ② 상위 caller 또는 호출 대상 메서드 안에 검사 있음 (메서드 하나만 보는 한계) | 5 |
+| `NO_SECURITY_EFFECT` | ③ Sink 가 다른 앱·사용자 데이터·상태에 영향 없음 (읽기 전용·의도된 동작) | 3 |
 | `GUARD_NOT_IN_DICT` | ② 같은 메서드 안에 검사가 있으나 Guard 사전에 없는 모양 | 2 |
 | `DUPLICATE` | 같은 메서드의 다른 줄이 이미 후보 | 2 |
 | `SOURCE_NOT_APP` | ① 값이 앱이 아닌 시스템 구성요소에서 옴 | 1 |

@@ -140,16 +140,16 @@
   },
   "fp_reasons": {
     "A": {
-      "INTERNAL_ONLY": 20,
-      "NO_SECURITY_EFFECT": 5,
-      "INTERPROCEDURAL_GUARD": 4,
+      "INTERNAL_ONLY": 21,
+      "INTERPROCEDURAL_GUARD": 5,
+      "NO_SECURITY_EFFECT": 3,
       "GUARD_NOT_IN_DICT": 2,
       "DUPLICATE": 2
     },
     "all": {
-      "INTERNAL_ONLY": 20,
-      "NO_SECURITY_EFFECT": 5,
-      "INTERPROCEDURAL_GUARD": 4,
+      "INTERNAL_ONLY": 21,
+      "INTERPROCEDURAL_GUARD": 5,
+      "NO_SECURITY_EFFECT": 3,
       "GUARD_NOT_IN_DICT": 2,
       "DUPLICATE": 2,
       "SOURCE_NOT_APP": 1
@@ -167,7 +167,7 @@
     "DUPLICATE": "같은 메서드의 다른 줄이 이미 후보"
   },
   "labelers": {
-    "A": "Claude 1차 라벨 (후보 근거 코드 scripts/dump_candidate_context.py 기준)",
+    "A": "Claude 1차 라벨. 상위 호출 경로는 android17 실제 파일로 재확인 (verified 필드)",
     "B": "미정 (2인 독립 라벨 + κ 용)"
   },
   "kappa": null,
