@@ -89,6 +89,8 @@ Guard 사전은 v0.1 까지 "어떤 경계를 지키는지"(유형 7개)만 있�
 | | `value_check` | 특정 인자 값(uid·패키지·userId·URI 등)을 검사. 그 값을 그대로 쓰는 Sink 만 보호 |
 | | `sanitizer` | 검사한 안전한 값을 돌려줌. 반환값(과 단순 대입·별칭)을 쓰는 Sink 만 보호 |
 | | `identity` | Binder 신원 구간 전환(`clearCallingIdentity`). 보호가 아니라 경계 기록 |
+| | `identity_source` | 신원 값을 가져옴(`getCallingUid` 등 condition_apis). 호출만으로는 Guard 아님 |
+| | `unknown` | 오버로드를 하나로 못 고르고 동작도 서로 다름. 섞어서 만들지 않음 |
 | `effect` | `throws` | 실패하면 예외. 호출만으로 막힘 (`enforce*`) |
 | | `returns_result` | 결과만 돌려줌. 조건문에서 보고 조기 종료해야 막힘 (`check*`, `is*`) |
 | | `returns_value` | 검사한 값을 돌려줌 (sanitizer) |
@@ -104,8 +106,11 @@ Guard 사전은 v0.1 까지 "어떤 경계를 지키는지"(유형 7개)만 있�
 > 사전과 어긋나면 `tests/test_guard_semantics.py` 가 실패해서 알려 줍니다.
 
 - **사람이 손으로 정하지 않는다.** [`scripts/build_guard_semantics.py`](../../scripts/build_guard_semantics.py) 가 AOSP 소스에서 사전 API 의 실제 선언(파라미터 이름·타입, 반환 타입)을 모아 [`config/guard_semantics.json`](../../config/guard_semantics.json) 을 만든다.
-  - 현재 파일: `android14-release` frameworks/base 기준, API 59개·선언 190개 (테스트·목 코드 제외)
-  - 규칙: 파라미터 이름이 신원·대상(uid, pid, user, package, uri, attributionSource ...)이면 `subject`. 반환 타입이 `void` 면 `throws`, 아니면 `returns_result`. `sanitizers` 에 적힌 API 는 `sanitizer`
+  - 현재 파일: `android16-release` frameworks/base 기준, API 78개·선언 208개 (테스트·목 코드 제외). #53 의 최종 스캔 revision(`android17-qpr2-release`)은 GitHub 미러에 없어 이 환경에서 받을 수 없었다. `scripts/fetch_aosp_target.sh` 로 받은 트리에서 아래 명령으로 다시 만들어야 한다.
+  - 규칙: 파라미터 이름이 신원·대상(uid, pid, user, package, uri, attributionSource ...)이면 `subject`. `sanitizers` 에 적힌 API 는 `sanitizer`, `condition_apis` 는 `identity_source`
+  - `throws` 는 근거가 있을 때만: `void` 이면서 본문에 `throw` 가 있거나, `throws` 로 확인된 사전 API 또는 같은 파일의 `throw` 하는 메서드를 부를 때. 근거가 없으면 `unknown` (보호로 인정 안 함). 같은 파라미터 타입의 추상 선언은 구현체 근거를 따른다
+  - 같은 선언은 파라미터 **타입**으로 합친다 (이름만 다른 선언이 두 번 들어가지 않음). 소스에서 선언을 찾은 API 는 `extra_signatures` 를 쓰지 않는다
+  - 외부 `grep` 없이 Python 으로 파일을 찾는다 (Windows 에서도 같은 결과)
   - 다시 만들기: `python scripts/build_guard_semantics.py --aosp-root aosp/frameworks/base --revision <브랜치@커밋>`
 - 고정 revision 에 아직 없는(나중 보안 패치로 생긴) API 는 사전의 `extra_signatures` 에 출처와 함께 적었다 (`validateIconUserBoundary`, `checkGrantUriPermission_ignoreNonSystem`).
 - frameworks/base 에서 선언·호출을 찾지 못한 `checkCallingPackage`, `isUidOwnedByPackage` 는 v0.2 에서 뺐다 (`removed` 에 기록).
@@ -117,16 +122,25 @@ Guard 사전은 v0.1 까지 "어떤 경계를 지키는지"(유형 7개)만 있�
 | `mode` · `effect` | 위 표. 호출 인자 수·타입으로 선언(오버로드)을 고른다 |
 | `subject_args` | 검사 대상 인자의 실제 식 (예: 40105 `["agentPackageName", "callingUid"]`) |
 | `used_as` | 반환값 쓰임: `statement`(버림) · `condition`(조건식) · `value`(대입·인자) |
-| `effective` | `returns_result` 인데 결과를 버리면 `false` (보호 아님) |
+| `effective` | `true` 보호 인정 / `false` 보호 아님 / `null` 흐름 확인 전 (C 가 판정). 아래 표 |
 
-- 헬퍼 안에서 Guard 를 찾은 경우(`via_helper`)는 헬퍼 선언으로 정한다: 결과를 조건문에서 보면 `value_check`, 결과 값을 쓰면 `sanitizer`. 예: CVE-2024-0037 `sanitizeSlice(...) == null` → `value_check`, `template = sanitizeRemoteView(...)` → `sanitizer`.
+| 동작 방식 | 결과 쓰임 | `effective` |
+| --- | --- | --- |
+| `throws` | 상관없음 | `true` |
+| `returns_result` | 조건식 / 버림 / 값으로 씀 | `true` / `false` / `null` |
+| `sanitizer` (`returns_value`) | 버림 / 그 밖 | `false` / `null` (반환값이 Sink 까지 가는지 C 가 확인) |
+| `identity_source` | 조기 종료하는 if 조건 / 그 밖 | `true` / `null` |
+| `identity` | - | `false` |
+| `unknown` | - | `null` |
+
+- 헬퍼 안에서 Guard 를 찾은 경우(`via_helper`)는 헬퍼 선언으로 정한다: 결과를 조건문에서 보면 `value_check`, 결과 값을 쓰면 `sanitizer`, `void` 헬퍼는 안쪽 Guard 가 `throws` 이거나 본문에 `throw` 가 있을 때만 `throws`. 예: CVE-2024-0037 `sanitizeSlice(...) == null` → `value_check`, `template = sanitizeRemoteView(...)` → `sanitizer`.
 - 판정 로직(Guard 추가 여부, 패턴 유형)은 바꾸지 않았다. 대표 5건의 `pattern_type`·Sink·Target API 는 그대로이고, Guard 항목에 필드만 추가된다.
 
 ### 같은 목적 API 정규화 (사전 `normalization`)
 
 사전에 없던 "같은 보안 목적의 다른 이름 API" 를 찾아 같은 Guard 유형으로 넣었다 (#40 B 할 일).
 
-- 찾는 방법: android14-release frameworks/base(테스트 제외)에서 이름이 검사 함수 모양(`enforce*`·`check*`·`verify*`·`assert*`·`is*Allowed` 등)이고 본문이 사전 Guard 를 호출하는 메서드 344개를 모았다.
+- 찾는 방법: android14-release frameworks/base(테스트 제외, 정규화 당시 기준)에서 이름이 검사 함수 모양(`enforce*`·`check*`·`verify*`·`assert*`·`is*Allowed` 등)이고 본문이 사전 Guard 를 호출하는 메서드 344개를 모았다.
 - 넣는 기준: (1) `android.*` 공용 API 이거나 (2) 여러 곳에서 쓰는 서비스 공용 래퍼(대략 호출 15곳 이상). 유형은 본문 안쪽 Guard 의 유형을 따른다. 서비스 한 곳에서만 쓰는 래퍼는 추출기의 헬퍼 추적(깊이 2)이 잡으므로 넣지 않는다.
 - 추가 19개 (유형별): PERMISSION 7 (`checkPermissionForPreflight`·`checkDumpPermission`·`enforceTaskPermission` 등), CALLER_UID 3 (`enforceNotIsolatedCaller`·`checkCallerIsSystem`, 조건식 `getCallingPid`), UID_PACKAGE_BINDING 3 (`checkCallerIsSameApp`·`assertPackageMatchesCallingUid`·`enforceCallFromPackage`), URI_USER_BOUNDARY 5 (`enforceUriPermission`·`enforceReadPermissionInner` 등), CROSS_USER 1 (조건식 `getCallingUserHandle`). API 마다 선언 위치·호출 수·안쪽 Guard 를 `normalization.added` 에 기록했다.
 - 제외 4개와 이유는 `normalization.excluded` 에 기록했다: `hasPermission`(서비스마다 뜻이 다른 같은 이름 17개), `checkSelfPermission`(호출자가 아니라 시스템 자신 검사), `getUserId`(일반 getter), `checkSignatures`(호출자 경계가 아님).

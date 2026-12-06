@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,7 +38,7 @@ class GuardDictionary:
         """호출 하나가 어떻게 막는지: mode·effect·subject(인자 번호 또는 "receiver").
 
         AOSP 선언(guard_semantics.json) 중 인자 수가 맞는 것을 고르고, 여러 개면 인자 타입으로 오버로드를 고른다.
-        그래도 여러 개면 가장 많은 mode·effect 를 쓰고 subject 는 합친다(놓치지 않는 쪽). 선언이 없으면 빈 dict.
+        그래도 여러 개이고 동작이 서로 다르면 섞지 않고 unknown 으로 둔다 (#58 리뷰). 선언이 없으면 빈 dict.
         """
         sigs = [x for x in self.semantics.get(call.name, {}).get("signatures", [])
                 if arity_ok(len(call.args), [t for t, _ in x["params"]])]
@@ -47,15 +46,13 @@ class GuardDictionary:
             return {}
         best = select_overload(list(call.arg_types), [[t for t, _ in x["params"]] for x in sigs])
         picked = [sigs[i] for i in best] or sigs
-        mode = Counter(x["mode"] for x in picked).most_common(1)[0][0]
-        effect = Counter(x["effect"] for x in picked).most_common(1)[0][0]
-        subject: list = []
-        for x in picked:
-            for i in x["subject"]:
-                if i not in subject:
-                    subject.append(i)
-        return {"mode": mode, "effect": effect, "subject": subject,
-                "signature": [n for _, n in picked[0]["params"]] if len(picked) == 1 else None}
+        shapes = {(x["mode"], x["effect"], tuple(map(str, x["subject"]))) for x in picked}
+        if len(shapes) > 1:
+            # 오버로드를 하나로 못 정했고 동작도 서로 다름: 섞어서 만들지 않고 unknown (보호로 인정 안 함)
+            return {"mode": "unknown", "effect": "unknown", "subject": [], "signature": None}
+        x = picked[0]
+        return {"mode": x["mode"], "effect": x["effect"], "subject": list(x["subject"]),
+                "signature": [n for _, n in x["params"]]}
 
     def match(self, call: Call) -> list[str]:
         """호출 이름이 사전에 있으면 Guard 유형 목록. condition_apis 는 조건식 안일 때만."""

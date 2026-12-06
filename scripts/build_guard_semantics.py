@@ -18,8 +18,13 @@
   - subject 가 없음 → caller (호출자 자체를 검사). 단, 이름에 Calling·Caller·Shell 등이 없고 권한 인자도 없으면
     receiver 를 검사하는 것으로 보고 subject = ["receiver"] (예: uri.getEncodedUserInfo())
   - subject 가 있음 → value_check
-- effect: 반환 타입이 void → throws (실패 시 예외), sanitizer → returns_value, 그 밖 → returns_result
-  (결과를 조건문에서 보고 조기 종료해야 막힘)
+  - condition_apis (getCallingUid 처럼 신원 값을 가져오는 API) → identity_source (호출만으로는 Guard 아님)
+- effect:
+  - void 이고 본문에 throw 가 있거나, throws 로 확인된 Guard 나 같은 파일의 throw 하는 메서드를 부름 → throws
+  - void 인데 위 근거가 없음(추상 선언 포함) → unknown (보호로 인정하지 않음)
+  - sanitizer → returns_value, 그 밖 → returns_result (조건문에서 보고 조기 종료해야 막힘)
+- 같은 파라미터 타입의 선언은 하나로 합친다 (구현체에 근거가 있으면 추상 선언도 같은 effect).
+- 소스에서 선언을 찾은 API 는 사전의 extra_signatures 를 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -27,7 +32,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -59,10 +63,13 @@ def is_subject(name: str) -> bool:
     return bool(_SUBJECT.search(name)) and not _NOT_SUBJECT.match(name)
 
 
-def classify(api: str, params: list[tuple[str, str]], returns: str, identity: bool, sanitizer: bool) -> dict:
+def classify(api: str, params: list[tuple[str, str]], returns: str, identity: bool, sanitizer: bool,
+             source: bool = False, throws_evidence: bool = False) -> dict:
     subject = [i for i, (_, n) in enumerate(params) if is_subject(n)]
     if identity:
         mode, effect = "identity", "none"
+    elif source:
+        mode, effect = "identity_source", "returns_result"
     elif sanitizer:
         mode, effect = "sanitizer", "returns_value"
     else:
@@ -70,9 +77,22 @@ def classify(api: str, params: list[tuple[str, str]], returns: str, identity: bo
             # 인자 없이 receiver 를 검사하는 메서드 (예: uri.getEncodedUserInfo(), handle.getAppId())
             subject = ["receiver"]
         mode = "value_check" if subject else "caller"
-        effect = "throws" if returns in ("void", "") else "returns_result"
+        if returns in ("void", ""):
+            effect = "throws" if throws_evidence else "unknown"
+        else:
+            effect = "returns_result"
     return {"params": [list(p) for p in params], "returns": returns, "subject": subject,
             "mode": mode, "effect": effect}
+
+
+def _throws_evidence(m, throws_apis: set[str], local_throw: set[str]) -> bool:
+    """본문에 throw 가 있거나, throws 로 확인된 사전 API 또는 같은 파일의 throw 하는 메서드를 부른다."""
+    body = m.body_text() or ""
+    if not body:
+        return False
+    if re.search(r"\bthrow\b", body):
+        return True
+    return any(c.name in throws_apis or (c.name in local_throw and c.name != m.name) for c in m.calls())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -91,38 +111,60 @@ def main(argv: list[str] | None = None) -> int:
     identity_apis = {a for spec in gd["types"].values() if spec.get("identity_only")
                      for a in spec.get("apis", [])}
 
+    sources = {a for spec in gd["types"].values() for a in spec.get("condition_apis", [])}
     root = Path(args.aosp_root)
-    pattern = r"\b(" + "|".join(sorted(api_types)) + r")\s*\("
-    files = subprocess.run(["grep", "-rlE", pattern, "--include=*.java", str(root)],
-                           capture_output=True, text=True).stdout.split()
-    sigs: dict[str, dict[tuple, dict]] = {a: {} for a in api_types}
-    for f in sorted(files):
-        if re.search(r"(^|/)(tests?|testing|mock\w*)/", str(Path(f).relative_to(root))):   # 테스트·목 코드 제외
+    name_re = re.compile(r"\b(" + "|".join(sorted(api_types, key=len, reverse=True)) + r")\s*\(")
+    test_re = re.compile(r"(^|/)(tests?|testing|mock\w*)/")
+    found: list[tuple[str, object, set]] = []     # (api, Method, 같은 파일의 throw 하는 메서드 이름)
+    for f in sorted(root.rglob("*.java")):         # grep 없이 Python 으로 (Windows 에서도 같은 결과)
+        rel = f.relative_to(root).as_posix()
+        if test_re.search(rel):
             continue
         try:
-            methods = parse_methods(f, str(Path(f).relative_to(root)))
+            if not name_re.search(f.read_text(encoding="utf-8", errors="replace")):
+                continue
+            methods = parse_methods(f, rel)
         except (OSError, ValueError):
             continue
-        for m in methods:
-            if m.name not in sigs:
-                continue
-            key = tuple(m.params)
-            if key not in sigs[m.name]:
-                entry = classify(m.name, m.params, m.return_type, m.name in identity_apis, m.name in sanitizers)
-                entry["declared_in"] = [f"{m.file}#{m.simple_cls}"]
-                sigs[m.name][key] = entry
-            elif len(sigs[m.name][key]["declared_in"]) < 3:
-                sigs[m.name][key]["declared_in"].append(f"{m.file}#{m.simple_cls}")
+        # 같은 파일 안 메서드 중 본문에 throw 가 있는 것 (예: ContextImpl.enforceForUri)
+        local_throw = {x.name for x in methods if re.search(r"\bthrow\b", x.body_text() or "")}
+        found.extend((m.name, m, local_throw) for m in methods if m.name in api_types)
 
-    # 고정 revision 에 아직 없는(더 나중에 추가된) API 의 선언은 사전에 손으로 적어 둔 것을 쓴다
+    # void 메서드의 throws 근거: 본문의 throw, 또는 throws 로 확인된 사전 API 호출 (몇 번 반복해 전파)
+    throws_apis: set[str] = set()
+    for _ in range(3):
+        for api, m, local in found:
+            if m.return_type in ("void", "") and _throws_evidence(m, throws_apis, local):
+                throws_apis.add(api)
+
+    sigs: dict[str, dict[tuple, dict]] = {a: {} for a in api_types}
+    for api, m, local in found:
+        key = tuple(t for t, _ in m.params)        # 파라미터 이름이 달라도 타입이 같으면 같은 선언
+        evidence = _throws_evidence(m, throws_apis, local)
+        entry = classify(api, m.params, m.return_type, api in identity_apis, api in sanitizers,
+                         api in sources, evidence)
+        loc = f"{m.file}#{m.simple_cls}"
+        cur = sigs[api].get(key)
+        if cur is None:
+            entry["declared_in"] = [loc]
+            sigs[api][key] = entry
+            continue
+        if cur["effect"] == "unknown" and entry["effect"] == "throws":   # 구현체 근거로 추상 선언 보완
+            cur["effect"] = "throws"
+        if len(cur["declared_in"]) < 3 and loc not in cur["declared_in"]:
+            cur["declared_in"].append(loc)
+
+    # 고정 revision 에 아직 없는(더 나중에 추가된) API 만 사전의 손으로 적은 선언을 쓴다
     for t, spec in gd["types"].items():
         for api, extra in spec.get("extra_signatures", {}).items():
+            if sigs.get(api):
+                continue
             for e in extra:
                 params = [tuple(p) for p in e["params"]]
-                if tuple(params) not in sigs.setdefault(api, {}):
-                    entry = classify(api, params, e["returns"], api in identity_apis, api in sanitizers)
-                    entry["declared_in"] = [e["source"]]
-                    sigs[api][tuple(params)] = entry
+                entry = classify(api, params, e["returns"], api in identity_apis, api in sanitizers,
+                                 api in sources, e.get("throws", False))
+                entry["declared_in"] = [e["source"]]
+                sigs.setdefault(api, {})[tuple(t for t, _ in params)] = entry
 
     out = {
         "version": "0.1",

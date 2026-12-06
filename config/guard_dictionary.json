@@ -11,12 +11,14 @@
     "caller": "호출자 자체(권한·UID)를 검사. 검사 뒤의 Sink 전부를 보호",
     "value_check": "특정 인자 값(uid·패키지·userId·URI 등, subject)을 검사. 그 값을 그대로 쓰는 Sink 만 보호",
     "sanitizer": "검사한 안전한 값을 돌려줌. 반환값(과 단순 대입·별칭)을 쓰는 Sink 만 보호",
-    "identity": "Binder 호출자 신원 구간 전환. 보호가 아니라 경계 기록"
+    "identity": "Binder 호출자 신원 구간 전환. 보호가 아니라 경계 기록",
+    "identity_source": "신원 값을 가져옴 (getCallingUid 등, condition_apis). 호출만으로는 Guard 아님. 신뢰 값과 비교한 조건이 Sink 도달을 막을 때만 보호"
   },
   "effects": {
-    "throws": "실패하면 예외. 호출만으로 막힘",
+    "throws": "실패하면 예외. 호출만으로 막힘 (void 이면서 본문에 throw 가 있거나 throws Guard 를 부르는 것이 확인된 경우만)",
     "returns_result": "결과만 돌려줌. 조건문에서 확인하고 조기 종료해야 막힘 (결과를 버리면 보호 아님)",
-    "returns_value": "검사한 값을 돌려줌 (sanitizer)",
+    "returns_value": "검사한 값을 돌려줌 (sanitizer). 반환값이 Sink 까지 이어질 때만 보호",
+    "unknown": "선언에서 근거를 찾지 못함 (void 인데 throw 근거 없음, 모호한 오버로드). 보호로 인정하지 않음",
     "none": "막지 않음 (identity)"
   },
   "priority": [
@@ -180,7 +182,7 @@
               ]
             ],
             "returns": "Icon",
-            "source": "services/print/java/com/android/server/print/PrintManagerService.java (2023-07 보안 패치 'Resolve custom printer icon boundary exploit' 이후)"
+            "source": "CVE-2024-0053, ASB 2024-03-01, frameworks/base 74b03835 (2024-01-11 반영, 'Resolve custom printer icon boundary exploit'), services/print/.../PrintManagerService.java"
           }
         ],
         "checkGrantUriPermission_ignoreNonSystem": [
@@ -208,10 +210,11 @@
               ]
             ],
             "returns": "int",
-            "source": "core/java/android/app/IUriGrantsManager.aidl, UriGrantsManagerService (android14-release 이후 추가)"
+            "source": "Bug 284297452, Change-Id Ie79915d3d1712f08dc2e8dfbd5bc7fd32bb308a3 ('Check URI permissions for resumable media artwork', frameworks/base 470f62bc), android14-qpr3-release 부터 UriGrantsManagerService.java"
           }
         ]
-      }
+      },
+      "extra_signatures_note": "고정 revision 소스에서 선언을 찾지 못할 때만 쓴다. 소스에 선언이 있으면 build_guard_semantics.py 가 건너뛴다."
     },
     "BINDER_IDENTITY": {
       "purpose": "Binder 호출자 신원 구간을 바꿈(clearCallingIdentity). 검사 자체가 아니라 신원 경계이므로 추가되면 기록하되, 이것만으로는 GUARD_ADDITION 으로 보지 않는다",
