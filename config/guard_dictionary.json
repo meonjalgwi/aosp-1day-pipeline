@@ -129,7 +129,6 @@
         "handleIncomingUser",
         "enforceCrossUserPermission",
         "enforceCrossUserOrProfilePermission",
-        "checkCrossUserPermission",
         "resolveCallingUserId",
         "resolveCallingUserEnforcingPermissions",
         "isSameProfileGroup",
@@ -455,15 +454,22 @@
     "sb"
   ],
   "removed": {
-    "reason": "frameworks/base(android14-release) 에서 선언·호출을 찾지 못해 v0.2 에서 뺌",
+    "reason": "frameworks/base 대상 브랜치에서 선언·호출을 찾지 못해 v0.2 에서 뺌 (항목별 근거는 note)",
     "apis": [
       {
         "api": "checkCallingPackage",
-        "type": "UID_PACKAGE_BINDING"
+        "type": "UID_PACKAGE_BINDING",
+        "note": "android14-release 에서 선언·호출 없음"
       },
       {
         "api": "isUidOwnedByPackage",
-        "type": "UID_PACKAGE_BINDING"
+        "type": "UID_PACKAGE_BINDING",
+        "note": "android14-release 에서 선언·호출 없음"
+      },
+      {
+        "api": "checkCrossUserPermission",
+        "type": "CROSS_USER",
+        "note": "android17-qpr2-release@008444ab 에서 선언·호출 없음 (android16-release 까지는 PermissionManagerServiceImpl 에 선언)"
       }
     ]
   }

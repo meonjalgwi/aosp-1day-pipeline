@@ -113,7 +113,7 @@ Guard 사전은 v0.1 까지 "어떤 경계를 지키는지"(유형 7개)만 있�
   - 외부 `grep` 없이 Python 으로 파일을 찾는다 (Windows 에서도 같은 결과)
   - 다시 만들기: `python scripts/build_guard_semantics.py --aosp-root aosp/frameworks/base --revision <브랜치@커밋>`
 - 고정 revision 에 아직 없는(나중 보안 패치로 생긴) API 는 사전의 `extra_signatures` 에 출처와 함께 적었다 (`validateIconUserBoundary`, `checkGrantUriPermission_ignoreNonSystem`).
-- frameworks/base 에서 선언·호출을 찾지 못한 `checkCallingPackage`, `isUidOwnedByPackage` 는 v0.2 에서 뺐다 (`removed` 에 기록).
+- frameworks/base 에서 선언·호출을 찾지 못한 `checkCallingPackage`, `isUidOwnedByPackage`(android14-release), `checkCrossUserPermission`(android17-qpr2-release) 은 v0.2 에서 뺐다 (`removed` 에 근거와 함께 기록).
 
 패턴의 `guard.locations` 에 아래 값이 들어간다.
 
