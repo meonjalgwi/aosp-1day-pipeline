@@ -1,0 +1,908 @@
+{
+  "schema_version": "0.1",
+  "note": "android16-release(GitHub 미러, 99b01a65) 로 만든 2주차 예시 결과입니다. 고정 revision android17-qpr2-release@008444ab 트리를 scripts/fetch_aosp_target.sh 로 받은 뒤 `aosp1day scan-rules` 로 다시 만들어야 합니다.",
+  "aosp_root": "aosp/frameworks/base",
+  "aosp_revision": "99b01a65cc4c104933788b3143285ab6bae65827",
+  "expected_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+  "revision_matches": false,
+  "scanned_at": "2026-12-06T13:47:46+00:00",
+  "rules": [
+    {
+      "cve": "CVE-2023-40105",
+      "rule_id": "CVE-2023-40105-perm_guard",
+      "template_id": "perm_guard",
+      "validation": "PASS",
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "key_names": [
+        "agentConnectedForUser"
+      ],
+      "files_in_scope": 2953,
+      "files_parsed": 2,
+      "candidates": 0
+    },
+    {
+      "cve": "CVE-2024-0037",
+      "rule_id": "CVE-2024-0037-perm_guard",
+      "template_id": "perm_guard",
+      "validation": "PASS",
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "key_names": [
+        "reapply",
+        "renderSuggestion"
+      ],
+      "files_in_scope": 2953,
+      "files_parsed": 9,
+      "candidates": 2
+    },
+    {
+      "cve": "CVE-2023-40111",
+      "rule_id": "CVE-2023-40111-api_guard",
+      "template_id": "api_guard",
+      "validation": "PASS",
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "key_names": [
+        "create"
+      ],
+      "files_in_scope": 2953,
+      "files_parsed": 447,
+      "candidates": 1
+    },
+    {
+      "cve": "CVE-2023-40109",
+      "rule_id": "CVE-2023-40109-api_usage",
+      "template_id": "api_usage",
+      "validation": "PASS",
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java",
+        "core/java/android/**/*.java"
+      ],
+      "key_names": [
+        "readParcelableArray"
+      ],
+      "files_in_scope": 6157,
+      "files_parsed": 21,
+      "candidates": 1
+    },
+    {
+      "cve": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "validation": "PASS",
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "key_names": [
+        "forAllDisplays"
+      ],
+      "files_in_scope": 2953,
+      "files_parsed": 10,
+      "candidates": 20
+    }
+  ],
+  "excluded": [],
+  "candidates": [
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/ActivityTaskManagerService.java:3049",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/ActivityTaskManagerService.java",
+      "cls": "ActivityTaskManagerService",
+      "method": "setLockScreenShownLocked(boolean,boolean)",
+      "line": 3049,
+      "api": "forAllDisplays",
+      "receiver": "mRootWindowContainer",
+      "snippet": "mRootWindowContainer.forAllDisplays(displayContent ->{mKeyguardController.setKeyguardShown(displayContent.getDisplayId(), keyguardShowing, aodShowing);})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/DisplayAreaOrganizerController.java:145",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/DisplayAreaOrganizerController.java",
+      "cls": "DisplayAreaOrganizerController",
+      "method": "registerOrganizer(IDisplayAreaOrganizer,int)",
+      "line": 145,
+      "api": "forAllDisplays",
+      "receiver": "mService.mRootWindowContainer",
+      "snippet": "mService.mRootWindowContainer.forAllDisplays(dc ->{if(!dc.isTrusted()){ProtoLog.w(WM_DEBUG_WINDOW_ORGANIZER, \"Don't organize or trigger events for untrusted displayId=%d\", dc.getDisplayId());return;}dc.forAllDisplayAreas((da)->{if(da.mFeatureId != feature)return;displayAreaInfos.add(organizeDisplayArea(organizer, da, \"DisplayAreaOrganizerController.registerOrganizer\"));});})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/DisplayWindowListenerController.java:46",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/DisplayWindowListenerController.java",
+      "cls": "DisplayWindowListenerController",
+      "method": "registerListener(IDisplayWindowListener)",
+      "line": 46,
+      "api": "forAllDisplays",
+      "receiver": "mService.mAtmService.mRootWindowContainer",
+      "snippet": "mService.mAtmService.mRootWindowContainer.forAllDisplays((displayContent)->{displayIds.add(displayContent.mDisplayId);})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/DisplayWindowSettingsProvider.java:167",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/DisplayWindowSettingsProvider.java",
+      "cls": "DisplayWindowSettingsProvider",
+      "method": "removeStaleDisplaySettingsLocked(WindowManagerService,RootWindowContainer)",
+      "line": 167,
+      "api": "forAllDisplays",
+      "receiver": "root",
+      "snippet": "root.forAllDisplays(dc ->{addDisplayIdentifier.accept(dc.getDisplayInfo());final List<DisplayInfo> displayInfos = wms.getPossibleDisplayInfoLocked(dc.mDisplayId);final int size = displayInfos.size();for(int i = 0;i < size;i++){addDisplayIdentifier.accept(displayInfos.get(i));}})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/DragState.java:445",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/DragState.java",
+      "cls": "DragState.InputInterceptor",
+      "method": "InputInterceptor(Display)",
+      "line": 445,
+      "api": "forAllDisplays",
+      "receiver": "mService.mRoot",
+      "snippet": "mService.mRoot.forAllDisplays(dc ->{dc.getDisplayRotation().pause();})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/DragState.java:462",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/DragState.java",
+      "cls": "DragState.InputInterceptor",
+      "method": "tearDown()",
+      "line": 462,
+      "api": "forAllDisplays",
+      "receiver": "mService.mRoot",
+      "snippet": "mService.mRoot.forAllDisplays(dc ->{dc.getDisplayRotation().resume();})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/InputManagerCallback.java:138",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/InputManagerCallback.java",
+      "cls": "InputManagerCallback",
+      "method": "notifyConfigurationChanged()",
+      "line": 138,
+      "api": "forAllDisplays",
+      "receiver": "mService.mRoot",
+      "snippet": "mService.mRoot.forAllDisplays(DisplayContent::sendNewConfiguration)",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/RootWindowContainer.java:878",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/RootWindowContainer.java",
+      "cls": "RootWindowContainer",
+      "method": "performSurfacePlacementNoTrace()",
+      "line": 878,
+      "api": "forAllDisplays",
+      "receiver": "",
+      "snippet": "forAllDisplays(dc ->{dc.getInputMonitor().updateInputWindowsLw(true);dc.updateSystemGestureExclusion();dc.updateKeepClearAreas();})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/RootWindowContainer.java:2825",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/RootWindowContainer.java",
+      "cls": "RootWindowContainer",
+      "method": "updateDisplayImePolicyCache()",
+      "line": 2825,
+      "api": "forAllDisplays",
+      "receiver": "",
+      "snippet": "forAllDisplays(dc -> displayImePolicyMap.put(dc.getDisplayId(), dc.getImePolicy()))",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/RunningTasks.java:76",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/RunningTasks.java",
+      "cls": "RunningTasks",
+      "method": "getTasks(int,List,int,RecentTasks,WindowContainer,int,ArraySet)",
+      "line": 76,
+      "api": "forAllDisplays",
+      "receiver": "((RootWindowContainer)root)",
+      "snippet": "((RootWindowContainer)root).forAllDisplays(dc ->{final Task focusedTask = dc.mFocusedApp != null ? dc.mFocusedApp.getTask(): null;if(focusedTask != null){mTmpFocusedTasks.add(focusedTask);}processTaskInWindowContainer(dc);})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerConstants.java:104",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/WindowManagerConstants.java",
+      "cls": "WindowManagerConstants",
+      "method": "WindowManagerConstants(WindowManagerService,DeviceConfigInterface)",
+      "line": 104,
+      "api": "forAllDisplays",
+      "receiver": "service.mRoot",
+      "snippet": "service.mRoot.forAllDisplays(DisplayContent::updateSystemGestureExclusionLimit)",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:1002",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/WindowManagerService.java",
+      "cls": "WindowManagerService.SettingsObserver",
+      "method": "updateDisplaySettingsLocation()",
+      "line": 1002,
+      "api": "forAllDisplays",
+      "receiver": "mRoot",
+      "snippet": "mRoot.forAllDisplays(display ->{mDisplayWindowSettings.applySettingsToDisplayLocked(display);display.reconfigureDisplayLocked();})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:5563",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/WindowManagerService.java",
+      "cls": "WindowManagerService",
+      "method": "displayReady()",
+      "line": 5563,
+      "api": "forAllDisplays",
+      "receiver": "mRoot",
+      "snippet": "mRoot.forAllDisplays(dc ->{if(dc.mDisplay.getType()== Display.TYPE_INTERNAL){dc.setMaxUiWidth(mMaxUiWidth);}})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:5581",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/WindowManagerService.java",
+      "cls": "WindowManagerService",
+      "method": "displayReady()",
+      "line": 5581,
+      "api": "forAllDisplays",
+      "receiver": "mRoot",
+      "snippet": "mRoot.forAllDisplays(DisplayContent::reconfigureDisplayLocked)",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:6907",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/WindowManagerService.java",
+      "cls": "WindowManagerService",
+      "method": "dumpWindowsLocked(PrintWriter,boolean,ArrayList)",
+      "line": 6907,
+      "api": "forAllDisplays",
+      "receiver": "mRoot",
+      "snippet": "mRoot.forAllDisplays(dc ->{final int displayId = dc.getDisplayId();final InsetsControlTarget imeLayeringTarget = dc.getImeTarget(IME_TARGET_LAYERING);final InputTarget imeInputTarget = dc.getImeInputTarget();final InsetsControlTarget imeControlTarget = dc.getImeTarget(IME_TARGET_CONTROL);if(imeLayeringTarget != null){pw.print(\" imeLayeringTarget in display# \");pw.print(displayId);pw.print(' ');pw.println(imeLayeringTarget);}if(imeInputTarget != null){pw.print(\" imeInputTarget in display# \");pw.print(displayId);pw.print(' ');pw.println(imeInputTarget);}if(imeControlTarget != null){pw.print(\" imeControlTarget in display# \");pw.print(displayId);pw.print(' ');pw.println(imeControlTarget);}pw.print(\" Minimum task size of display#\");pw.print(displayId);pw.print(' ');pw.println(dc.mMinSizeOfResizeableTaskDp);})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:7330",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/WindowManagerService.java",
+      "cls": "WindowManagerService",
+      "method": "onOverlayChanged()",
+      "line": 7330,
+      "api": "forAllDisplays",
+      "receiver": "mRoot",
+      "snippet": "mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().onOverlayChanged())",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:8111",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/WindowManagerService.java",
+      "cls": "WindowManagerService.LocalService",
+      "method": "updateInputMethodTargetWindow(IBinder)",
+      "line": 8111,
+      "api": "forAllDisplays",
+      "receiver": "mRoot",
+      "snippet": "mRoot.forAllDisplays(display ->{if(display.getDisplayId()!= currentDisplayId){display.setImeInputTarget(null);}})",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:8448",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/WindowManagerService.java",
+      "cls": "WindowManagerService.LocalService",
+      "method": "addRefreshRateRangeForPackage(String,float,float)",
+      "line": 8448,
+      "api": "forAllDisplays",
+      "receiver": "mRoot",
+      "snippet": "mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().getRefreshRatePolicy().addRefreshRateRangeForPackage(packageName, minRefreshRate, maxRefreshRate))",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:8457",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/WindowManagerService.java",
+      "cls": "WindowManagerService.LocalService",
+      "method": "removeRefreshRateRangeForPackage(String)",
+      "line": 8457,
+      "api": "forAllDisplays",
+      "receiver": "mRoot",
+      "snippet": "mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().getRefreshRatePolicy().removeRefreshRateRangeForPackage(packageName))",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:8958",
+      "cve_id": "CVE-2023-40094",
+      "rule_id": "CVE-2023-40094-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/core/java/com/android/server/wm/WindowManagerService.java",
+      "cls": "WindowManagerService",
+      "method": "syncInputTransactions(boolean)",
+      "line": 8958,
+      "api": "forAllDisplays",
+      "receiver": "mRoot",
+      "snippet": "mRoot.forAllDisplays(displayContent -> displayContent.getInputMonitor().updateInputWindowsImmediately(t))",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "PERMISSION"
+        ],
+        "guard_apis": [
+          "checkCallingOrSelfPermission",
+          "checkCallingOrSelfPermissionForDataDelivery",
+          "checkCallingPermission",
+          "checkCallingPermissionForDataDelivery",
+          "checkComponentPermission",
+          "checkPermission",
+          "checkPermissionForDataDelivery",
+          "enforceCallingOrSelfPermission",
+          "enforceCallingPermission",
+          "enforcePermission",
+          "enforcePermissionTree",
+          "isPermissionGranted"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40109:core/java/android/hardware/usb/UsbInterface.java:174",
+      "cve_id": "CVE-2023-40109",
+      "rule_id": "CVE-2023-40109-api_usage",
+      "template_id": "api_usage",
+      "file": "core/java/android/hardware/usb/UsbInterface.java",
+      "cls": "UsbInterface.UsbInterface.new Creator#0",
+      "method": "createFromParcel(Parcel)",
+      "line": 174,
+      "api": "readParcelableArray",
+      "receiver": "in",
+      "snippet": "in.readParcelableArray(UsbEndpoint.class.getClassLoader())",
+      "missing_check": {
+        "kind": "safe_api",
+        "unsafe": [
+          {
+            "name": "readParcelableArray",
+            "argc": 1
+          }
+        ],
+        "safe": [
+          {
+            "name": "readParcelableArray",
+            "argc": 2
+          }
+        ]
+      },
+      "reason": "unsafe_api_usage",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2023-40111:services/core/java/com/android/server/media/MediaSessionService.java:2641",
+      "cve_id": "CVE-2023-40111",
+      "rule_id": "CVE-2023-40111-api_guard",
+      "template_id": "api_guard",
+      "file": "services/core/java/com/android/server/media/MediaSessionService.java",
+      "cls": "MediaSessionService.SessionManagerImpl",
+      "method": "dispatchMediaKeyEventLocked(String,int,int,boolean,KeyEvent,boolean)",
+      "line": 2641,
+      "api": "create",
+      "receiver": "MediaButtonReceiverHolder",
+      "snippet": "MediaButtonReceiverHolder.create(mCurrentFullUserRecord.mFullUserId, pi, \"\")",
+      "missing_check": {
+        "kind": "precondition",
+        "predicate_apis": [
+          "isActivity"
+        ]
+      },
+      "reason": "missing_precondition_before_api",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2024-0037:services/autofill/java/com/android/server/autofill/RemoteInlineSuggestionRenderService.java:92",
+      "cve_id": "CVE-2024-0037",
+      "rule_id": "CVE-2024-0037-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/autofill/java/com/android/server/autofill/RemoteInlineSuggestionRenderService.java",
+      "cls": "RemoteInlineSuggestionRenderService",
+      "method": "renderSuggestion(IInlineSuggestionUiCallback,InlinePresentation,int,int,IBinder,int,int,int)",
+      "line": 92,
+      "api": "renderSuggestion",
+      "receiver": "s",
+      "snippet": "s.renderSuggestion(callback, presentation, width, height, hostInputToken, displayId, userId, sessionId)",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "URI_USER_BOUNDARY"
+        ],
+        "guard_apis": [
+          "checkCallingUriPermission",
+          "checkGrantUriPermission",
+          "checkGrantUriPermission_ignoreNonSystem",
+          "checkUriPermission",
+          "enforceCallingUriPermission",
+          "getEncodedUserInfo",
+          "getUserIdFromUri",
+          "sanitizeRemoteView",
+          "sanitizeSlice",
+          "validateIconUserBoundary"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    },
+    {
+      "id": "CVE-2024-0037:services/autofill/java/com/android/server/autofill/ui/RemoteInlineSuggestionUi.java:148",
+      "cve_id": "CVE-2024-0037",
+      "rule_id": "CVE-2024-0037-perm_guard",
+      "template_id": "perm_guard",
+      "file": "services/autofill/java/com/android/server/autofill/ui/RemoteInlineSuggestionUi.java",
+      "cls": "RemoteInlineSuggestionUi",
+      "method": "handleRequestSurfacePackage()",
+      "line": 148,
+      "api": "renderSuggestion",
+      "receiver": "mRemoteInlineSuggestionViewConnector",
+      "snippet": "mRemoteInlineSuggestionViewConnector.renderSuggestion(mWidth, mHeight, mInlineSuggestionUiCallback)",
+      "missing_check": {
+        "kind": "guard",
+        "guard_types": [
+          "URI_USER_BOUNDARY"
+        ],
+        "guard_apis": [
+          "checkCallingUriPermission",
+          "checkGrantUriPermission",
+          "checkGrantUriPermission_ignoreNonSystem",
+          "checkUriPermission",
+          "enforceCallingUriPermission",
+          "getEncodedUserInfo",
+          "getUserIdFromUri",
+          "sanitizeRemoteView",
+          "sanitizeSlice",
+          "validateIconUserBoundary"
+        ]
+      },
+      "reason": "missing_guard_before_sink",
+      "review_status": "unreviewed"
+    }
+  ]
+}
