@@ -1,0 +1,355 @@
+{
+  "summary": {
+    "aosp_revision": "99b01a65cc4c104933788b3143285ab6bae65827",
+    "candidates": 35,
+    "analyzed": 27,
+    "status": {
+      "guarded": 4,
+      "none": 3,
+      "not_in_tree": 8,
+      "resolved": 7,
+      "unknown": 13
+    },
+    "fp_analyzed": 25,
+    "fp_dropped": 7,
+    "tp_hold_analyzed": 2,
+    "tp_hold_dropped": 0,
+    "fp_dropped_by_reason": {
+      "INTERPROCEDURAL_GUARD": 2,
+      "INTERNAL_ONLY": 5
+    }
+  },
+  "rows": [
+    {
+      "id": "CVE-2023-40094:dae957b92285",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERPROCEDURAL_GUARD",
+      "status": "guarded",
+      "call_path": [
+        "ActivityTaskManagerService.setLockScreenShown(boolean,boolean)",
+        "ActivityTaskManagerService.setLockScreenShownLocked(boolean,boolean)"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:76f39a2fc046",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "resolved",
+      "call_path": [
+        "new Stub#0.onShown()",
+        "LocalService.onLocalVoiceInteractionStarted(IBinder,IVoiceInteractionSession,IVoiceInteractor)",
+        "ActivityTaskManagerService.onLocalVoiceInteractionStartedLocked(IBinder,IVoiceInteractionSession,IVoiceInteractor)",
+        "ActivityTaskManagerService.startRunningVoiceLocked(IVoiceInteractionSession,int)"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:1e783198e258",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "resolved",
+      "call_path": [
+        "ActivityManagerService.moveTaskToFront(IApplicationThread,String,int,int,Bundle)",
+        "Task.moveTaskToFront(Task,boolean,ActivityOptions,AppTimeTracker,String)",
+        "Task.moveTaskToFront(Task,boolean,ActivityOptions,AppTimeTracker,boolean,String)",
+        "ActivityRecord.moveFocusableActivityToTop(String)",
+        "ActivityTaskManagerService.setLastResumedActivityUncheckLocked(ActivityRecord,String)",
+        "ActivityTaskManagerService.finishRunningVoiceLocked()"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:0adbb129bb1a",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "guarded",
+      "call_path": [
+        "ActivityManagerService.shutdown(int)",
+        "LocalService.shuttingDown(boolean,int)",
+        "ActivityTaskSupervisor.shutdownLocked(int)"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:486d11e4798d",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "NO_SECURITY_EFFECT",
+      "status": "not_in_tree"
+    },
+    {
+      "id": "CVE-2023-40094:0974c85332c4",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "unknown",
+      "call_path": [
+        "WindowOrganizerController.finishTransition(IBinder,WindowContainerTransaction)",
+        "Transition.finishTransition(ActionChain)",
+        "DisplayContent.handleCompleteDeferredRemoval()",
+        "DisplayContent.removeImmediately()",
+        "RootWindowContainer.onDisplayRemoved(int)",
+        "DisplayContent.remove()"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:558c67679690",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "not_in_tree"
+    },
+    {
+      "id": "CVE-2023-40094:c99658570773",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "not_in_tree"
+    },
+    {
+      "id": "CVE-2023-40094:adecc7391a5a",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERPROCEDURAL_GUARD",
+      "status": "unknown",
+      "call_path": [
+        "WindowManagerService.registerDisplayWindowListener(IDisplayWindowListener)",
+        "DisplayWindowListenerController.registerListener(IDisplayWindowListener)"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:0f685d99fb28",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "NO_SECURITY_EFFECT",
+      "status": "resolved",
+      "call_path": [
+        "Session.performDrag(IWindow,int,SurfaceControl,int,int,int,float,float,float,float,ClipData)",
+        "DragDropController.performDrag(int,int,IWindow,int,SurfaceControl,int,int,int,float,float,float,float,ClipData)",
+        "IDragDropCallback.registerInputChannel(DragState,Display,InputManagerService,IBinder)",
+        "DragState.register(Display)",
+        "InputInterceptor.InputInterceptor(Display)"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:c532892b6922",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "NO_SECURITY_EFFECT",
+      "status": "unknown",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2023-40094:8de4d59581d6",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "unknown",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2023-40094:94d7080fdbb5",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "resolved",
+      "call_path": [
+        "Session.setInsets(IWindow,int,Rect,Rect,Region)",
+        "WindowManagerService.setInsetsWindow(Session,IWindow,int,Rect,Rect,Region)",
+        "RootWindowContainer.performSurfacePlacement()"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:772d7d28243d",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "resolved",
+      "call_path": [
+        "TaskOrganizerController.createRootTask(DisplayContent,int,IBinder,boolean)",
+        "WindowContainer.setParent(WindowContainer)",
+        "WindowContainer.onDisplayChanged(DisplayContent)",
+        "RootWindowContainer.onDisplayChanged(int)",
+        "RootWindowContainer.clearDisplayInfoCaches(int)",
+        "RootWindowContainer.updateDisplayImePolicyCache()"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:a76ecdaebcfb",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "GUARD_NOT_IN_DICT",
+      "status": "unknown",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2023-40094:0b8e559493d3",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "not_in_tree"
+    },
+    {
+      "id": "CVE-2023-40094:8cd6a867c5e6",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "not_in_tree"
+    },
+    {
+      "id": "CVE-2023-40094:f960e191498d",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "none",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2023-40094:9947533aa529",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "unknown",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2023-40094:e9e4a1b8378c",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "not_in_tree"
+    },
+    {
+      "id": "CVE-2023-40094:06676fb0066d",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "not_in_tree"
+    },
+    {
+      "id": "CVE-2023-40094:6181a42c1109",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "unknown",
+      "call_path": [
+        "ActivityManagerService.showBootMessage(CharSequence,boolean)",
+        "WindowManagerService.showBootMessage(CharSequence,boolean)",
+        "WindowManagerService.performEnableScreen()"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:c897b14619de",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "none",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2023-40094:745f10158a39",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERPROCEDURAL_GUARD",
+      "status": "none",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2023-40094:57dbb27644d1",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "unknown",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2023-40094:978bcee62194",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "DUPLICATE",
+      "status": "unknown",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2023-40094:af7ae89200ca",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "DUPLICATE",
+      "status": "unknown",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2023-40094:6ab153f7cc56",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "not_in_tree"
+    },
+    {
+      "id": "CVE-2023-40094:cc8fcc1d8f19",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "guarded",
+      "call_path": [
+        "new Stub#0.notifyCameraState(CameraSessionStats)",
+        "CameraServiceProxy.updateActivityCount(CameraSessionStats)",
+        "LocalService.addRefreshRateRangeForPackage(String,float,float)"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:dcdc02f378ab",
+      "cve_id": "CVE-2023-40094",
+      "label": "fp",
+      "fp_reason": "INTERNAL_ONLY",
+      "status": "guarded",
+      "call_path": [
+        "new Stub#0.notifyCameraState(CameraSessionStats)",
+        "CameraServiceProxy.updateActivityCount(CameraSessionStats)",
+        "LocalService.removeRefreshRateRangeForPackage(String)"
+      ]
+    },
+    {
+      "id": "CVE-2023-40094:db336d75cea1",
+      "cve_id": "CVE-2023-40094",
+      "label": "hold",
+      "fp_reason": null,
+      "status": "resolved"
+    },
+    {
+      "id": "CVE-2023-40109:4de53ad0de43",
+      "cve_id": "CVE-2023-40109",
+      "label": "tp",
+      "fp_reason": null,
+      "status": "unknown"
+    },
+    {
+      "id": "CVE-2023-40111:fbd3f78cc924",
+      "cve_id": "CVE-2023-40111",
+      "label": "fp",
+      "fp_reason": "SOURCE_NOT_APP",
+      "status": "resolved",
+      "call_path": [
+        "SessionManagerImpl.dispatchMediaKeyEvent(String,boolean,KeyEvent,boolean)",
+        "SessionManagerImpl.dispatchMediaKeyEventLocked(String,int,int,boolean,KeyEvent,boolean)"
+      ]
+    },
+    {
+      "id": "CVE-2024-0037:9d5a26896452",
+      "cve_id": "CVE-2024-0037",
+      "label": "fp",
+      "fp_reason": "INTERPROCEDURAL_GUARD",
+      "status": "unknown",
+      "call_path": []
+    },
+    {
+      "id": "CVE-2024-0037:cdae0b8cce65",
+      "cve_id": "CVE-2024-0037",
+      "label": "fp",
+      "fp_reason": "INTERPROCEDURAL_GUARD",
+      "status": "unknown",
+      "call_path": []
+    }
+  ]
+}
