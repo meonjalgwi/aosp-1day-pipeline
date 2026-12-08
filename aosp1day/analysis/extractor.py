@@ -40,6 +40,8 @@ from .javatypes import TypeHierarchy, is_varargs, select_overload
 ASSERT_APIS = {"checkArgument", "checkState", "checkArgumentNonnegative", "checkArgumentPositive",
                "checkArgumentInRange", "checkArgumentFinite", "checkFlagsArgument", "checkStringNotEmpty",
                "checkCollectionElementsNotNull", "checkArrayElementsNotNull", "checkArgumentIsSupported"}
+# 검증 API 로 인정하는 receiver (이름만 같은 사용자 정의 메서드 제외, #72 리뷰 1). receiver 가 없으면 static import 확인
+ASSERT_RECEIVERS = {"Preconditions", "com.android.internal.util.Preconditions"}
 
 FIX_KINDS = ("GUARD_ADDITION", "PRECONDITION_ADDITION", "API_REPLACEMENT", "OTHER")
 # 패치 유형 -> C 의 T1 템플릿 3종 (perm_guard: Guard 없는 Sink, api_guard: API 앞 검사 누락, api_usage: 위험 API 잔존)
@@ -299,6 +301,8 @@ class Extractor:
         real_guards = [g for g in added_g if not self.gd.is_identity_only(g.type)]
         early = [x for x in add_conds if x.early_exit]
         pre_calls = self._precondition_calls(add_calls, a, index["after"]) if a else []
+        # 검증 호출 뒤에 막을 대상(Target API 후보)이 있어야 사전 조건 (#72 리뷰 2: 이미 실행된 동작은 못 막음)
+        pre_calls = [(x, w) for x, w in pre_calls if self._has_target_after(a, x.line)]
         c["precondition_calls"] = [dict(_call(x), why=why) for x, why in pre_calls]
         if real_guards:
             kind = "GUARD_ADDITION"
@@ -338,7 +342,8 @@ class Extractor:
             if x.used_as not in ("statement", ""):
                 continue
             if x.name in ASSERT_APIS:
-                out.append((x, f"검증 API {x.name}"))
+                if self._is_assert_call(x, caller):
+                    out.append((x, f"검증 API {x.name}"))
                 continue
             if depth <= 0:
                 continue
@@ -351,6 +356,20 @@ class Extractor:
                     out.append((x, f"검증 헬퍼 {h.cls.split('.')[-1]}.{h.name}"))
                     break
         return out
+
+    def _has_target_after(self, a: Method, line: int) -> bool:
+        """line 뒤에 로그·Guard·검증 API 가 아닌 호출이나 객체 생성이 있는가."""
+        return any(x.line > line and not self.gd.is_noise(x) and not self.gd.is_guard_api(x.name)
+                   and x.name not in ASSERT_APIS for x in a.calls() + a.creations())
+
+    @staticmethod
+    def _is_assert_call(x: Call, caller: Method) -> bool:
+        """Preconditions.checkX(...) 이거나, receiver 없이 부르면서 파일에 Preconditions static import 가 있는 경우."""
+        if x.receiver:
+            return x.receiver in ASSERT_RECEIVERS
+        src = caller.source.decode("utf-8", "replace")
+        return bool(re.search(rf"import\s+static\s+com\.android\.internal\.util\.Preconditions\.(?:{x.name}|\*)\s*;",
+                              src))
 
     def _guards(self, m: Method, index: dict[str, list[Method]], depth: int | None = None,
                 seen: frozenset = frozenset()) -> list[GuardHit]:
