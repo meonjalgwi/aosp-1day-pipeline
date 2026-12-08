@@ -202,7 +202,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "low",
    "gt_note": "기존 if(비동적 권한) 안에 return 추가",
-   "blind_id": "B04"
+   "blind_id": "B04",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "3/4 다수결",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-08",
@@ -220,7 +228,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "bind 플래그 추가",
-   "blind_id": "B27"
+   "blind_id": "B27",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-04",
@@ -233,7 +249,15 @@
    "gt_type": "GUARD_ADDITION",
    "gt_confidence": "low",
    "gt_note": "기존 호출자 검사에 대상 userId 전달 (교차 사용자 검사)",
-   "blind_id": "B28"
+   "blind_id": "B28",
+   "label_claude_pre": "GUARD_ADDITION",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "GUARD_ADDITION",
+   "adjudication": "3/4 다수결",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "API_REPLACEMENT"
   },
   {
    "month": "2024-05",
@@ -246,7 +270,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "문자열 자르기",
-   "blind_id": "B14"
+   "blind_id": "B14",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-05",
@@ -259,7 +291,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "로그만 추가",
-   "blind_id": "B30"
+   "blind_id": "B30",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-02",
@@ -273,7 +313,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "자료형 변경(사용자 집합)",
-   "blind_id": "B23"
+   "blind_id": "B23",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "API_REPLACEMENT",
+   "predicted_main_81b75a1": "API_REPLACEMENT"
   },
   {
    "month": "2024-02",
@@ -286,7 +334,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "medium",
    "gt_note": "ActivityOptions 설정·try/finally",
-   "blind_id": "B09"
+   "blind_id": "B09",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-02",
@@ -300,7 +356,15 @@
    "gt_type": "GUARD_ADDITION",
    "gt_confidence": "high",
    "gt_note": "enforceCallingPermission(INJECT_EVENTS)·신뢰 UID 검사 추가",
-   "blind_id": "B25"
+   "blind_id": "B25",
+   "label_claude_pre": "GUARD_ADDITION",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "GUARD_ADDITION",
+   "gt_type_final": "GUARD_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "GUARD_ADDITION",
+   "predicted_main_81b75a1": "GUARD_ADDITION"
   },
   {
    "month": "2024-03",
@@ -313,7 +377,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "high",
    "gt_note": "instant + system 이면 설치 실패 return",
-   "blind_id": "B01"
+   "blind_id": "B01",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   },
   {
    "month": "2024-03",
@@ -326,7 +398,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "세션 타임아웃 예약",
-   "blind_id": "B20"
+   "blind_id": "B20",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-03",
@@ -339,7 +419,15 @@
    "gt_type": "GUARD_ADDITION",
    "gt_confidence": "high",
    "gt_note": "Uri 사용자 경계 검사(resolveCallingUserEnforcingPermissions)",
-   "blind_id": "B18"
+   "blind_id": "B18",
+   "label_claude_pre": "GUARD_ADDITION",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "GUARD_ADDITION",
+   "gt_type_final": "GUARD_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "GUARD_ADDITION",
+   "predicted_main_81b75a1": "GUARD_ADDITION"
   },
   {
    "month": "2024-05",
@@ -355,7 +443,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "medium",
    "gt_note": "Bundle 길이 상한 검사 추가",
-   "blind_id": "B10"
+   "blind_id": "B10",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   },
   {
    "month": "2024-05",
@@ -369,7 +465,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "토스트 큐 순서 변경",
-   "blind_id": "B06"
+   "blind_id": "B06",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-04",
@@ -382,7 +486,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "기존 조건식에 항목 추가",
-   "blind_id": "B26"
+   "blind_id": "B26",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-04",
@@ -396,7 +508,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "medium",
    "gt_note": "유효하지 않은 attribution tag 를 null 로 정리 (중단 아님)",
-   "blind_id": "B38"
+   "blind_id": "B38",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": null,
+   "adjudication": "사람 판단 필요",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-04",
@@ -409,7 +529,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "high",
    "gt_note": "uid 유효할 때만 addPackage (if 감싸기)",
-   "blind_id": "B22"
+   "blind_id": "B22",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-06",
@@ -422,7 +550,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "high",
    "gt_note": "intent filter 없으면 throw",
-   "blind_id": "B37"
+   "blind_id": "B37",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   },
   {
    "month": "2024-06",
@@ -436,7 +572,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "medium",
    "gt_note": "보고 빈도 제한 후 return",
-   "blind_id": "B40"
+   "blind_id": "B40",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "3/4 다수결",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-06",
@@ -449,7 +593,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "high",
    "gt_note": "checkKeyIntent 실패 시 onError return",
-   "blind_id": "B05"
+   "blind_id": "B05",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "3/4 다수결",
+   "predicted": "GUARD_ADDITION",
+   "predicted_main_81b75a1": "GUARD_ADDITION"
   },
   {
    "month": "2024-06",
@@ -462,7 +614,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "high",
    "gt_note": "null 문자 포함 시 throw/return false",
-   "blind_id": "B16"
+   "blind_id": "B16",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   },
   {
    "month": "2024-06",
@@ -475,7 +635,15 @@
    "gt_type": "GUARD_ADDITION",
    "gt_confidence": "high",
    "gt_note": "checkGrantUriPermission 추가",
-   "blind_id": "B07"
+   "blind_id": "B07",
+   "label_claude_pre": "GUARD_ADDITION",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "GUARD_ADDITION",
+   "gt_type_final": "GUARD_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "GUARD_ADDITION",
+   "predicted_main_81b75a1": "GUARD_ADDITION"
   },
   {
    "month": "2024-06",
@@ -488,7 +656,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "제거된 서비스 목록 정리",
-   "blind_id": "B32"
+   "blind_id": "B32",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-06",
@@ -501,7 +677,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "애니메이션 로직 변경",
-   "blind_id": "B02"
+   "blind_id": "B02",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "API_REPLACEMENT",
+   "predicted_main_81b75a1": "API_REPLACEMENT"
   },
   {
    "month": "2024-06",
@@ -515,7 +699,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "사용자 context 사용",
-   "blind_id": "B39"
+   "blind_id": "B39",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-07",
@@ -528,7 +720,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "브로드캐스트 추가",
-   "blind_id": "B12"
+   "blind_id": "B12",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "API_REPLACEMENT",
+   "predicted_main_81b75a1": "API_REPLACEMENT"
   },
   {
    "month": "2024-07",
@@ -542,7 +742,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "medium",
    "gt_note": "읽은 객체 타입 확인 후 add (호출 생략)",
-   "blind_id": "B13"
+   "blind_id": "B13",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-08",
@@ -555,7 +763,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "high",
    "gt_note": "쿼터 초과 시 throw",
-   "blind_id": "B36"
+   "blind_id": "B36",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   },
   {
    "month": "2024-08",
@@ -570,7 +786,15 @@
    "gt_type": "GUARD_ADDITION",
    "gt_confidence": "high",
    "gt_note": "GET_APP_OPS_STATS 권한 확인 추가",
-   "blind_id": "B31"
+   "blind_id": "B31",
+   "label_claude_pre": "GUARD_ADDITION",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "GUARD_ADDITION",
+   "gt_type_final": "GUARD_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "GUARD_ADDITION",
+   "predicted_main_81b75a1": "GUARD_ADDITION"
   },
   {
    "month": "2024-08",
@@ -583,7 +807,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "기준 창 타입으로 비교 (조건 변경)",
-   "blind_id": "B41"
+   "blind_id": "B41",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   },
   {
    "month": "2024-08",
@@ -596,7 +828,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "반환값 변경",
-   "blind_id": "B34"
+   "blind_id": "B34",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-09",
@@ -609,7 +849,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "scheme 문자열 정리",
-   "blind_id": "B19"
+   "blind_id": "B19",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-10",
@@ -622,7 +870,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "high",
    "gt_note": "uri 끝 없으면 throw",
-   "blind_id": "B17"
+   "blind_id": "B17",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   },
   {
    "month": "2024-10",
@@ -635,7 +891,15 @@
    "gt_type": "PRECONDITION_ADDITION",
    "gt_confidence": "medium",
    "gt_note": "검증 함수에 content scheme 거부 조건 추가",
-   "blind_id": "B15"
+   "blind_id": "B15",
+   "label_claude_pre": "PRECONDITION_ADDITION",
+   "label_gemini": "PRECONDITION_ADDITION",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "PRECONDITION_ADDITION",
+   "gt_type_final": "PRECONDITION_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   },
   {
    "month": "2024-11",
@@ -648,7 +912,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "기존 조건식에 항목 추가",
-   "blind_id": "B29"
+   "blind_id": "B29",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "3/4 다수결",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   },
   {
    "month": "2024-11",
@@ -661,7 +933,15 @@
    "gt_type": "GUARD_ADDITION",
    "gt_confidence": "medium",
    "gt_note": "Uri 사용자 경계 검사 후 return false",
-   "blind_id": "B08"
+   "blind_id": "B08",
+   "label_claude_pre": "GUARD_ADDITION",
+   "label_gemini": "GUARD_ADDITION",
+   "label_chatgpt": "GUARD_ADDITION",
+   "label_claude_agent": "GUARD_ADDITION",
+   "gt_type_final": "GUARD_ADDITION",
+   "adjudication": "4명 일치",
+   "predicted": "GUARD_ADDITION",
+   "predicted_main_81b75a1": "GUARD_ADDITION"
   },
   {
    "month": "2024-11",
@@ -676,7 +956,15 @@
    "gt_type": "API_REPLACEMENT",
    "gt_confidence": "medium",
    "gt_note": "개별 accept 를 visitUris 로 교체",
-   "blind_id": "B21"
+   "blind_id": "B21",
+   "label_claude_pre": "API_REPLACEMENT",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "3/4 다수결",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-11",
@@ -689,7 +977,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "로직 분기 변경",
-   "blind_id": "B24"
+   "blind_id": "B24",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-11",
@@ -702,7 +998,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "데이터 정리",
-   "blind_id": "B35"
+   "blind_id": "B35",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-12",
@@ -716,7 +1020,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "콜백 오버라이드 추가",
-   "blind_id": "B03"
+   "blind_id": "B03",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "OTHER",
+   "predicted_main_81b75a1": "OTHER"
   },
   {
    "month": "2024-12",
@@ -729,7 +1041,15 @@
    "gt_type": "OTHER",
    "gt_confidence": "high",
    "gt_note": "기존 조건식에 항목 추가",
-   "blind_id": "B11"
+   "blind_id": "B11",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "PRECONDITION_ADDITION",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "3/4 다수결",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   },
   {
    "month": "2024-12",
@@ -742,7 +1062,33 @@
    "gt_type": "OTHER",
    "gt_confidence": "medium",
    "gt_note": "로직 변경",
-   "blind_id": "B33"
+   "blind_id": "B33",
+   "label_claude_pre": "OTHER",
+   "label_gemini": "OTHER",
+   "label_chatgpt": "OTHER",
+   "label_claude_agent": "OTHER",
+   "gt_type_final": "OTHER",
+   "adjudication": "4명 일치",
+   "predicted": "PRECONDITION_ADDITION",
+   "predicted_main_81b75a1": "PRECONDITION_ADDITION"
   }
- ]
+ ],
+ "labeling": {
+  "labelers": [
+   "Claude(세션, 사전 등록)",
+   "Gemini",
+   "ChatGPT",
+   "Claude(다른 에이전트)"
+  ],
+  "rule": "3/4 이상 일치 → 확정, 아니면 사람 판단",
+  "fleiss_kappa": 0.825
+ },
+ "result": {
+  "decided": 40,
+  "undecided": [
+   "B38"
+  ],
+  "accuracy_frozen_5cb4df5": "26/40",
+  "accuracy_main_81b75a1": "28/40"
+ }
 }
