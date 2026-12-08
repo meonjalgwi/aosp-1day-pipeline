@@ -88,6 +88,8 @@ python scripts/eval_reach.py --aosp-root aosp/frameworks/base
 python scripts/baseline_grep.py --aosp-root aosp/frameworks/base --reach evaluation/reach/result.json
 ```
 - 결과: `evaluation/baseline/result.json`. 1\~2분.
+- 도달성 결과만 다시 쟀으면 AOSP 소스 없이 재계산: `python scripts/baseline_grep.py --grep-from evaluation/baseline/result.json --reach evaluation/reach/result.json`
+- AOSP 소스·후보·도달성 결과의 revision 이 다르면 멈춥니다.
 
 ## 7. 보고서 (M9)
 
@@ -97,6 +99,7 @@ python -m aosp1day report-candidates --candidates examples/output/candidates.jso
 ```
 - 결과: `output/report/report.md`·`report.json`, 공개용은 `report_public.*`
 - 발표·공유에는 **공개용만** 씁니다 (tp·hold 후보의 위치·코드가 빠짐).
+- 후보와 도달성 결과의 revision 이 다르면 멈춥니다 (`--allow-revision-mismatch` 를 주면 보고서에 주의 문구를 넣고 만듦).
 
 ## 8. LLM 후보 순위 (M7, 팀 Claude 구독 사용)
 
