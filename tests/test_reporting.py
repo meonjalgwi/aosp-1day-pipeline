@@ -52,3 +52,21 @@ def test_candidate_reach_fields_win():
     c = next(c for c in rep["candidates"] if c["id"].endswith(":c"))
     assert c["reachability"] == "guarded" and c["call_path"]
     assert "Stub.bar" in reporting.render_markdown(rep)
+
+
+def test_candidate_unknown_keeps_unresolved_reason():
+    doc = json.loads(json.dumps(DOC))
+    doc["candidates"][0].update(reachability="unknown", call_path=[],
+                                filters={"reach": {"unresolved": ["외부 콜백: Foo.handleMessage"]}})
+    rep = reporting.build(doc, labels_doc=LABELS, reach_doc=REACH)          # REACH 는 a 를 resolved 로 말함
+    c = next(c for c in rep["candidates"] if c["id"].endswith(":a"))
+    assert c["reachability"] == "unknown" and c["unresolved"] == ["외부 콜백: Foo.handleMessage"]
+    assert "외부 콜백: Foo.handleMessage" in reporting.render_markdown(rep)
+
+
+def test_revision_mismatch_is_reported():
+    reach = dict(REACH, summary={"aosp_revision": "99b01a65cc4c104933788b3143285ab6bae65827"})
+    assert not reporting.revision_check(DOC, reach)["match"]
+    assert reporting.revision_check(DOC, dict(REACH, summary={"aosp_revision": DOC["aosp_revision"]}))["match"]
+    rep = reporting.build(DOC, labels_doc=LABELS, reach_doc=reach)
+    assert "revision 이 다릅니다" in reporting.render_markdown(rep)

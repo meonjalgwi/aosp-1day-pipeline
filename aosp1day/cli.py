@@ -96,6 +96,8 @@ def build_parser() -> argparse.ArgumentParser:
     rp.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
     rp.add_argument("--out-dir", help="보고서 폴더 (기본: <output-root>/report)")
     rp.add_argument("--public", action="store_true", help="공개용: fp 외 후보의 위치·코드 비공개 (L5)")
+    rp.add_argument("--allow-revision-mismatch", action="store_true",
+                    help="후보와 도달성 결과의 AOSP revision 이 달라도 보고서 생성 (보고서에 주의 표시)")
 
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
@@ -199,9 +201,14 @@ def main(argv: list[str] | None = None) -> int:
         if doc is None:
             print(f"후보 파일이 없습니다: {src}", file=sys.stderr)
             return 2
+        reach_doc = reporting.load_json(args.reach)
+        rc = reporting.revision_check(doc, reach_doc)
+        if not rc["match"] and not args.allow_revision_mismatch:
+            print(f"[report] 중단: 후보({rc['candidates'][:12]})와 도달성 결과({rc['reach'][:12]})의 AOSP revision 이 "
+                  f"다릅니다. 그래도 만들려면 --allow-revision-mismatch", file=sys.stderr)
+            return 2
         rep = reporting.build(doc, labels_doc=reporting.load_json(args.labels or src.parent / "labels.json"),
-                              reach_doc=reporting.load_json(args.reach), patterns_dir=Path(args.patterns),
-                              public=args.public)
+                              reach_doc=reach_doc, patterns_dir=Path(args.patterns), public=args.public)
         for p in reporting.write(rep, Path(args.out_dir) if args.out_dir else output_root / "report"):
             print(f"[report] {p}")
         return 0

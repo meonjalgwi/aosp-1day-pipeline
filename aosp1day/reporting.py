@@ -52,15 +52,26 @@ def patch_evidence(pattern: dict | None) -> dict:
 
 
 def reach_of(c: dict, reach_rows: dict[str, dict]) -> dict:
-    """후보에 M3 필드가 있으면 그것을, 없으면 scripts/eval_reach.py 결과(상태만)를 쓴다."""
-    if c.get("reachability") and c["reachability"] != "unknown" or c.get("call_path"):
-        r = (c.get("filters") or {}).get("reach", {})
+    """후보에 M3 필드(reachability 또는 filters.reach)가 있으면 그것을 쓴다 (unknown 이어도 판단 못 한 이유를 살림).
+    외부 평가 결과(scripts/eval_reach.py, 상태만)는 후보에 M3 필드가 아예 없을 때만 쓴다 (#70 리뷰 1)."""
+    fr = (c.get("filters") or {}).get("reach")
+    if "reachability" in c or fr is not None:
         return {"status": c.get("reachability"), "call_path": c.get("call_path") or [],
-                "present_guards": c.get("present_guards") or [], "unresolved": r.get("unresolved", [])}
+                "present_guards": c.get("present_guards") or [], "unresolved": (fr or {}).get("unresolved", []),
+                "source": "candidate"}
     row = reach_rows.get(c["id"])
     if row:
-        return {"status": row.get("status"), "call_path": [], "present_guards": [], "unresolved": []}
-    return {"status": c.get("reachability"), "call_path": [], "present_guards": [], "unresolved": []}
+        return {"status": row.get("status"), "call_path": [], "present_guards": [], "unresolved": [],
+                "source": "eval_reach"}
+    return {"status": None, "call_path": [], "present_guards": [], "unresolved": [], "source": None}
+
+
+def revision_check(candidates_doc: dict, reach_doc: dict | None) -> dict:
+    """후보와 도달성 결과가 같은 AOSP revision 에서 나왔는지 (#70 리뷰 2)."""
+    cand = candidates_doc.get("aosp_revision", "") or ""
+    reach = ((reach_doc or {}).get("summary") or {}).get("aosp_revision", "") if reach_doc else ""
+    ok = not reach or not cand or cand[:12] == reach[:12]
+    return {"candidates": cand, "reach": reach, "match": ok}
 
 
 def build(candidates_doc: dict, *, labels_doc: dict | None = None, reach_doc: dict | None = None,
@@ -94,7 +105,9 @@ def build(candidates_doc: dict, *, labels_doc: dict | None = None, reach_doc: di
         items.append(item)
 
     rules = candidates_doc.get("rules", [])
+    rev = revision_check(candidates_doc, reach_doc)
     summary = {
+        "revision_check": rev,
         "aosp_revision": candidates_doc.get("aosp_revision", ""),
         "revision_matches": candidates_doc.get("revision_matches"),
         "candidates": len(items),
@@ -119,6 +132,9 @@ def render_markdown(rep: dict) -> str:
             f"- 후보: {s['candidates']}건, 도달성 필터 후 {s['after_reach_filter']}건",
             "- 판정: " + ", ".join(f"{k} {v}" for k, v in sorted(s["labels"].items())),
             "- 도달성: " + ", ".join(f"{k} {v}" for k, v in sorted(s["reachability"].items()))]
+    rc = s.get("revision_check") or {}
+    if rc and not rc.get("match"):
+        out.append(f"- **주의: 후보({rc['candidates'][:12]})와 도달성 결과({rc['reach'][:12]})의 AOSP revision 이 다릅니다.**")
     if s["fp_reasons"]:
         out.append("- 오탐 이유: " + ", ".join(f"{k} {v}" for k, v in sorted(s["fp_reasons"].items(), key=lambda x: -x[1])))
     if s["public"]:
