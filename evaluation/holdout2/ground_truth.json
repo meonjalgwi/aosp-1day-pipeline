@@ -513,8 +513,8 @@
    "label_gemini": "OTHER",
    "label_chatgpt": "PRECONDITION_ADDITION",
    "label_claude_agent": "PRECONDITION_ADDITION",
-   "gt_type_final": null,
-   "adjudication": "사람 판단 필요",
+   "gt_type_final": "OTHER",
+   "adjudication": "2:2 → 사람 판단(나연, 2026-12-08): 요청문 정의상 PRECONDITION 은 검사 후 중단(throw·return·호출 생략). 값을 null 로 바꾸고 계속 진행하므로 OTHER",
    "predicted": "OTHER",
    "predicted_main_81b75a1": "OTHER"
   },
@@ -1084,11 +1084,18 @@
   "fleiss_kappa": 0.825
  },
  "result": {
-  "decided": 40,
-  "undecided": [
-   "B38"
-  ],
-  "accuracy_frozen_5cb4df5": "26/40",
-  "accuracy_main_81b75a1": "28/40"
- }
+  "decided": 41,
+  "undecided": [],
+  "accuracy_frozen_5cb4df5": "27/41",
+  "accuracy_main_81b75a1": "29/41"
+ },
+ "post_hoc_notes": [
+  {
+   "date": "2026-12-08",
+   "from": "Claude(다른 에이전트)",
+   "what": "B38 논의 후 B05 를 GUARD(low), B28 을 GUARD(low), B38 을 OTHER(medium) 로 고치겠다고 제안",
+   "decision": "블라인드 라벨은 제출본 그대로 둠 (논의를 본 뒤 고친 라벨은 블라인드가 아님). B28 은 원래 다수결로 이미 GUARD, B05 는 다수결 PRECONDITION 유지. B38 만 사람 판단으로 확정"
+  }
+ ],
+ "rule_clarification_for_next": "값을 정제(null 로 바꾸기·자르기 등)하고 계속 진행하면 OTHER (다음 요청문부터 판단 규칙에 추가)"
 }
