@@ -1,0 +1,110 @@
+{
+  "summary": {
+    "grep_hits": 735,
+    "scan_candidates": 35,
+    "after_reach": 29,
+    "tp": 1,
+    "hold": 1,
+    "fp": 33,
+    "tp_hold_after_reach": 2,
+    "aosp_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+    "reach_used": true,
+    "precision_upper": {
+      "grep": 0.0027,
+      "scan": 0.0571,
+      "reach": 0.069
+    },
+    "review_reduction": {
+      "scan_vs_grep": 0.9524,
+      "reach_vs_grep": 0.9605
+    }
+  },
+  "rules": [
+    {
+      "cve": "CVE-2023-40105",
+      "template_id": "perm_guard",
+      "key_names": [
+        "agentConnectedForUser"
+      ],
+      "files_in_scope": 3833,
+      "grep_hits": 2,
+      "grep_files": 2,
+      "scan_candidates": 0,
+      "after_reach": 0,
+      "tp": 0,
+      "hold": 0,
+      "fp": 0,
+      "tp_hold_after_reach": 0,
+      "grep_precision_upper": 0.0
+    },
+    {
+      "cve": "CVE-2024-0037",
+      "template_id": "perm_guard",
+      "key_names": [
+        "reapply",
+        "renderSuggestion"
+      ],
+      "files_in_scope": 3833,
+      "grep_hits": 7,
+      "grep_files": 4,
+      "scan_candidates": 2,
+      "after_reach": 2,
+      "tp": 0,
+      "hold": 0,
+      "fp": 2,
+      "tp_hold_after_reach": 0,
+      "grep_precision_upper": 0.0
+    },
+    {
+      "cve": "CVE-2023-40111",
+      "template_id": "api_guard",
+      "key_names": [
+        "create"
+      ],
+      "files_in_scope": 3833,
+      "grep_hits": 642,
+      "grep_files": 275,
+      "scan_candidates": 1,
+      "after_reach": 1,
+      "tp": 0,
+      "hold": 0,
+      "fp": 1,
+      "tp_hold_after_reach": 0,
+      "grep_precision_upper": 0.0
+    },
+    {
+      "cve": "CVE-2023-40109",
+      "template_id": "api_usage",
+      "key_names": [
+        "readParcelableArray"
+      ],
+      "files_in_scope": 7724,
+      "grep_hits": 51,
+      "grep_files": 32,
+      "scan_candidates": 1,
+      "after_reach": 1,
+      "tp": 1,
+      "hold": 0,
+      "fp": 0,
+      "tp_hold_after_reach": 1,
+      "grep_precision_upper": 0.0196
+    },
+    {
+      "cve": "CVE-2023-40094",
+      "template_id": "perm_guard",
+      "key_names": [
+        "forAllDisplays"
+      ],
+      "files_in_scope": 3833,
+      "grep_hits": 33,
+      "grep_files": 14,
+      "scan_candidates": 31,
+      "after_reach": 25,
+      "tp": 0,
+      "hold": 1,
+      "fp": 30,
+      "tp_hold_after_reach": 1,
+      "grep_precision_upper": 0.0303
+    }
+  ]
+}
