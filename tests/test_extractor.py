@@ -253,3 +253,41 @@ def test_call_shape_without_declarations():
     t = Extractor().extract(SOURCES / "CVE-2023-40111", cve_id="CVE-2023-40111")["vuln_pattern"]["target_api"][0]
     assert t["arg_types"] == ["int", "PendingIntent", "String"]
     assert t["overloads"] is None and t["params"] is None and t["varargs"] is None
+
+
+# --- #41 사전 조건 보강: 검증 API·검증 헬퍼·if 로 감싸기 ---------------------------
+
+def test_precondition_by_assert_api(tmp_path):
+    before = "void f(String p) { store(p); }"
+    after = ("void f(String p) { Preconditions.checkArgument(p.length() <= 10, \"long\");"
+             " store(p); }")
+    d, c = _one(tmp_path, before, after)
+    assert c["pattern_type"] == "PRECONDITION_ADDITION"
+    assert c["precondition_calls"][0]["why"].startswith("검증 API")
+    assert d["vuln_pattern"]["precondition"][0]["exit"] == "throw"
+
+
+def test_precondition_by_throwing_helper(tmp_path):
+    before = "String p; void f() { store(p); }"
+    after = ("String p; void f() { enforceValid(); store(p); }"
+             " private void enforceValid() { if (p == null) { throw new IllegalArgumentException(); } }")
+    d, c = _one(tmp_path, before, after)
+    assert c["pattern_type"] == "PRECONDITION_ADDITION"
+    assert "검증 헬퍼" in c["precondition_calls"][0]["why"]
+
+
+def test_helper_that_only_returns_is_not_precondition(tmp_path):
+    before = "boolean b; void f() { store(); }"
+    after = ("boolean b; void f() { cleanup(); store(); }"
+             " private void cleanup() { if (b) { return; } reset(); }")
+    _, c = _one(tmp_path, before, after)
+    assert c["pattern_type"] == "OTHER"
+
+
+def test_precondition_by_wrapping_existing_call(tmp_path):
+    before = "void f() {\n  setAlways(null);\n}"
+    after = "void f() {\n  if (!isSafeMode()) {\n    setAlways(null);\n  }\n}"
+    d, c = _one(tmp_path, before, after)
+    assert c["pattern_type"] == "PRECONDITION_ADDITION"
+    assert c["wrapping_conditions"][0]["text"] == "!isSafeMode()"
+    assert d["vuln_pattern"]["precondition"][0]["exit"] == "wrap"
