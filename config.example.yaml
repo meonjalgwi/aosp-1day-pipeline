@@ -26,8 +26,8 @@ scan:                   # 스캔 대상 고정 revision + 범위 (dataset/aosp_t
   #   - "services/autofill/java/com/android/server/**/*.java"
 
 llm:
-  provider: ""          # 팀 결정 후 기입 (예: anthropic, openai)
-  model: ""
+  provider: claude-cli  # Claude Code CLI(claude -p), 팀 Max 구독 계정 사용·API 키 불필요 | manual (프롬프트 내보내기·답 읽기)
+  model: ""             # 비우면 CLI 기본 모델 (예: sonnet)
   temperature: 0.0
   api_key_env: LLM_API_KEY   # 키 값이 아니라 환경변수 "이름". 키는 export LLM_API_KEY=... 로만 전달
 

@@ -87,6 +87,19 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--allow-revision-mismatch", action="store_true",
                     help="고정 revision 이 아니거나 로컬 수정이 있어도 스캔 (예비 결과. revision_matches=false 로 기록)")
 
+    # M7 후보 우선순위 (규칙 점수 + LLM 질문 분해)
+    rk = sub.add_parser("rank-candidates", help="M7 후보 우선순위: 도달성 점수 + LLM(claude CLI) 질문 분해 -> ranked_candidates.json")
+    rk.add_argument("--candidates", help="후보 파일 (기본: <output-root>/candidates.json)")
+    rk.add_argument("--aosp-root", help="frameworks/base 루트 (기본: config.aosp_root)")
+    rk.add_argument("--reach", help="scripts/eval_reach.py 결과 (후보에 reachability 가 없을 때)")
+    rk.add_argument("--patterns", default="patterns")
+    rk.add_argument("--provider", help="config.llm.provider 덮어쓰기: claude-cli | manual | none")
+    rk.add_argument("--model", help="config.llm.model 덮어쓰기 (예: sonnet, haiku)")
+    rk.add_argument("--labels", help="라벨 파일 (평가용. 프롬프트에는 넣지 않음)")
+    rk.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
+    rk.add_argument("--out", help="출력 (기본: <output-root>/ranked_candidates.json)")
+    rk.add_argument("--limit", type=int, default=0, help="앞에서 N건만 (시험용)")
+
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
     dash.add_argument("--port", type=int, default=8501)
@@ -179,6 +192,42 @@ def main(argv: list[str] | None = None) -> int:
             f"after_other={result.after.other_hits}"
         )
         return 0 if result.status in {"PASS", "WARN"} else 1
+
+    if args.command == "rank-candidates":
+        import json as _json
+        from dataclasses import replace
+        from pathlib import Path
+        from . import prioritize
+        output_root = Path(args.output_root) if args.output_root else config.output_root
+        src = Path(args.candidates) if args.candidates else output_root / "candidates.json"
+        aosp_root = Path(args.aosp_root) if args.aosp_root else config.aosp_root
+        if not src.is_file() or not aosp_root.is_dir():
+            print(f"입력이 없습니다: candidates={src} aosp_root={aosp_root}", file=sys.stderr)
+            return 2
+        cands = _json.loads(src.read_text(encoding="utf-8"))["candidates"]
+        if args.limit:
+            cands = cands[:args.limit]
+        llm_cfg = config.llm
+        if args.provider:
+            llm_cfg = replace(llm_cfg, provider="" if args.provider == "none" else args.provider)
+        if args.model:
+            llm_cfg = replace(llm_cfg, model=args.model)
+        client = prioritize.make_client(llm_cfg, output_root / "llm")
+        reach = {r["id"]: r for r in _json.loads(Path(args.reach).read_text(encoding="utf-8"))["rows"]} \
+            if args.reach else {}
+        ranked = prioritize.rank(cands, root=aosp_root, client=client, patterns_dir=Path(args.patterns),
+                                 reach_rows=reach, log=print)
+        ranked["provider"] = llm_cfg.provider or "none"
+        if args.labels and Path(args.labels).is_file():
+            ranked["evaluation"] = prioritize.evaluate(ranked, _json.loads(Path(args.labels).read_text(encoding="utf-8")))
+            print(f"[rank] 평가: {ranked['evaluation']}")
+        out = Path(args.out) if args.out else output_root / "ranked_candidates.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(ranked, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[rank] LLM 응답 {ranked['llm_used']}/{len(cands)}건, 실패 {len(ranked['llm_errors'])}건 -> {out}")
+        for e in ranked["llm_errors"][:3]:
+            print(f"[rank] 실패 예: {e}", file=sys.stderr)
+        return 0
 
     if args.command == "scan-rules":
         import json as _json
