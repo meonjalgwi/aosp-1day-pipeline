@@ -18,6 +18,9 @@ interface IFoo {
     void mixedB(int x);
     void typed(String s);
     void condExit(int x);
+    void discard(int x);
+    void reversed(int x);
+    void allowThen(int x);
 }
 """
 
@@ -54,6 +57,21 @@ public class FooService {
             }
             sinkCond(x);
         }
+        @Override public void discard(int x) {
+            mContext.checkCallingPermission("android.permission.X");
+            sinkDiscard(x);
+        }
+        @Override public void reversed(int x) {
+            if (mContext.checkCallingPermission("android.permission.X") == PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            sinkRev(x);
+        }
+        @Override public void allowThen(int x) {
+            if (mContext.checkCallingPermission("android.permission.X") == PackageManager.PERMISSION_GRANTED) {
+                sinkAllow(x);
+            }
+        }
     }
     void helper(int x) { sink(x); }
     void helper2(int x) { sink2(x); }
@@ -72,6 +90,9 @@ public class FooService {
     void sinkS() {}
     void sinkI() {}
     void sinkCond(int x) {}
+    void sinkDiscard(int x) {}
+    void sinkRev(int x) {}
+    void sinkAllow(int x) {}
 }
 """
 
@@ -166,3 +187,21 @@ def test_annotate_drop(tree: Path, ra: ReachAnalyzer):
     assert kept[0]["reachability"] == "resolved" and kept[0]["call_path"]
     assert kept[1]["reachability"] == "unknown"
     assert stats["dropped"] == 2
+
+
+def test_discarded_result_is_not_protection(tree: Path, ra: ReachAnalyzer):
+    # returns_result 인 checkCallingPermission 의 반환값을 버림 → 보호 아님 (#65 2차 리뷰)
+    r = ra.analyze(F, "discard", _line(tree, "sinkDiscard(x);"), PERM)
+    assert r.status == "resolved"
+    assert any("반환값 버림" in x for x in r.paths[0][0].other_checks)
+
+
+def test_reversed_condition_is_not_protection(tree: Path, ra: ReachAnalyzer):
+    # 허용(GRANTED)일 때 return → 권한이 없을 때 Sink 실행 → 보호 아님
+    r = ra.analyze(F, "reversed", _line(tree, "sinkRev(x);"), PERM)
+    assert r.status == "resolved"
+    assert any("조건 방향" in x for x in r.paths[0][0].other_checks)
+
+
+def test_allow_condition_with_sink_in_then_is_protection(tree: Path, ra: ReachAnalyzer):
+    assert ra.analyze(F, "allowThen", _line(tree, "sinkAllow(x);"), PERM).status == "guarded"

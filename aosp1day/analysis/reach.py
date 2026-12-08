@@ -262,7 +262,13 @@ class ReachAnalyzer:
           - Guard 사전 유형이 required 와 겹침 (required=None 이면 사전 유형 아무거나, 빈 집합이면 인정 안 함)
           - 이름 근사(enforce*/check*)는 기록만 하고 인정하지 않음
           - 제어 흐름: 검사 호출을 감싼 가장 가까운 블록이 line 을 포함 (다른 분기·람다·내부 클래스면 제외).
-            검사가 if 조건식 안이면, then 쪽이 return/throw 로 끝나거나 line 이 then 블록 안이어야 함
+          - 동작 방식(#58 GuardDictionary.behavior, #65 2차 리뷰)
+            throws: 문장으로 Sink 앞에서 실행되면 인정
+            조건식 안(returns_result·UID 비교): 거부일 때 return/throw 하거나, 허용일 때만 Sink 가 then 안에 있을 때 인정.
+              방향을 모르면 불인정
+            returns_result 를 버리거나 변수에 담기만 함: 불인정
+            sanitizer/returns_value: 인자와 Sink 인자가 연결될 때만 인정
+            unknown·선언 없음: 불인정 (other_checks 에 근거만 기록)
           - 값 검사형(PERMISSION·APP_OPS·CALLER_UID 외)은 검사 인자와 line 의 호출 인자가 같은 변수를 공유해야 함
         """
         ok, other = [], []
@@ -286,8 +292,35 @@ class ReachAnalyzer:
                 other.append(tag + "(유형 불일치)")
                 continue
             node = next((n for n in nodes if n[0] == c.name and n[1] == c.line), None)
-            if node is None or not _dominates(node[2], line):
+            ctx = _guard_ctx(node[2], line, m.source) if node is not None else None
+            if ctx is None:
                 other.append(tag + "(분기 밖)")
+                continue
+            beh = self.guards.behavior(c)
+            mode, effect = beh.get("mode", "unknown"), beh.get("effect", "unknown")
+            if c.in_condition:
+                # 검사 결과로 분기: 거부일 때 빠져나가거나(deny + early exit), 허용일 때만 Sink 를 실행(allow + then 안)
+                d = _direction(ctx["cond"], c.name)
+                if not d:
+                    other.append(tag + "(조건 방향 불명)")
+                    continue
+                if not ((d == "deny" and ctx["early_exit"]) or (d == "allow" and ctx["in_then"])):
+                    other.append(tag + "(조건 방향이 Sink 를 막지 않음)")
+                    continue
+            elif ctx["cond"]:
+                other.append(tag + "(분기 밖)")
+                continue
+            elif effect == "throws":
+                pass                                         # 실패하면 예외: Sink 앞에서 실행되면 보호
+            elif effect == "returns_result":
+                other.append(tag + ("(반환값 버림)" if c.used_as == "statement" else "(결과 변수 추적 안 함)"))
+                continue
+            elif mode == "sanitizer" and effect == "returns_value":
+                if not (_idents(c.args) & link):
+                    other.append(tag + "(정제한 값이 Sink 와 연결 안 됨)")
+                    continue
+            else:
+                other.append(tag + f"(동작 불명 {mode}/{effect})")
                 continue
             if not (hit & ACCESS_TYPES) and not (_idents(c.args) & link):
                 other.append(tag + "(인자 연결 없음)")
@@ -445,32 +478,62 @@ def _invocations(m: Method) -> list[tuple[str, int, object]]:
     return out
 
 
-def _dominates(node, line: int) -> bool:
-    """검사 호출이 line 을 막는가 (근사): 감싼 블록이 line 을 포함하고, 조건식 안이면 early exit 이거나 then 안."""
+def _guard_ctx(node, line: int, src: bytes) -> dict | None:
+    """검사 호출과 line 의 제어 흐름 관계 (근사). 람다·내부 클래스 안이거나 감싼 블록이 line 을 포함하지 않으면 None.
+
+    반환: cond (검사가 들어 있는 if 조건식 원문, 없으면 ""), in_then (line 이 그 if 의 then 안),
+          early_exit (then 이 return/throw/continue/break 로 끝남)
+    """
     cond_if, n = None, node.parent
     while n is not None:
         if n.type in ("lambda_expression", "class_body", "object_creation_expression"):
-            return False
+            return None
         if n.type == "if_statement" and cond_if is None:
             c = n.child_by_field_name("condition")
             if c is not None and c.start_byte <= node.start_byte < c.end_byte:
                 cond_if = n
         if n.type in ("block", "switch_block_statement_group", "constructor_body"):
             if not (n.start_point[0] + 1 <= line <= n.end_point[0] + 1):
-                return False
+                return None
             break
         n = n.parent
     if n is None:
-        return False
-    if cond_if is not None:
-        then = cond_if.child_by_field_name("consequence")
-        if then is None:
-            return False
-        if then.start_point[0] + 1 <= line <= then.end_point[0] + 1:
-            return True
-        last = then.named_children[-1] if then.type == "block" and then.named_children else then
-        return last.type in _EXIT_TYPES
-    return True
+        return None
+    if cond_if is None:
+        return {"cond": "", "in_then": False, "early_exit": False}
+    then = cond_if.child_by_field_name("consequence")
+    c = cond_if.child_by_field_name("condition")
+    last = then.named_children[-1] if then is not None and then.type == "block" and then.named_children else then
+    return {"cond": src[c.start_byte:c.end_byte].decode("utf-8", "replace") if c is not None else "",
+            "in_then": then is not None and then.start_point[0] + 1 <= line <= then.end_point[0] + 1,
+            "early_exit": last is not None and last.type in _EXIT_TYPES}
+
+
+_DENY = re.compile(r"!=\s*(?:\w+\.)*PERMISSION_GRANTED|==\s*(?:\w+\.)*PERMISSION_DENIED|"
+                   r"(?:\w+\.)*PERMISSION_GRANTED\s*!=|(?:\w+\.)*PERMISSION_DENIED\s*==")
+_ALLOW = re.compile(r"==\s*(?:\w+\.)*PERMISSION_GRANTED|!=\s*(?:\w+\.)*PERMISSION_DENIED|"
+                    r"(?:\w+\.)*PERMISSION_GRANTED\s*==|(?:\w+\.)*PERMISSION_DENIED\s*!=")
+
+
+def _direction(cond: str, name: str) -> str:
+    """조건식에서 검사 호출이 든 부분이 '거부일 때 참'(deny)인지 '허용일 때 참'(allow)인지. 모르면 ""."""
+    parts = [x for x in re.split(r"&&|\|\|", cond) if re.search(rf"\b{re.escape(name)}\s*\(", x)]
+    if len(parts) != 1:
+        return ""
+    seg = re.sub(r"\s+", " ", parts[0].strip().strip("()").strip())
+    if _DENY.search(seg):
+        return "deny"
+    if _ALLOW.search(seg):
+        return "allow"
+    if re.search(r"(==|!=|<|>)", seg):
+        # UID 등 값 비교: != 면 '다를 때(=거부) 참', == 면 '같을 때(=허용) 참' 으로 본다
+        if "!=" in seg and "==" not in seg:
+            return "deny"
+        if "==" in seg and "!=" not in seg:
+            return "allow"
+        return ""
+    negated = re.match(rf"^!\s*\(?\s*(?:[\w.]+\.)?{re.escape(name)}\s*\(", seg)
+    return "deny" if negated else ("allow" if re.match(rf"^(?:[\w.]+\.)?{re.escape(name)}\s*\(", seg) else "")
 
 
 def _idents(args: list[str]) -> set[str]:
