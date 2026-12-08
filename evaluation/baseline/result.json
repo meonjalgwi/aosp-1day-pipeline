@@ -6,17 +6,33 @@
     "tp": 1,
     "hold": 1,
     "fp": 33,
+    "tp_after_reach": 1,
     "tp_hold_after_reach": 2,
-    "aosp_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
     "reach_used": true,
-    "precision_upper": {
-      "grep": 0.0027,
-      "scan": 0.0571,
-      "reach": 0.069
+    "metrics": {
+      "grep": {
+        "known_tp_hold_rate": 0.0027,
+        "note": "grep 결과 대부분이 미검토라 Precision 은 정할 수 없음 (미검토에 tp 가 있으면 더 높아짐)"
+      },
+      "scan": {
+        "confirmed_tp_precision": 0.0286,
+        "tp_hold_upper_bound": 0.0571
+      },
+      "reach": {
+        "confirmed_tp_precision": 0.0345,
+        "tp_hold_upper_bound": 0.069
+      }
     },
     "review_reduction": {
       "scan_vs_grep": 0.9524,
       "reach_vs_grep": 0.9605
+    },
+    "aosp_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+    "revisions": {
+      "candidates": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+      "reach": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+      "aosp_root": "",
+      "grep_from": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451"
     }
   },
   "rules": [
@@ -34,8 +50,8 @@
       "tp": 0,
       "hold": 0,
       "fp": 0,
-      "tp_hold_after_reach": 0,
-      "grep_precision_upper": 0.0
+      "tp_after_reach": 0,
+      "tp_hold_after_reach": 0
     },
     {
       "cve": "CVE-2024-0037",
@@ -52,8 +68,8 @@
       "tp": 0,
       "hold": 0,
       "fp": 2,
-      "tp_hold_after_reach": 0,
-      "grep_precision_upper": 0.0
+      "tp_after_reach": 0,
+      "tp_hold_after_reach": 0
     },
     {
       "cve": "CVE-2023-40111",
@@ -69,8 +85,8 @@
       "tp": 0,
       "hold": 0,
       "fp": 1,
-      "tp_hold_after_reach": 0,
-      "grep_precision_upper": 0.0
+      "tp_after_reach": 0,
+      "tp_hold_after_reach": 0
     },
     {
       "cve": "CVE-2023-40109",
@@ -86,8 +102,8 @@
       "tp": 1,
       "hold": 0,
       "fp": 0,
-      "tp_hold_after_reach": 1,
-      "grep_precision_upper": 0.0196
+      "tp_after_reach": 1,
+      "tp_hold_after_reach": 1
     },
     {
       "cve": "CVE-2023-40094",
@@ -103,8 +119,8 @@
       "tp": 0,
       "hold": 1,
       "fp": 30,
-      "tp_hold_after_reach": 1,
-      "grep_precision_upper": 0.0303
+      "tp_after_reach": 0,
+      "tp_hold_after_reach": 1
     }
   ]
 }

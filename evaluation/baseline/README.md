@@ -8,8 +8,10 @@
 ## 측정 조건
 - 대상: android17-qpr2-release@008444ab4b0b (고정 revision)
 - 라벨: `examples/output/labels.json` (도구 후보 35건에만 있음)
-- grep 결과 중 도구가 고르지 않은 곳은 라벨이 없어 "미검토"입니다. 그래서 Precision 은 상한값입니다 (미검토에 다른 tp 가 없다고 볼 때).
+- grep 결과 중 도구가 고르지 않은 곳은 라벨이 없어 "미검토"입니다. 그래서 grep 쪽은 Precision 대신 "확인된 tp·hold 비율"만 적습니다.
 - 실행: `python scripts/baseline_grep.py --aosp-root <android17 frameworks/base> --reach <eval_reach 결과>`
+- 도달성 결과만 바뀌었을 때: `python scripts/baseline_grep.py --grep-from evaluation/baseline/result.json --reach <새 eval_reach 결과>` (AOSP 소스 없이 재계산)
+- AOSP 소스·후보·도달성 결과의 revision 이 서로 다르면 멈춥니다.
 
 ## 결과
 
@@ -26,9 +28,13 @@
 |---|---|---|---|
 | 검토할 위치 | 735 | 35 | 29 |
 | 알려진 tp·hold 포함 | 2 | 2 | 2 |
-| Precision 상한 | 0.27% | 5.7% | 6.9% |
+| 확인된 tp·hold 비율 (grep) | 0.27% | - | - |
+| 확정 tp Precision | 정할 수 없음 | 2.9% (1/35) | 3.4% (1/29) |
+| tp·hold 포함 상한 | 정할 수 없음 | 5.7% (2/35) | 6.9% (2/29) |
 | grep 대비 검토 부담 감소 | - | 95.2% | 96.1% |
 
+- grep 결과는 대부분 라벨이 없어서 Precision 을 정할 수 없습니다. 0.27% 는 지금까지 확인된 tp·hold 의 비율이고, 미검토 위치에서 tp 가 더 나오면 올라갑니다 (#71 리뷰).
+- 스캔·도달성 후 후보는 모두 라벨이 있어 확정 tp 기준 Precision 과 hold 를 포함한 상한을 나눠 적습니다.
 - 검토할 위치가 735곳에서 29곳으로 줄었고, 알려진 tp·hold 2건은 모든 단계에 남았습니다.
 - 감소의 대부분은 범용 이름(`create` 642곳, `readParcelableArray` 51곳)에서 나옵니다. 규칙이 Guard·조건·인자 형태까지 보기 때문입니다.
 - CVE-2023-40094 는 grep 33곳에 스캔 후보 31건으로 거의 줄지 않았습니다. `forAllDisplays` 호출 대부분이 권한 검사 없는 시스템 내부 코드라 규칙에 그대로 걸리기 때문이며, 도달성 필터가 여기서 6건을 더 뺐습니다.

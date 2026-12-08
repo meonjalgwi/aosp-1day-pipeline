@@ -38,57 +38,91 @@ def grep_hits(root: Path, files: list[str], names: list[str]) -> list[tuple[str,
     return out
 
 
+def rate(n, d):
+    return round(n / d, 4) if d else None
+
+
+def summarize(rows: list[dict], reach_used: bool) -> dict:
+    """지표 (#71 리뷰): grep 은 라벨이 없는 곳이 많아 Precision 을 정할 수 없으므로 '확인된 tp·hold 비율'만,
+    스캔·도달성 후는 모든 후보에 라벨이 있으므로 확정 tp Precision 과 hold 를 포함한 상한을 따로 쓴다."""
+    tot = {k: sum(r[k] or 0 for r in rows) for k in ("grep_hits", "scan_candidates", "after_reach", "tp", "hold", "fp",
+                                                       "tp_after_reach", "tp_hold_after_reach")}
+    known = tot["tp"] + tot["hold"]
+    return dict(tot, reach_used=reach_used, metrics={
+        "grep": {"known_tp_hold_rate": rate(known, tot["grep_hits"]),
+                 "note": "grep 결과 대부분이 미검토라 Precision 은 정할 수 없음 (미검토에 tp 가 있으면 더 높아짐)"},
+        "scan": {"confirmed_tp_precision": rate(tot["tp"], tot["scan_candidates"]),
+                 "tp_hold_upper_bound": rate(known, tot["scan_candidates"])},
+        "reach": {"confirmed_tp_precision": rate(tot["tp_after_reach"], tot["after_reach"]),
+                  "tp_hold_upper_bound": rate(tot["tp_hold_after_reach"], tot["after_reach"])} if reach_used else None,
+    }, review_reduction={"scan_vs_grep": rate(tot["grep_hits"] - tot["scan_candidates"], tot["grep_hits"]),
+                         "reach_vs_grep": rate(tot["grep_hits"] - tot["after_reach"], tot["grep_hits"])
+                         if reach_used else None})
+
+
+def git_head(root: Path) -> str:
+    return subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--aosp-root", required=True)
+    ap.add_argument("--aosp-root", help="frameworks/base (grep 을 새로 할 때 필요)")
+    ap.add_argument("--grep-from", help="이전 결과 JSON 의 grep 수를 다시 씀 (AOSP 소스 없이 도달성 결과만 바꿔 재계산)")
     ap.add_argument("--candidates", default=str(ROOT / "examples/output/candidates.json"))
     ap.add_argument("--labels", default=str(ROOT / "examples/output/labels.json"))
     ap.add_argument("--reach", default=str(ROOT / "evaluation/reach/result.json"),
                     help="scripts/eval_reach.py 결과 (없으면 도달성 단계 생략)")
     ap.add_argument("--out", default=str(ROOT / "evaluation/baseline/result.json"))
     a = ap.parse_args()
-    root = Path(a.aosp_root)
+    if not a.aosp_root and not a.grep_from:
+        ap.error("--aosp-root 또는 --grep-from 이 필요합니다")
     doc = json.loads(Path(a.candidates).read_text(encoding="utf-8"))
     cands = doc["candidates"]
     labels = json.loads(Path(a.labels).read_text(encoding="utf-8"))["labels"]
     reach_p = Path(a.reach)
-    reach = {r["id"]: r["status"] for r in json.loads(reach_p.read_text(encoding="utf-8"))["rows"]} \
-        if reach_p.is_file() else {}
+    reach_doc = json.loads(reach_p.read_text(encoding="utf-8")) if reach_p.is_file() else None
+    reach = {r["id"]: r["status"] for r in reach_doc["rows"]} if reach_doc else {}
+    prev = {r["cve"]: r for r in json.loads(Path(a.grep_from).read_text(encoding="utf-8"))["rules"]} \
+        if a.grep_from else {}
+    root = Path(a.aosp_root) if a.aosp_root else None
+
+    # revision 확인 (#71 리뷰): AOSP 소스·후보·도달성 결과가 같은 revision 이어야 비교가 성립
+    revs = {"candidates": doc.get("aosp_revision", ""),
+            "reach": (reach_doc or {}).get("summary", {}).get("aosp_revision", ""),
+            "aosp_root": git_head(root) if root else "",
+            "grep_from": json.loads(Path(a.grep_from).read_text(encoding="utf-8"))["summary"].get("aosp_revision", "")
+            if a.grep_from else ""}
+    short = {k: v[:12] for k, v in revs.items() if v}
+    if len(set(short.values())) > 1:
+        print(f"중단: 입력의 AOSP revision 이 다릅니다 {short}", file=sys.stderr)
+        return 2
 
     rows = []
     for rule in doc["rules"]:
         cve = rule["cve"]
-        files = scan_files(root, rule["scan_paths"])
-        hits = grep_hits(root, files, rule["key_names"])
+        if root:
+            files = scan_files(root, rule["scan_paths"])
+            hits = grep_hits(root, files, rule["key_names"])
+            n_files, n_hits, n_hit_files = len(files), len(hits), len({f for f, _ in hits})
+        else:
+            p = prev[cve]
+            n_files, n_hits, n_hit_files = p["files_in_scope"], p["grep_hits"], p["grep_files"]
         mine = [c for c in cands if c["cve_id"] == cve]
         kept = [c for c in mine if reach.get(c["id"]) not in DROP_STATUSES] if reach else mine
         def lab(cs, x): return sum(labels.get(c["id"], {}).get("label") == x for c in cs)
-        known = lab(mine, "tp") + lab(mine, "hold")
         rows.append({
             "cve": cve, "template_id": rule["template_id"], "key_names": rule["key_names"],
-            "files_in_scope": len(files), "grep_hits": len(hits), "grep_files": len({f for f, _ in hits}),
+            "files_in_scope": n_files, "grep_hits": n_hits, "grep_files": n_hit_files,
             "scan_candidates": len(mine), "after_reach": len(kept) if reach else None,
             "tp": lab(mine, "tp"), "hold": lab(mine, "hold"), "fp": lab(mine, "fp"),
+            "tp_after_reach": lab(kept, "tp") if reach else None,
             "tp_hold_after_reach": (lab(kept, "tp") + lab(kept, "hold")) if reach else None,
-            "grep_precision_upper": round(known / len(hits), 4) if hits else None,
         })
-        print(f"{cve} {rule['template_id']:10} grep {len(hits):5} -> scan {len(mine):3} -> reach {rows[-1]['after_reach']}",
+        print(f"{cve} {rule['template_id']:10} grep {n_hits:5} -> scan {len(mine):3} -> reach {rows[-1]['after_reach']}",
               flush=True)
 
-    tot = {k: sum(r[k] or 0 for r in rows) for k in ("grep_hits", "scan_candidates", "after_reach", "tp", "hold", "fp",
-                                                       "tp_hold_after_reach")}
-    known = tot["tp"] + tot["hold"]
-    summary = dict(tot, aosp_revision=subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
-                                                    capture_output=True, text=True).stdout.strip(),
-                   reach_used=bool(reach),
-                   precision_upper={"grep": round(known / tot["grep_hits"], 4) if tot["grep_hits"] else None,
-                                    "scan": round(known / tot["scan_candidates"], 4) if tot["scan_candidates"] else None,
-                                    "reach": round(tot["tp_hold_after_reach"] / tot["after_reach"], 4)
-                                    if reach and tot["after_reach"] else None},
-                   review_reduction={"scan_vs_grep": round(1 - tot["scan_candidates"] / tot["grep_hits"], 4)
-                                     if tot["grep_hits"] else None,
-                                     "reach_vs_grep": round(1 - tot["after_reach"] / tot["grep_hits"], 4)
-                                     if reach and tot["grep_hits"] else None})
+    summary = dict(summarize(rows, bool(reach)), aosp_revision=next(iter(revs[k] for k in revs if revs[k]), ""),
+                   revisions=revs)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps({"summary": summary, "rules": rows}, ensure_ascii=False, indent=2),
                            encoding="utf-8")
