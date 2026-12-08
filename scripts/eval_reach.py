@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from aosp1day.analysis.reach import DROP_STATUSES, ReachAnalyzer  # noqa: E402
+from aosp1day.analysis.reach import DROP_STATUSES, ReachAnalyzer, required_guards  # noqa: E402
 
 
 def main() -> int:
@@ -44,8 +44,9 @@ def main() -> int:
             api = c.get("api", "").split(".")[-1].split("(")[0]
             ln = next((i + 1 for i in range(m.start_line - 1, m.end_line) if api and api + "(" in lines[i]),
                       m.end_line - 1)
-            r = ra.analyze(c["file"], m.signature, ln).to_dict()
+            r = ra.analyze(c["file"], m.signature, ln, required_guards(c)).to_dict()
             row["status"] = r["status"]
+            row["paths"] = {k: r[k] for k in ("open_paths", "entry_guarded_paths", "guard_stopped_paths")}
             if row["label"] == "fp":
                 row["call_path"] = [f"{h['cls'].split('.')[-1]}.{h['method']}" for h in r["call_path"]]
         rows.append(row)

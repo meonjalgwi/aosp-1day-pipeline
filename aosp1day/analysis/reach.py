@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .guards import GuardDictionary
-from .java_ast import Method, parse_methods
+from .java_ast import _EXIT_TYPES, Call, Method, _simple_type, parse_methods
 from .javatypes import TypeHierarchy
 
 _AIDL_IFACE = re.compile(r"\binterface\s+(I\w+)\s*\{")
@@ -56,28 +56,32 @@ class Hop:
     cls: str
     method: str
     line: int                  # 이 메서드 안에서 다음 hop 을 부르는 줄 (후보 자신은 Sink 줄)
-    guards: list[str] = field(default_factory=list)
+    guards: list[str] = field(default_factory=list)          # 이 후보에 필요한 유형이고 Sink(다음 hop) 를 실제로 막는 검사
+    other_checks: list[str] = field(default_factory=list)    # 있지만 보호로 인정하지 않은 검사 (유형 불일치·분기 밖·이름 근사 등)
 
 
 @dataclass
 class Reach:
     status: str                                   # resolved | guarded | none | unknown
     paths: list[list[Hop]] = field(default_factory=list)   # 진입점 → 후보 순
-    guarded_paths: int = 0
-    open_paths: int = 0
+    open_paths: int = 0              # Binder 진입점까지 갔고 보호 검사 없음
+    entry_guarded_paths: int = 0     # Binder 진입점까지 갔고 중간에 보호 검사 있음
+    guard_stopped_paths: int = 0     # 진입점에 닿기 전에 보호 검사를 만나 탐색을 멈춤 (진입점 미확인)
     unresolved: list[str] = field(default_factory=list)
     visited: int = 0
     note: str = ""
 
     def to_dict(self) -> dict:
         def hop(h: Hop) -> dict:
-            return {"file": h.file, "cls": h.cls, "method": h.method, "line": h.line, "guards": h.guards}
+            return {"file": h.file, "cls": h.cls, "method": h.method, "line": h.line, "guards": h.guards,
+                    "other_checks": h.other_checks}
         open_ = [p for p in self.paths if not any(h.guards for h in p)]
         best = (open_ or self.paths or [[]])[0]
         return {"status": self.status, "call_path": [hop(h) for h in best],
                 "present_guards": sorted({g for p in self.paths for h in p for g in h.guards}),
-                "entry_paths": len(self.paths), "guarded_paths": self.guarded_paths,
-                "open_paths": self.open_paths, "unresolved": self.unresolved[:10],
+                "entry_paths": self.open_paths + self.entry_guarded_paths,
+                "open_paths": self.open_paths, "entry_guarded_paths": self.entry_guarded_paths,
+                "guard_stopped_paths": self.guard_stopped_paths, "unresolved": self.unresolved[:10],
                 "visited": self.visited, "note": self.note}
 
 
@@ -87,6 +91,7 @@ class AidlIndex:
     def __init__(self, root: Path, globs: list[str]) -> None:
         self.methods: dict[str, set[str]] = {}
         self.arity: dict[tuple[str, str], set[int]] = {}
+        self.sigs: dict[tuple[str, str], set[tuple[str, ...]]] = {}
         for g in globs:
             for p in root.glob(g):
                 try:
@@ -106,11 +111,49 @@ class AidlIndex:
                             break
                     for x in _AIDL_METHOD.finditer(body[:end]):
                         self.methods.setdefault(m.group(1), set()).add(x.group(1))
-                        args = _aidl_args(body[x.end():end])
-                        self.arity.setdefault((m.group(1), x.group(1)), set()).add(args)
+                        types = _aidl_param_types(body[x.end():end])
+                        self.arity.setdefault((m.group(1), x.group(1)), set()).add(len(types))
+                        self.sigs.setdefault((m.group(1), x.group(1)), set()).add(types)
 
     def has(self, iface: str, name: str, argc: int) -> bool:
         return name in self.methods.get(iface, ()) and argc in self.arity.get((iface, name), {argc})
+
+
+def norm_type(t: str) -> str:
+    """AIDL·Java 파라미터 타입을 비교용으로 정규화: 방향·어노테이션·final·제네릭·패키지 제거."""
+    t = re.sub(r"@[\w.]+(\([^)]*\))?\s*", "", t)
+    t = re.sub(r"\b(?:in|out|inout|final)\s+", "", t.strip())
+    while re.search(r"<[^<>]*>", t):
+        t = re.sub(r"<[^<>]*>", "", t)
+    t = t.replace(" ", "")
+    arr = t.count("[]") + (3 if t.endswith("...") else 0)
+    base = t.replace("[]", "").replace("...", "").split(".")[-1]
+    return base + "[]" * (1 if arr else 0)
+
+
+def _aidl_param_types(rest: str) -> tuple[str, ...]:
+    """'(' 바로 뒤부터 짝 맞는 ')' 까지 최상위 쉼표로 나눈 파라미터 타입."""
+    depth, buf, parts = 1, [], []
+    for ch in rest:
+        if ch in "(<[":
+            depth += 1
+        elif ch in ")>]":
+            depth -= 1
+            if depth == 0:
+                break
+        if ch == "," and depth == 1:
+            parts.append("".join(buf)); buf = []
+            continue
+        buf.append(ch)
+    parts.append("".join(buf))
+    out = []
+    for prm in (x.strip() for x in parts):
+        if not prm:
+            continue
+        prm = re.sub(r"@[\w.]+(\([^)]*\))?\s*", "", prm).strip()
+        toks = prm.rsplit(None, 1)           # "in Map<K, V> name" → 타입, 이름
+        out.append(norm_type(toks[0] if len(toks) == 2 else prm))
+    return tuple(out)
 
 
 def _aidl_args(rest: str) -> int:
@@ -198,23 +241,59 @@ class ReachAnalyzer:
             return False, ""
         iface = stub.group(1)
         if iface in self.aidl.methods:
-            return self.aidl.has(iface, m.name, len(m.params)), f"{iface}.aidl"
+            if not self.aidl.has(iface, m.name, len(m.params)):
+                return False, f"{iface}.aidl"
+            # 이름·인자 수가 같은 오버로드가 여럿이면 타입으로 고른다. 타입이 정확히 맞는 형제가 따로 있을 때만 제외
+            want = self.aidl.sigs.get((iface, m.name), set())
+            mine = tuple(norm_type(t) for t, _ in m.params)
+            if mine not in want:
+                sib = [x for x in self.methods(self.root / m.file) if x is not m and x.cls == m.cls
+                       and x.name == m.name and tuple(norm_type(t) for t, _ in x.params) in want]
+                if sib:
+                    return False, f"{iface}.aidl (타입이 맞는 다른 오버로드 있음)"
+            return True, f"{iface}.aidl"
         return ("@Override" in _modifiers(m) and m.name not in SHELL_DUMP), f"{iface}.Stub(aidl 없음)"
 
     # ---- Guard ----
-    def guards_before(self, m: Method, line: int) -> list[str]:
-        out = []
+    def guards_before(self, m: Method, line: int, required: set[str] | None = None) -> tuple[list[str], list[str]]:
+        """(보호로 인정한 검사, 인정하지 않은 검사). line 은 Sink 또는 다음 hop 을 부르는 줄.
+
+        보호로 인정하는 조건 (#65 리뷰)
+          - Guard 사전 유형이 required 와 겹침 (required=None 이면 사전 유형 아무거나, 빈 집합이면 인정 안 함)
+          - 이름 근사(enforce*/check*)는 기록만 하고 인정하지 않음
+          - 제어 흐름: 검사 호출을 감싼 가장 가까운 블록이 line 을 포함 (다른 분기·람다·내부 클래스면 제외).
+            검사가 if 조건식 안이면, then 쪽이 return/throw 로 끝나거나 line 이 then 블록 안이어야 함
+          - 값 검사형(PERMISSION·APP_OPS·CALLER_UID 외)은 검사 인자와 line 의 호출 인자가 같은 변수를 공유해야 함
+        """
+        ok, other = [], []
         if _ENFORCE_ANN.search(_modifiers(m)):
-            out.append("@EnforcePermission")
+            (ok if required is None or "PERMISSION" in required else other).append("@EnforcePermission")
+        nodes = _invocations(m)
+        link = _idents_at(m, line)
         for c in m.calls():
             if c.line >= line:
                 continue
-            types = [t for t in self.guards.match(c) if not self.guards.is_identity_only(t)]
-            if types and not self.guards.is_noise(c):
-                out.append(f"{c.name}:{'/'.join(sorted(types))}@{c.line}")
-            elif not types and _GUARD_NAME.match(c.name):
-                out.append(f"{c.name}:이름근사@{c.line}")
-        return out
+            types = {t for t in self.guards.match(c) if not self.guards.is_identity_only(t)}
+            if types and self.guards.is_noise(c):
+                continue
+            if not types:
+                if _GUARD_NAME.match(c.name):
+                    other.append(f"{c.name}:이름근사@{c.line}")
+                continue
+            tag = f"{c.name}:{'/'.join(sorted(types))}@{c.line}"
+            hit = types if required is None else types & required
+            if not hit:
+                other.append(tag + "(유형 불일치)")
+                continue
+            node = next((n for n in nodes if n[0] == c.name and n[1] == c.line), None)
+            if node is None or not _dominates(node[2], line):
+                other.append(tag + "(분기 밖)")
+                continue
+            if not (hit & ACCESS_TYPES) and not (_idents(c.args) & link):
+                other.append(tag + "(인자 연결 없음)")
+                continue
+            ok.append(tag)
+        return ok, other
 
     # ---- 호출자 ----
     def _receiver_ok(self, recv_type: str, target_cls: str) -> bool:
@@ -274,13 +353,14 @@ class ReachAnalyzer:
         return out, unresolved
 
     # ---- 탐색 ----
-    def analyze(self, file: str, method_key: str, sink_line: int) -> Reach:
+    def analyze(self, file: str, method_key: str, sink_line: int, required: set[str] | None = None) -> Reach:
+        """required: 이 후보를 막는 Guard 유형 (규칙의 missing_check). None 이면 사전 유형 아무거나."""
         p = self.root / file
         target = next((m for m in self.methods(p) if m.start_line <= sink_line <= m.end_line
                        and (m.signature == method_key or m.name == method_key.split("(")[0])), None)
         if target is None:
             return Reach("unknown", note="후보 메서드를 트리에서 찾지 못함")
-        start = Hop(target.file, target.cls, target.signature, sink_line, self.guards_before(target, sink_line))
+        start = Hop(target.file, target.cls, target.signature, sink_line, *self.guards_before(target, sink_line, required))
         q: deque[tuple[Method, list[Hop], int]] = deque([(target, [start], 0)])
         seen: set[tuple[str, int]] = {(target.file, target.start_line)}
         res = Reach("none")
@@ -291,10 +371,9 @@ class ReachAnalyzer:
             is_entry, why = self.entry_info(m)
             if is_entry:
                 route = list(reversed(path))
-                route[0].guards = route[0].guards or self.guards_before(m, path[-1].line)
                 res.paths.append(route)
                 if any(h.guards for h in route):
-                    res.guarded_paths += 1
+                    res.entry_guarded_paths += 1
                 else:
                     res.open_paths += 1
                 continue
@@ -325,11 +404,15 @@ class ReachAnalyzer:
                     continue
                 seen.add(key)
                 res.visited += 1
-                hop = Hop(caller.file, caller.cls, caller.signature, line, self.guards_before(caller, line))
+                hop = Hop(caller.file, caller.cls, caller.signature, line, *self.guards_before(caller, line, required))
                 if hop.guards:
-                    # 이 호출자에서 이미 막힘: 위로 더 갈 필요 없이 guarded 경로로 기록
+                    # 이 호출자에서 이미 막힘: 진입점까지는 확인하지 않고 guard_stopped 로 따로 기록
+                    is_entry, _ = self.entry_info(caller)
                     res.paths.append(list(reversed(path + [hop])))
-                    res.guarded_paths += 1
+                    if is_entry:
+                        res.entry_guarded_paths += 1
+                    else:
+                        res.guard_stopped_paths += 1
                     continue
                 q.append((caller, path + [hop], depth + 1))
         res.paths.sort(key=lambda r: (any(h.guards for h in r), len(r)))
@@ -337,14 +420,81 @@ class ReachAnalyzer:
             res.status = "resolved"
         elif res.unresolved or dead_end_unknown:
             res.status = "unknown"
-        elif res.guarded_paths:
+        elif res.entry_guarded_paths or res.guard_stopped_paths:
             res.status = "guarded"
         else:
             res.status = "none"
         return res
 
 
+# 호출자 신원만으로 판정하는 검사: Sink 인자와 연결될 필요 없음
+ACCESS_TYPES = {"PERMISSION", "APP_OPS", "CALLER_UID"}
+_NOT_IDENT = {"this", "null", "true", "false", "new", "mContext", "getContext", "Binder", "UserHandle",
+              "Manifest", "permission", "android", "PackageManager", "PERMISSION_GRANTED", "TAG"}
+
+
+def _invocations(m: Method) -> list[tuple[str, int, object]]:
+    out, stack = [], [m.node]
+    while stack:
+        n = stack.pop()
+        if n.type == "method_invocation":
+            nm = n.child_by_field_name("name")
+            if nm is not None:
+                out.append((m.source[nm.start_byte:nm.end_byte].decode("utf-8", "replace"), n.start_point[0] + 1, n))
+        stack.extend(n.children)
+    return out
+
+
+def _dominates(node, line: int) -> bool:
+    """검사 호출이 line 을 막는가 (근사): 감싼 블록이 line 을 포함하고, 조건식 안이면 early exit 이거나 then 안."""
+    cond_if, n = None, node.parent
+    while n is not None:
+        if n.type in ("lambda_expression", "class_body", "object_creation_expression"):
+            return False
+        if n.type == "if_statement" and cond_if is None:
+            c = n.child_by_field_name("condition")
+            if c is not None and c.start_byte <= node.start_byte < c.end_byte:
+                cond_if = n
+        if n.type in ("block", "switch_block_statement_group", "constructor_body"):
+            if not (n.start_point[0] + 1 <= line <= n.end_point[0] + 1):
+                return False
+            break
+        n = n.parent
+    if n is None:
+        return False
+    if cond_if is not None:
+        then = cond_if.child_by_field_name("consequence")
+        if then is None:
+            return False
+        if then.start_point[0] + 1 <= line <= then.end_point[0] + 1:
+            return True
+        last = then.named_children[-1] if then.type == "block" and then.named_children else then
+        return last.type in _EXIT_TYPES
+    return True
+
+
+def _idents(args: list[str]) -> set[str]:
+    out = set()
+    for a in args:
+        out |= {x for x in re.findall(r"\b[A-Za-z_]\w*\b", a) if x not in _NOT_IDENT and not x.isupper()}
+    return out
+
+
+def _idents_at(m: Method, line: int) -> set[str]:
+    return _idents([a for c in m.calls() if c.line == line for a in c.args]) | \
+        _idents([a for c in m.creations() if c.line == line for a in c.args])
+
+
 DROP_STATUSES = ("none", "guarded")
+
+
+def required_guards(c: dict) -> set[str]:
+    """후보를 막는 Guard 유형. perm_guard 규칙의 missing_check.guard_types. 그 밖(사전 조건·API 교체)은 빈 집합:
+    권한 검사가 있어도 그 후보를 막는 것으로 보지 않는다."""
+    mc = c.get("missing_check") or {}
+    if isinstance(mc, dict) and mc.get("kind") == "guard":
+        return set(mc.get("guard_types") or [])
+    return set()
 
 
 def annotate(candidates: list[dict], analyzer: "ReachAnalyzer", *, drop: bool = False,
@@ -356,14 +506,15 @@ def annotate(candidates: list[dict], analyzer: "ReachAnalyzer", *, drop: bool = 
     """
     kept, stats = [], {"resolved": 0, "guarded": 0, "none": 0, "unknown": 0, "dropped": 0}
     for c in candidates:
-        r = analyzer.analyze(c["file"], c.get("method", ""), int(c.get("line") or 0)).to_dict()
+        r = analyzer.analyze(c["file"], c.get("method", ""), int(c.get("line") or 0),
+                             required=required_guards(c)).to_dict()
         c = dict(c)
         c["reachability"] = r["status"]
         c["call_path"] = r["call_path"]
         c["present_guards"] = r["present_guards"]
         c.setdefault("filters", {})
-        c["filters"] = dict(c["filters"], reach={k: r[k] for k in ("entry_paths", "guarded_paths", "open_paths",
-                                                                   "unresolved", "visited", "note")})
+        c["filters"] = dict(c["filters"], reach={k: r[k] for k in (
+            "entry_paths", "open_paths", "entry_guarded_paths", "guard_stopped_paths", "unresolved", "visited", "note")})
         stats[r["status"]] = stats.get(r["status"], 0) + 1
         if log:
             log(f"[reach] {c.get('cve_id', '')} {c.get('cls', '')}.{c.get('method', '')} -> {r['status']}")

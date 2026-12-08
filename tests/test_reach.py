@@ -12,6 +12,12 @@ interface IFoo {
     void openCall(int x);
     void guardedCall(int x);
     oneway void pair(in Map<String, int> a, int b);
+    void otherPerm(int userId);
+    void branch(boolean b);
+    void mixedA(int x);
+    void mixedB(int x);
+    void typed(String s);
+    void condExit(int x);
 }
 """
 
@@ -24,17 +30,53 @@ public class FooService {
             helper2(x);
         }
         public void openCall(int x, int y) { internal(); }
+        @Override public void otherPerm(int userId) {
+            mContext.enforceCallingPermission("android.permission.X", "otherPerm");
+            sinkUser(userId);
+        }
+        @Override public void branch(boolean b) {
+            if (b) {
+                mContext.enforceCallingPermission("android.permission.X", "branch");
+            } else {
+                sinkBranch();
+            }
+        }
+        @Override public void mixedA(int x) {
+            mContext.enforceCallingPermission("android.permission.X", "mixedA");
+            shared(x);
+        }
+        @Override public void mixedB(int x) { shared(x); }
+        @Override public void typed(String s) { viaString(); }
+        public void typed(int s) { viaInt(); }
+        @Override public void condExit(int x) {
+            if (mContext.checkCallingPermission("android.permission.X") != PackageManager.PERMISSION_GRANTED) {
+                throw new SecurityException("no");
+            }
+            sinkCond(x);
+        }
     }
     void helper(int x) { sink(x); }
     void helper2(int x) { sink2(x); }
     void internal() { sink3(); }
     void onlyInternal() { sink4(); }
+    void shared(int x) { sinkShared(x); }
+    void viaString() { sinkS(); }
+    void viaInt() { sinkI(); }
     void sink(int x) {}
     void sink2(int x) {}
     void sink3() {}
     void sink4() {}
+    void sinkUser(int u) {}
+    void sinkBranch() {}
+    void sinkShared(int x) {}
+    void sinkS() {}
+    void sinkI() {}
+    void sinkCond(int x) {}
 }
 """
+
+F = "services/core/java/com/android/server/FooService.java"
+PERM = {"PERMISSION"}
 
 
 @pytest.fixture()
@@ -47,48 +89,80 @@ def tree(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _ra(root: Path) -> ReachAnalyzer:
-    return ReachAnalyzer(root, scan_globs=["services/*/java/com/android/server/**/*.java"],
+@pytest.fixture()
+def ra(tree: Path) -> ReachAnalyzer:
+    return ReachAnalyzer(tree, scan_globs=["services/*/java/com/android/server/**/*.java"],
                          aidl_globs=["core/java/android/**/*.aidl"])
 
 
 def _line(root: Path, text: str) -> int:
-    src = (root / "services/core/java/com/android/server/FooService.java").read_text().splitlines()
+    src = (root / F).read_text().splitlines()
     return next(i + 1 for i, s in enumerate(src) if text in s)
 
 
-F = "services/core/java/com/android/server/FooService.java"
-
-
-def test_aidl_arity(tree: Path):
+def test_aidl_arity_and_types(tree: Path):
     a = AidlIndex(tree, ["core/java/android/**/*.aidl"])
     assert a.has("IFoo", "openCall", 1) and not a.has("IFoo", "openCall", 2)
     assert a.has("IFoo", "pair", 2)   # 제네릭 안 쉼표는 세지 않음
+    assert a.sigs[("IFoo", "pair")] == {("Map", "int")}
 
 
-def test_open_guarded_none(tree: Path):
-    ra = _ra(tree)
-    r = ra.analyze(F, "helper", _line(tree, "sink(x);"))
+def test_open_guarded_none(tree: Path, ra: ReachAnalyzer):
+    r = ra.analyze(F, "helper", _line(tree, "sink(x);"), PERM)
     assert r.status == "resolved"
     assert [h.method.split("(")[0] for h in r.paths[0]] == ["openCall", "helper"]
-    assert ra.analyze(F, "helper2", _line(tree, "sink2(x);")).status == "guarded"
-    assert ra.analyze(F, "onlyInternal", _line(tree, "sink4();")).status == "none"
+    g = ra.analyze(F, "helper2", _line(tree, "sink2(x);"), PERM)
+    assert g.status == "guarded" and g.entry_guarded_paths == 1 and g.guard_stopped_paths == 0
+    assert ra.analyze(F, "onlyInternal", _line(tree, "sink4();"), PERM).status == "none"
 
 
-def test_overload_with_other_arity_is_not_entry(tree: Path):
-    # openCall(int,int) 은 AIDL 에 없는 오버로드 → 진입점 아님 → 경로 없음
-    assert _ra(tree).analyze(F, "internal", _line(tree, "sink3();")).status == "none"
+def test_overload_with_other_arity_is_not_entry(tree: Path, ra: ReachAnalyzer):
+    assert ra.analyze(F, "internal", _line(tree, "sink3();"), PERM).status == "none"
 
 
-def test_annotate_drop(tree: Path):
+def test_unrelated_guard_type_is_not_protection(tree: Path, ra: ReachAnalyzer):
+    # Cross-user 검사가 필요한 후보 앞에 권한 검사만 있음 → 보호 아님
+    r = ra.analyze(F, "otherPerm", _line(tree, "sinkUser(userId);"), {"CROSS_USER"})
+    assert r.status == "resolved"
+    assert any("유형 불일치" in x for x in r.paths[0][0].other_checks)
+    # 사전 조건·API 교체 후보(required=빈 집합)는 어떤 Guard 도 보호로 보지 않음
+    assert ra.analyze(F, "helper2", _line(tree, "sink2(x);"), set()).status == "resolved"
+
+
+def test_guard_in_other_branch_is_not_protection(tree: Path, ra: ReachAnalyzer):
+    r = ra.analyze(F, "branch", _line(tree, "sinkBranch();"), PERM)
+    assert r.status == "resolved"
+    assert any("분기 밖" in x for x in r.paths[0][0].other_checks)
+
+
+def test_condition_guard_with_early_exit(tree: Path, ra: ReachAnalyzer):
+    assert ra.analyze(F, "condExit", _line(tree, "sinkCond(x);"), PERM).status == "guarded"
+
+
+def test_mixed_guarded_and_open_paths(tree: Path, ra: ReachAnalyzer):
+    r = ra.analyze(F, "shared", _line(tree, "sinkShared(x);"), PERM).to_dict()
+    assert r["status"] == "resolved"
+    assert r["open_paths"] == 1 and r["entry_guarded_paths"] == 1 and r["entry_paths"] == 2
+    assert [h["method"].split("(")[0] for h in r["call_path"]] == ["mixedB", "shared"]   # 열린 경로를 대표로
+
+
+def test_same_arity_overload_with_other_type_is_not_entry(tree: Path, ra: ReachAnalyzer):
+    assert ra.analyze(F, "viaString", _line(tree, "sinkS();"), PERM).status == "resolved"
+    assert ra.analyze(F, "viaInt", _line(tree, "sinkI();"), PERM).status == "none"
+
+
+def test_annotate_drop(tree: Path, ra: ReachAnalyzer):
+    perm = {"kind": "guard", "guard_types": ["PERMISSION"]}
     cands = [
-        {"id": "a", "file": F, "method": "helper(int)", "line": _line(tree, "sink(x);")},
-        {"id": "b", "file": F, "method": "helper2(int)", "line": _line(tree, "sink2(x);")},
-        {"id": "c", "file": F, "method": "onlyInternal()", "line": _line(tree, "sink4();")},
-        {"id": "d", "file": F, "method": "missing()", "line": 1},
+        {"id": "a", "file": F, "method": "helper(int)", "line": _line(tree, "sink(x);"), "missing_check": perm},
+        {"id": "b", "file": F, "method": "helper2(int)", "line": _line(tree, "sink2(x);"), "missing_check": perm},
+        {"id": "c", "file": F, "method": "onlyInternal()", "line": _line(tree, "sink4();"), "missing_check": perm},
+        {"id": "d", "file": F, "method": "missing()", "line": 1, "missing_check": perm},
+        {"id": "e", "file": F, "method": "helper2(int)", "line": _line(tree, "sink2(x);"),
+         "missing_check": {"kind": "precondition", "predicate_apis": ["isFoo"]}},
     ]
-    kept, stats = annotate(cands, _ra(tree), drop=True)
-    assert [c["id"] for c in kept] == ["a", "d"]          # unknown 은 남긴다
+    kept, stats = annotate(cands, ra, drop=True)
+    assert [c["id"] for c in kept] == ["a", "d", "e"]          # unknown 은 남기고, 사전 조건 후보는 권한 검사로 안 빠짐
     assert kept[0]["reachability"] == "resolved" and kept[0]["call_path"]
     assert kept[1]["reachability"] == "unknown"
     assert stats["dropped"] == 2

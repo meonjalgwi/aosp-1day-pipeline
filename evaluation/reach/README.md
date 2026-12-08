@@ -1,14 +1,19 @@
 # M3 도달성 필터 1차 측정
 
 ## 무엇을 하는가
-- 후보 메서드에서 호출자를 거슬러 올라가 AIDL Binder 진입점(`I*.Stub` 구현 + AIDL 에 같은 이름·인자 수)을 찾습니다.
-- 가는 길의 각 메서드에서 Sink 앞에 있는 권한 검사(Guard 사전 + `@EnforcePermission` + 이름 근사)를 확인합니다.
+- 후보 메서드에서 호출자를 거슬러 올라가 AIDL Binder 진입점을 찾습니다.
+  - 진입점: `I*.Stub` 구현 + AIDL 에 같은 이름·인자 수. 이름·인자 수가 같은 오버로드가 여럿이면 파라미터 타입이 맞는 쪽만 진입점
+- 가는 길의 각 메서드에서 Sink(또는 다음 호출) 앞의 Guard 를 확인합니다. 보호로 인정하는 조건 (#65 리뷰 반영)
+  - 후보에 필요한 유형과 일치: perm_guard 규칙은 `missing_check.guard_types`, 사전 조건·API 교체 후보는 어떤 Guard 도 인정하지 않음
+  - 제어 흐름: 검사를 감싼 블록이 Sink 를 포함해야 함 (다른 분기·람다 안이면 제외). 조건식 안의 검사는 then 이 return/throw 로 끝나거나 Sink 가 then 안에 있어야 함
+  - 값 검사형(CROSS_USER, URI_USER_BOUNDARY 등)은 검사 인자와 Sink 인자가 같은 변수를 공유해야 함
+  - 이름 근사(`enforce*`, `check*`)·유형 불일치·분기 밖 검사는 `other_checks` 에 기록만 함
 - 판정
-  - `resolved`: 권한 검사 없이 진입점까지 가는 길이 1개 이상 있음
-  - `guarded`: 진입점까지 가는 길이 모두 권한 검사를 거침
+  - `resolved`: 보호 없이 Binder 진입점까지 가는 길이 1개 이상
+  - `guarded`: 확인된 길이 모두 보호됨. 진입점까지 확인한 길(`entry_guarded_paths`)과 진입점 전에 보호 검사를 만나 멈춘 길(`guard_stopped_paths`)을 따로 기록
   - `none`: 진입점까지 가는 길이 없음 (dump/shell 진입은 제외)
   - `unknown`: Handler/콜백/메서드 참조/체인 호출 등으로 호출자를 확정하지 못함, 또는 탐색 상한 초과
-- `aosp1day reach --drop` 은 `none`·`guarded` 만 제거하고 `unknown` 은 남깁니다 (미탐을 만들지 않기 위해).
+- 기본은 후보에 도달성 정보를 주석으로 덧붙이기만 합니다. `--drop` (none·guarded 제거)은 실험적 기능입니다.
 
 ## 측정 조건
 - 라벨: `examples/output/labels.json` (후보 35건)

@@ -93,7 +93,8 @@ def build_parser() -> argparse.ArgumentParser:
     rc.add_argument("--aosp-root", help="frameworks/base 루트 (기본: config.aosp_root)")
     rc.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
     rc.add_argument("--out", help="출력 파일 (기본: 입력 파일 덮어쓰기)")
-    rc.add_argument("--drop", action="store_true", help="none(진입점 없음)·guarded(모든 길에 권한 검사) 후보 제거")
+    rc.add_argument("--drop", action="store_true",
+                    help="(실험적) none(진입점 없음)·guarded(모든 길에 필요한 Guard) 후보 제거. 기본은 주석만 추가")
     rc.add_argument("--max-depth", type=int, default=8)
     rc.add_argument("--time-budget", type=float, default=40.0, help="후보 1건당 탐색 시간 상한(초)")
 
@@ -206,6 +207,9 @@ def main(argv: list[str] | None = None) -> int:
                         for g in config.scan.paths_for(t)})
         ra = ReachAnalyzer(aosp_root, scan_globs=globs, aidl_globs=config.scan.aidl_paths,
                            max_depth=args.max_depth, time_budget=args.time_budget)
+        if args.drop:
+            print("[reach] 주의: --drop 은 실험적입니다. 제어 흐름·인자 연결은 근사 판정이라 미탐이 생길 수 있습니다.",
+                  file=sys.stderr)
         kept, stats = annotate(cands, ra, drop=args.drop, log=print)
         if isinstance(doc, dict):
             doc["candidates"] = kept
