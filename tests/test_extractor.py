@@ -284,10 +284,9 @@ def test_helper_that_only_returns_is_not_precondition(tmp_path):
     assert c["pattern_type"] == "OTHER"
 
 
-def test_precondition_by_wrapping_existing_call(tmp_path):
+def test_wrapping_existing_call_is_not_precondition(tmp_path):
+    # hold-out 2 에서 리팩터링을 잘못 잡아 뺀 규칙 (#72): 기존 호출을 새 if 로 감싼 것만으로는 사전 조건 아님
     before = "void f() {\n  setAlways(null);\n}"
     after = "void f() {\n  if (!isSafeMode()) {\n    setAlways(null);\n  }\n}"
-    d, c = _one(tmp_path, before, after)
-    assert c["pattern_type"] == "PRECONDITION_ADDITION"
-    assert c["wrapping_conditions"][0]["text"] == "!isSafeMode()"
-    assert d["vuln_pattern"]["precondition"][0]["exit"] == "wrap"
+    _, c = _one(tmp_path, before, after)
+    assert c["pattern_type"] == "OTHER"
