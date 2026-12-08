@@ -1,0 +1,54 @@
+"""M9 후보 보고서 (aosp1day/reporting.py)."""
+import json
+from pathlib import Path
+
+from aosp1day import reporting
+
+DOC = {
+    "aosp_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451", "revision_matches": True,
+    "rules": [{"cve": "CVE-2023-0001", "rule_id": "CVE-2023-0001-perm_guard", "template_id": "perm_guard",
+               "validation": "PASS", "files_parsed": 1, "files_in_scope": 9, "candidates": 3}],
+    "excluded": [],
+    "candidates": [
+        {"id": f"CVE-2023-0001:{k}", "cve_id": "CVE-2023-0001", "rule_id": "CVE-2023-0001-perm_guard",
+         "template_id": "perm_guard", "file": f"services/x/Secret{k}.java", "cls": f"Secret{k}", "method": "run()",
+         "line": 10, "api": "sink", "receiver": "", "snippet": f"secretSnippet{k}();",
+         "missing_check": {"kind": "guard", "guard_types": ["PERMISSION"]}, "reason": "missing_guard_before_sink"}
+        for k in ("a", "b", "c")],
+}
+LABELS = {"labels": {"CVE-2023-0001:a": {"label": "tp", "note": "L5 비공개"},
+                     "CVE-2023-0001:b": {"label": "fp", "fp_reason": "INTERNAL_ONLY", "note": "내부 전용"}}}
+REACH = {"rows": [{"id": "CVE-2023-0001:a", "status": "resolved"}, {"id": "CVE-2023-0001:b", "status": "none"}]}
+
+
+def test_build_private():
+    rep = reporting.build(DOC, labels_doc=LABELS, reach_doc=REACH)
+    s = rep["summary"]
+    assert s["candidates"] == 3 and s["after_reach_filter"] == 2
+    assert s["reachability"] == {"resolved": 1, "none": 1, "미측정": 1}
+    md = reporting.render_markdown(rep)
+    assert "Secreta.java" in md and "PERMISSION" in md
+
+
+def test_public_masks_everything_but_fp(tmp_path: Path):
+    rep = reporting.build(DOC, labels_doc=LABELS, reach_doc=REACH, public=True)
+    paths = reporting.write(rep, tmp_path)
+    assert [p.name for p in paths] == ["report_public.md", "report_public.json"]
+    text = "".join(p.read_text(encoding="utf-8") for p in paths)
+    for leak in ("Secreta", "secretSnippeta", "Secretc", "secretSnippetc", "L5 비공개"):
+        assert leak not in text            # tp·미검토 후보의 위치·코드·메모는 없음
+    assert "Secretb" in text               # fp 는 남김
+    items = {c["id"]: c for c in json.loads(paths[1].read_text(encoding="utf-8"))["candidates"]}
+    assert items["CVE-2023-0001:a"]["masked"] and items["CVE-2023-0001:a"]["label"] == "tp"
+    assert not items["CVE-2023-0001:b"]["masked"]
+
+
+def test_candidate_reach_fields_win():
+    doc = json.loads(json.dumps(DOC))
+    doc["candidates"][2].update(reachability="guarded", present_guards=["enforceCallingPermission:PERMISSION@3"],
+                                call_path=[{"cls": "Foo.Stub", "method": "bar(int)", "file": "x", "line": 3,
+                                            "guards": []}])
+    rep = reporting.build(doc, labels_doc=LABELS, reach_doc=REACH)
+    c = next(c for c in rep["candidates"] if c["id"].endswith(":c"))
+    assert c["reachability"] == "guarded" and c["call_path"]
+    assert "Stub.bar" in reporting.render_markdown(rep)

@@ -87,6 +87,16 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--allow-revision-mismatch", action="store_true",
                     help="고정 revision 이 아니거나 로컬 수정이 있어도 스캔 (예비 결과. revision_matches=false 로 기록)")
 
+    # M9 후보 보고서
+    rp = sub.add_parser("report-candidates", help="M9 candidates.json(+라벨·도달성) -> report.md / report.json")
+    rp.add_argument("--candidates", help="후보 파일 (기본: <output-root>/candidates.json)")
+    rp.add_argument("--labels", help="라벨 파일 (기본: 후보 파일과 같은 폴더의 labels.json)")
+    rp.add_argument("--reach", help="scripts/eval_reach.py 결과 (후보에 reachability 가 없을 때)")
+    rp.add_argument("--patterns", default="patterns", help="원래 CVE 패턴 폴더 (근거 표시용)")
+    rp.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
+    rp.add_argument("--out-dir", help="보고서 폴더 (기본: <output-root>/report)")
+    rp.add_argument("--public", action="store_true", help="공개용: fp 외 후보의 위치·코드 비공개 (L5)")
+
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
     dash.add_argument("--port", type=int, default=8501)
@@ -179,6 +189,22 @@ def main(argv: list[str] | None = None) -> int:
             f"after_other={result.after.other_hits}"
         )
         return 0 if result.status in {"PASS", "WARN"} else 1
+
+    if args.command == "report-candidates":
+        from pathlib import Path
+        from . import reporting
+        output_root = Path(args.output_root) if args.output_root else config.output_root
+        src = Path(args.candidates) if args.candidates else output_root / "candidates.json"
+        doc = reporting.load_json(src)
+        if doc is None:
+            print(f"후보 파일이 없습니다: {src}", file=sys.stderr)
+            return 2
+        rep = reporting.build(doc, labels_doc=reporting.load_json(args.labels or src.parent / "labels.json"),
+                              reach_doc=reporting.load_json(args.reach), patterns_dir=Path(args.patterns),
+                              public=args.public)
+        for p in reporting.write(rep, Path(args.out_dir) if args.out_dir else output_root / "report"):
+            print(f"[report] {p}")
+        return 0
 
     if args.command == "scan-rules":
         import json as _json
