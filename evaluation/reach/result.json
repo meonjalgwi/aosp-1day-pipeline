@@ -6,8 +6,8 @@
     "status": {
       "guarded": 1,
       "none": 5,
-      "resolved": 12,
-      "unknown": 17
+      "resolved": 13,
+      "unknown": 16
     },
     "fp_analyzed": 33,
     "fp_dropped": 6,
@@ -112,13 +112,21 @@
       "cve_id": "CVE-2023-40094",
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "status": "unknown",
+      "status": "resolved",
       "paths": {
-        "open_paths": 0,
-        "entry_guarded_paths": 0,
-        "guard_stopped_paths": 0
+        "open_paths": 1,
+        "entry_guarded_paths": 3,
+        "guard_stopped_paths": 1
       },
-      "call_path": []
+      "call_path": [
+        "TaskFragmentOrganizerController.applyTransaction(WindowContainerTransaction,int,boolean,RemoteTransition)",
+        "WindowOrganizerController.applyTaskFragmentTransactionLocked(WindowContainerTransaction,int,boolean,RemoteTransition)",
+        "WindowOrganizerController.applyTransaction(WindowContainerTransaction,int,ActionChain,CallerInfo,boolean)",
+        "WindowOrganizerController.applyTransaction(WindowContainerTransaction,int,ActionChain,CallerInfo)",
+        "Transition.applyDisplayContentClearIfNeeded()",
+        "DisplayUpdater.removeDisplayContent(DisplayContent)",
+        "DisplayContent.remove()"
+      ]
     },
     {
       "id": "CVE-2023-40094:558c67679690",
@@ -213,7 +221,7 @@
       "fp_reason": "INTERNAL_ONLY",
       "status": "resolved",
       "paths": {
-        "open_paths": 1,
+        "open_paths": 2,
         "entry_guarded_paths": 9,
         "guard_stopped_paths": 1
       },
@@ -231,7 +239,7 @@
       "status": "unknown",
       "paths": {
         "open_paths": 0,
-        "entry_guarded_paths": 5,
+        "entry_guarded_paths": 7,
         "guard_stopped_paths": 2
       },
       "call_path": [
@@ -262,10 +270,10 @@
       "paths": {
         "open_paths": 0,
         "entry_guarded_paths": 0,
-        "guard_stopped_paths": 2
+        "guard_stopped_paths": 1
       },
       "call_path": [
-        "UserController.startProfile(int,boolean,IProgressListener)",
+        "UserController.startUser(int,int,IProgressListener)",
         "UserController.startUserNoChecks(int,int,int,IProgressListener)",
         "UserController.startUserNoChecks(int,int,int,int,IProgressListener)",
         "UserController.startUserInternal(int,int,int,int,IProgressListener,TimingsTraceAndSlog)",
@@ -285,10 +293,10 @@
       "paths": {
         "open_paths": 0,
         "entry_guarded_paths": 0,
-        "guard_stopped_paths": 2
+        "guard_stopped_paths": 1
       },
       "call_path": [
-        "UserController.startProfile(int,boolean,IProgressListener)",
+        "UserController.startUser(int,int,IProgressListener)",
         "UserController.startUserNoChecks(int,int,int,IProgressListener)",
         "UserController.startUserNoChecks(int,int,int,int,IProgressListener)",
         "UserController.startUserInternal(int,int,int,int,IProgressListener,TimingsTraceAndSlog)",
@@ -347,7 +355,7 @@
       "paths": {
         "open_paths": 1,
         "entry_guarded_paths": 0,
-        "guard_stopped_paths": 2
+        "guard_stopped_paths": 1
       },
       "call_path": [
         "ActivityManagerService.startUserInBackgroundVisibleOnDisplay(int,int,IProgressListener)",

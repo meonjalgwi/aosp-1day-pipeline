@@ -7,6 +7,7 @@
   - 후보에 필요한 유형과 일치: perm_guard 규칙은 `missing_check.guard_types`, 사전 조건·API 교체 후보는 어떤 Guard 도 인정하지 않음
   - 제어 흐름: 검사를 감싼 블록이 Sink 를 포함해야 함 (다른 분기·람다 안이면 제외). 조건식 안의 검사는 then 이 return/throw 로 끝나거나 Sink 가 then 안에 있어야 함
   - 값 검사형(CROSS_USER, URI_USER_BOUNDARY 등)은 검사 인자와 Sink 인자가 같은 변수를 공유해야 함
+  - 검사의 동작 방식(#58 `GuardDictionary.behavior`, #65 2차 리뷰): 예외를 던지는 검사는 Sink 앞에서 실행되면 인정, 결과를 돌려주는 검사는 거부일 때 return/throw 하거나 허용일 때만 Sink 를 실행하는 조건일 때 인정 (반환값 버림·반대 방향·방향 불명은 불인정), 정제 검사는 값이 Sink 와 연결될 때 인정, 동작 불명은 불인정
   - 이름 근사(`enforce*`, `check*`)·유형 불일치·분기 밖 검사는 `other_checks` 에 기록만 함
 - 판정
   - `resolved`: 보호 없이 Binder 진입점까지 가는 길이 1개 이상
@@ -21,16 +22,17 @@
 - 코드·탐색 상한은 측정 전에 고정 (깊이 8, 노드 400, 후보당 40초)
 - 결과: `result.json` (L5: tp/hold 후보는 상태만 기록)
 
-## 결과 (35건 전부 분석, #65 리뷰 반영 후)
+## 결과 (35건 전부 분석, #65 1·2차 리뷰 반영 후)
 
 | 구분 | 분석 | 제거 (none·guarded) |
 |---|---|---|
 | fp | 33 | 6 (18%) |
 | tp + hold | 2 | 0 |
 
-- 상태 분포: unknown 17, resolved 12, none 5, guarded 1
+- 상태 분포: unknown 16, resolved 13, none 5, guarded 1
 - 제거된 fp 이유: INTERNAL_ONLY 5, INTERPROCEDURAL_GUARD 1
 - 리뷰 반영 전(유형 무관·이름 근사 Guard 도 인정)에는 fp 9건 제거였습니다. 줄어든 3건은 유형이 다른 검사(CALLER_UID 등)나 이름 근사 검사로만 막혀 있던 경우입니다.
+- 2차 리뷰(검사의 동작 방식·조건 방향 반영) 후에도 제거 6건은 같고, unknown 1건이 resolved 로 바뀌었습니다.
 - 남은 fp 의 주된 원인
   - Handler·콜백(`handleMessage`, `onChange`, `run` 등)에서 끊겨 `unknown` (호출 주체를 정적으로 확정 못 함)
   - 진입점까지 실제 경로는 있으나 Sink 자체에 보안 영향이 없음 (NO_SECURITY_EFFECT, INTERNAL_ONLY 일부) → 도달성만으로는 거를 수 없음
