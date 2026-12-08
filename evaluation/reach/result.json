@@ -4,18 +4,18 @@
     "candidates": 35,
     "analyzed": 35,
     "status": {
-      "guarded": 4,
+      "guarded": 1,
       "none": 5,
-      "resolved": 7,
-      "unknown": 19
+      "resolved": 12,
+      "unknown": 17
     },
     "fp_analyzed": 33,
-    "fp_dropped": 9,
+    "fp_dropped": 6,
     "tp_hold_analyzed": 2,
     "tp_hold_dropped": 0,
     "fp_dropped_by_reason": {
-      "INTERPROCEDURAL_GUARD": 2,
-      "INTERNAL_ONLY": 7
+      "INTERNAL_ONLY": 5,
+      "INTERPROCEDURAL_GUARD": 1
     }
   },
   "rows": [
@@ -24,9 +24,19 @@
       "cve_id": "CVE-2023-40094",
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
-      "status": "guarded",
+      "status": "resolved",
+      "paths": {
+        "open_paths": 1,
+        "entry_guarded_paths": 4,
+        "guard_stopped_paths": 1
+      },
       "call_path": [
-        "ActivityTaskManagerService.setLockScreenShown(boolean,boolean)",
+        "TaskFragmentOrganizerController.applyTransaction(WindowContainerTransaction,int,boolean,RemoteTransition)",
+        "WindowOrganizerController.applyTaskFragmentTransactionLocked(WindowContainerTransaction,int,boolean,RemoteTransition)",
+        "WindowOrganizerController.applyTransaction(WindowContainerTransaction,int,ActionChain,CallerInfo,boolean)",
+        "WindowOrganizerController.applyTransaction(WindowContainerTransaction,int,ActionChain,CallerInfo)",
+        "WindowOrganizerController.applyHierarchyOp(HierarchyOp,int,int,ActionChain,boolean,CallerInfo,IBinder,ITaskFragmentOrganizer)",
+        "WindowOrganizerController.applyKeyguardState(HierarchyOp)",
         "ActivityTaskManagerService.setLockScreenShownLocked(boolean,boolean)"
       ]
     },
@@ -36,6 +46,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "resolved",
+      "paths": {
+        "open_paths": 3,
+        "entry_guarded_paths": 3,
+        "guard_stopped_paths": 0
+      },
       "call_path": [
         "new Stub#0.onShown()",
         "LocalService.onLocalVoiceInteractionStarted(IBinder,IVoiceInteractionSession,IVoiceInteractor)",
@@ -49,6 +64,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "resolved",
+      "paths": {
+        "open_paths": 2,
+        "entry_guarded_paths": 3,
+        "guard_stopped_paths": 0
+      },
       "call_path": [
         "ActivityTaskManagerService.finishVoiceTask(IVoiceInteractionSession)",
         "RootWindowContainer.finishVoiceTask(IVoiceInteractionSession)",
@@ -63,6 +83,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "guarded",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 1,
+        "guard_stopped_paths": 0
+      },
       "call_path": [
         "ActivityManagerService.shutdown(int)",
         "LocalService.shuttingDown(boolean,int)",
@@ -75,16 +100,12 @@
       "label": "fp",
       "fp_reason": "NO_SECURITY_EFFECT",
       "status": "unknown",
-      "call_path": [
-        "ActivityStarter.executeRequest(Request)",
-        "ActivityStarter.startActivityUnchecked(ActivityRecord,ActivityRecord,IVoiceInteractionSession,IVoiceInteractor,int,ActivityOptions,TaskDisplayArea,Task,TaskFragment,BalVerdict,NeededUriGrants,int,Transition,boolean,int,CallerInfo)",
-        "ActivityStarter.startActivityInner(ActivityRecord,ActivityRecord,IVoiceInteractionSession,IVoiceInteractor,int,ActivityOptions,Task,TaskFragment,BalVerdict,NeededUriGrants,int,CallerInfo)",
-        "ActivityStarter.computeLaunchParams(ActivityRecord,ActivityRecord,Task)",
-        "LaunchParamsController.calculate(Task,WindowLayout,ActivityRecord,ActivityRecord,ActivityOptions,Request,int,LaunchParams)",
-        "DesktopModeLaunchParamsModifier.onCalculate(Task,WindowLayout,ActivityRecord,ActivityRecord,ActivityOptions,Request,int,LaunchParams,LaunchParams)",
-        "DesktopModeLaunchParamsModifier.calculate(Task,WindowLayout,ActivityRecord,ActivityRecord,ActivityOptions,Request,int,LaunchParams,LaunchParams)",
-        "DesktopModeLaunchParamsModifier.isInProjectedMode()"
-      ]
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
+      "call_path": []
     },
     {
       "id": "CVE-2023-40094:0974c85332c4",
@@ -92,6 +113,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -100,6 +126,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "none",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -108,6 +139,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "none",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -116,6 +152,11 @@
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 1,
+        "guard_stopped_paths": 0
+      },
       "call_path": [
         "WindowManagerService.registerDisplayWindowListener(IDisplayWindowListener)",
         "DisplayWindowListenerController.registerListener(IDisplayWindowListener)"
@@ -127,6 +168,11 @@
       "label": "fp",
       "fp_reason": "NO_SECURITY_EFFECT",
       "status": "resolved",
+      "paths": {
+        "open_paths": 1,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": [
         "Session.performDrag(IWindow,int,SurfaceControl,int,int,int,int,float,float,float,float,ClipData)",
         "DragDropController.performDrag(int,int,IWindow,int,SurfaceControl,int,int,int,int,float,float,float,float,ClipData)",
@@ -140,6 +186,11 @@
       "label": "fp",
       "fp_reason": "NO_SECURITY_EFFECT",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -148,6 +199,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -156,6 +212,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "resolved",
+      "paths": {
+        "open_paths": 1,
+        "entry_guarded_paths": 9,
+        "guard_stopped_paths": 1
+      },
       "call_path": [
         "Session.setInsets(IWindow,int,Rect,Rect,Region)",
         "WindowManagerService.setInsetsWindow(Session,IWindow,int,Rect,Rect,Region)",
@@ -168,6 +229,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 5,
+        "guard_stopped_paths": 2
+      },
       "call_path": [
         "WindowManagerService.setFallbackDisplayForImeOnDisplay(int,int)",
         "DisplayContent.setImeFallbackDisplayId(int)",
@@ -180,6 +246,11 @@
       "label": "fp",
       "fp_reason": "GUARD_NOT_IN_DICT",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -188,6 +259,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 2
+      },
       "call_path": [
         "UserController.startProfile(int,boolean,IProgressListener)",
         "UserController.startUserNoChecks(int,int,int,IProgressListener)",
@@ -206,6 +282,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 2
+      },
       "call_path": [
         "UserController.startProfile(int,boolean,IProgressListener)",
         "UserController.startUserNoChecks(int,int,int,IProgressListener)",
@@ -224,6 +305,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "none",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -232,6 +318,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -240,6 +331,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -247,9 +343,16 @@
       "cve_id": "CVE-2023-40094",
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "status": "unknown",
+      "status": "resolved",
+      "paths": {
+        "open_paths": 1,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 2
+      },
       "call_path": [
-        "UserController.startProfile(int,boolean,IProgressListener)",
+        "ActivityManagerService.startUserInBackgroundVisibleOnDisplay(int,int,IProgressListener)",
+        "Injector.startUserInBackgroundVisibleOnDisplay(int,int,IProgressListener)",
+        "UserController.startUserVisibleOnDisplay(int,int,IProgressListener)",
         "UserController.startUserNoChecks(int,int,int,IProgressListener)",
         "UserController.startUserNoChecks(int,int,int,int,IProgressListener)",
         "UserController.startUserInternal(int,int,int,int,IProgressListener,TimingsTraceAndSlog)",
@@ -263,7 +366,12 @@
       "cve_id": "CVE-2023-40094",
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "status": "unknown",
+      "status": "resolved",
+      "paths": {
+        "open_paths": 1,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": [
         "ActivityManagerService.showBootMessage(CharSequence,boolean)",
         "WindowManagerService.showBootMessage(CharSequence,boolean)",
@@ -276,6 +384,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "none",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -284,6 +397,11 @@
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
       "status": "none",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -292,6 +410,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -300,6 +423,11 @@
       "label": "fp",
       "fp_reason": "DUPLICATE",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -308,6 +436,11 @@
       "label": "fp",
       "fp_reason": "DUPLICATE",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -316,6 +449,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "status": "resolved",
+      "paths": {
+        "open_paths": 2,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": [
         "InputMethodPrivilegedOperationsImpl.reportStartInputAsync(IBinder)",
         "InputMethodManagerService.reportStartInputLocked(IBinder,UserData)",
@@ -327,7 +465,12 @@
       "cve_id": "CVE-2023-40094",
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "status": "guarded",
+      "status": "resolved",
+      "paths": {
+        "open_paths": 1,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": [
         "new Stub#0.notifyCameraState(CameraSessionStats)",
         "CameraServiceProxy.updateActivityCount(CameraSessionStats)",
@@ -339,7 +482,12 @@
       "cve_id": "CVE-2023-40094",
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
-      "status": "guarded",
+      "status": "resolved",
+      "paths": {
+        "open_paths": 1,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": [
         "new Stub#0.notifyCameraState(CameraSessionStats)",
         "CameraServiceProxy.updateActivityCount(CameraSessionStats)",
@@ -351,14 +499,24 @@
       "cve_id": "CVE-2023-40094",
       "label": "hold",
       "fp_reason": null,
-      "status": "resolved"
+      "status": "resolved",
+      "paths": {
+        "open_paths": 1,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      }
     },
     {
       "id": "CVE-2023-40109:4de53ad0de43",
       "cve_id": "CVE-2023-40109",
       "label": "tp",
       "fp_reason": null,
-      "status": "unknown"
+      "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      }
     },
     {
       "id": "CVE-2023-40111:fbd3f78cc924",
@@ -366,6 +524,11 @@
       "label": "fp",
       "fp_reason": "SOURCE_NOT_APP",
       "status": "resolved",
+      "paths": {
+        "open_paths": 3,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": [
         "SessionManagerImpl.dispatchMediaKeyEvent(String,boolean,KeyEvent,boolean)",
         "SessionManagerImpl.dispatchMediaKeyEventLocked(String,int,int,boolean,KeyEvent,boolean)"
@@ -377,6 +540,11 @@
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     },
     {
@@ -385,6 +553,11 @@
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
       "status": "unknown",
+      "paths": {
+        "open_paths": 0,
+        "entry_guarded_paths": 0,
+        "guard_stopped_paths": 0
+      },
       "call_path": []
     }
   ]

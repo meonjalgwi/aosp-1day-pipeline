@@ -21,21 +21,20 @@
 - 코드·탐색 상한은 측정 전에 고정 (깊이 8, 노드 400, 후보당 40초)
 - 결과: `result.json` (L5: tp/hold 후보는 상태만 기록)
 
-## 결과 (35건 전부 분석)
+## 결과 (35건 전부 분석, #65 리뷰 반영 후)
 
-| 구분 | 분석 | 제거 |
+| 구분 | 분석 | 제거 (none·guarded) |
 |---|---|---|
-| fp | 33 | 9 (27%) |
+| fp | 33 | 6 (18%) |
 | tp + hold | 2 | 0 |
 
-- 상태 분포: unknown 19, resolved 7, none 5, guarded 4
-- 제거된 fp 이유: INTERNAL_ONLY 7, INTERPROCEDURAL_GUARD 2
-- 필터 후 후보 26건 (fp 24, tp 1, hold 1)
+- 상태 분포: unknown 17, resolved 12, none 5, guarded 1
+- 제거된 fp 이유: INTERNAL_ONLY 5, INTERPROCEDURAL_GUARD 1
+- 리뷰 반영 전(유형 무관·이름 근사 Guard 도 인정)에는 fp 9건 제거였습니다. 줄어든 3건은 유형이 다른 검사(CALLER_UID 등)나 이름 근사 검사로만 막혀 있던 경우입니다.
 - 남은 fp 의 주된 원인
   - Handler·콜백(`handleMessage`, `onChange`, `run` 등)에서 끊겨 `unknown` (호출 주체를 정적으로 확정 못 함)
   - 진입점까지 실제 경로는 있으나 Sink 자체에 보안 영향이 없음 (NO_SECURITY_EFFECT, INTERNAL_ONLY 일부) → 도달성만으로는 거를 수 없음
-- 참고: 클라우드에서 android16-release@99b01a65 로 먼저 잰 값은 27건 분석, fp 7건 제거였습니다.
 
 ## 한계
-- 이름 근사 Guard 는 과하게 잡을 수 있습니다 (guarded 로 잘못 빠질 위험). 제거된 9건은 라벨과 대조해 모두 fp 였습니다.
+- 이름 근사 Guard 는 과하게 잡을 수 있습니다 (guarded 로 잘못 빠질 위험). 제거된 6건은 라벨과 대조해 모두 fp 였습니다.
 - 진입점은 frameworks/base 의 AIDL 만 봅니다. 다른 저장소(packages/modules 등)의 AIDL 은 `unknown`/`none` 으로 보일 수 있습니다.
