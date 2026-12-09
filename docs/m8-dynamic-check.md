@@ -21,6 +21,8 @@
 - 스캔 기준(android17-qpr2)과 버전이 다르므로 android16 공개 소스에서 후보 코드가 같은 상태인지 먼저 확인했습니다.
 - 설치 과정: [avd-setup.md](avd-setup.md)
 
+![기기 버전·보안 패치](img/m8/getprop.png)
+
 ## 방법
 
 같은 입력 객체를 만들고, **엉뚱한 타입의 객체를 넣는 위치만 바꿔** system_server 에 보냈습니다.

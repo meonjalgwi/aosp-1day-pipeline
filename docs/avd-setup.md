@@ -61,6 +61,8 @@ Get-ChildItem $D -Recurse -Filter silent_install.bat | Select-Object -First 1 | 
 & "$SDK\emulator\emulator.exe" -accel-check   # "AEHD (version 2.2) is installed and usable."
 ```
 
+![accel-check 결과](img/m8/accel-check.png)
+
 ## 4. 실행
 
 C 드라이브 공간이 부족하면 `Not enough space to create userdata partition ... need 7372.80 MB` 로 바로 종료됩니다.
@@ -81,6 +83,10 @@ Start-Process "$SDK\emulator\emulator.exe" -ArgumentList "-avd medium_phone -par
 - `android emulator start` 는 오류 내용을 보여 주지 않습니다. 로그는 `$HOME\.android\medium_phone\emulator.log` 에 있습니다.
   - `Select-String -Path <log> -Pattern "FATAL|ERROR"`
 - 첫 부팅은 1\~3분 걸립니다. 화면이 검은 것은 정상입니다. 중간에 `qemu-system-x86_64.exe 응답 없음` 창이 뜨면 "응답 대기"를 누릅니다.
+부팅이 끝난 화면:
+
+<img src="img/m8/emulator-home.png" alt="에뮬레이터 홈 화면" width="260">
+
 - 창을 닫아 에뮬레이터가 두 개 떠 충돌하면 모두 끄고 다시 실행합니다.
 
 ```powershell
@@ -97,6 +103,8 @@ adb shell getprop ro.build.version.sdk        # 36
 adb shell getprop ro.build.type               # user
 adb shell getprop ro.build.version.security_patch
 ```
+
+![getprop 결과](img/m8/getprop.png)
 
 ## 6. (선택) 테스트 앱 빌드 도구
 
