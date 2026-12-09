@@ -23,6 +23,7 @@ interface IFoo {
     void allowThen(int x);
     void sanRaw(int userId);
     void sanAlias(int userId);
+    void twoSites(int x);
 }
 """
 
@@ -73,6 +74,14 @@ public class FooService {
             int safeUser = mAm.handleIncomingUser(pid, uid, userId, false, ALLOW_NON_FULL, "s", null);
             sinkSanRaw(userId);
         }
+        @Override public void twoSites(int x) {
+            if (x > 0) {
+                mContext.enforceCallingPermission("android.permission.X", "twoSites");
+                sameHelper(x);
+                return;
+            }
+            sameHelper(x);
+        }
         @Override public void sanAlias(int userId) {
             int safeUser = mAm.handleIncomingUser(pid, uid, userId, false, ALLOW_NON_FULL, "s", null);
             int u = safeUser;
@@ -89,6 +98,7 @@ public class FooService {
     void internal() { sink3(); }
     void onlyInternal() { sink4(); }
     void shared(int x) { sinkShared(x); }
+    void sameHelper(int x) { sinkSame(x); }
     void viaString() { sinkS(); }
     void viaInt() { sinkI(); }
     void sink(int x) {}
@@ -229,3 +239,10 @@ def test_sanitizer_raw_input_is_not_protection(tree: Path, ra: ReachAnalyzer):
 
 def test_sanitizer_result_alias_is_protection(tree: Path, ra: ReachAnalyzer):
     assert ra.analyze(F, "sanAlias", _line(tree, "sinkSanAlias(u);"), {"CROSS_USER"}).status == "guarded"
+
+
+def test_same_caller_guarded_and_open_sites(tree: Path, ra: ReachAnalyzer):
+    # 한 호출자 안에 보호된 호출과 열린 호출이 함께 있으면 열린 경로를 놓치지 않음 (#65 4차 리뷰)
+    r = ra.analyze(F, "sameHelper", _line(tree, "sinkSame(x);"), PERM).to_dict()
+    assert r["status"] == "resolved"
+    assert r["open_paths"] == 1 and r["entry_guarded_paths"] == 1
