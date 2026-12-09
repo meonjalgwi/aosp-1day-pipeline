@@ -24,6 +24,10 @@ class MatchTarget:
     api: str
     receiver: str = ""
     argc: int | None = None
+    # M2 호출 형태 (patterns 의 arg_types·overloads·params). 없으면 argc 만 비교한다.
+    arg_types: list[str] = field(default_factory=list)
+    overloads: list[list[str]] | None = None
+    params: list[str] | None = None
     guard_argument_token_sets: list[list[str]] = field(default_factory=list)
     predicate_apis: list[str] = field(default_factory=list)
     predicate_shared_tokens: list[str] = field(default_factory=list)
@@ -35,6 +39,9 @@ class ApiShape:
 
     name: str
     argc: int | None = None
+    arg_types: list[str] = field(default_factory=list)
+    overloads: list[list[str]] | None = None
+    params: list[str] | None = None
 
 
 @dataclass

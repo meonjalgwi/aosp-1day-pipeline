@@ -1,0 +1,491 @@
+{
+  "n": 44,
+  "labels": {
+    "fleiss_4": 0.86,
+    "fleiss_3_llm": 0.856,
+    "claude_pre_vs": {
+      "label_gemini": 0.924,
+      "label_chatgpt": 0.889,
+      "label_claude_agent": 0.782
+    },
+    "final_vs": {
+      "label_claude_pre": 0.924,
+      "label_gemini": 1.0,
+      "label_chatgpt": 0.927,
+      "label_claude_agent": 0.82
+    }
+  },
+  "classification": {
+    "correct": 32,
+    "accuracy": 0.727,
+    "accuracy_if_H08_GUARD": 0.75,
+    "per_type": {
+      "GUARD_ADDITION": {
+        "precision": 0.5,
+        "recall": 0.5
+      },
+      "PRECONDITION_ADDITION": {
+        "precision": 0.733,
+        "recall": 0.688
+      },
+      "API_REPLACEMENT": {
+        "precision": 1.0,
+        "recall": 0.5
+      },
+      "OTHER": {
+        "precision": 0.75,
+        "recall": 0.818
+      }
+    },
+    "confusion": {
+      "API_REPLACEMENT->API_REPLACEMENT": 1,
+      "API_REPLACEMENT->OTHER": 1,
+      "GUARD_ADDITION->GUARD_ADDITION": 2,
+      "GUARD_ADDITION->PRECONDITION_ADDITION": 2,
+      "OTHER->GUARD_ADDITION": 2,
+      "OTHER->OTHER": 18,
+      "OTHER->PRECONDITION_ADDITION": 2,
+      "PRECONDITION_ADDITION->OTHER": 5,
+      "PRECONDITION_ADDITION->PRECONDITION_ADDITION": 11
+    }
+  },
+  "validation": {
+    "rules_tried": 20,
+    "status": {
+      "PASS": 9,
+      "ERROR": 6,
+      "WARN": 1,
+      "FAIL": 4
+    },
+    "adoption_rate": 0.45,
+    "supported_gt": 22,
+    "fix_site_found_pass": 9,
+    "fix_site_recall_pass": 0.409,
+    "fix_site_recall_pass_or_warn": 0.455,
+    "other_passed_validation": []
+  },
+  "cases": [
+    {
+      "cve": "CVE-2025-26450",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": "before_target=1"
+    },
+    {
+      "cve": "CVE-2025-26452",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": "before_target=1"
+    },
+    {
+      "cve": "CVE-2025-26458",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-26462",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-32312",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": "before_target=1"
+    },
+    {
+      "cve": "CVE-2025-26437",
+      "gt": "GUARD_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": "before_target=1"
+    },
+    {
+      "cve": "CVE-2025-26432",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": "before_target=1"
+    },
+    {
+      "cve": "CVE-2025-26449",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-26463",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-32324",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-32331",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "ERROR",
+      "detail": "RULE_INPUT_ERROR: api_guard requires precondition calls and target_api"
+    },
+    {
+      "cve": "CVE-2025-48522",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "ERROR",
+      "detail": "RULE_INPUT_ERROR: api_guard requires precondition calls and target_api"
+    },
+    {
+      "cve": "CVE-2025-48546",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": "before_target=1"
+    },
+    {
+      "cve": "CVE-2025-48552",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48553",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48556",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48558",
+      "gt": "OTHER",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "ERROR",
+      "detail": "RULE_INPUT_ERROR: perm_guard requires guard.apis and sink"
+    },
+    {
+      "cve": "CVE-2025-48563",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-0076",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-32330",
+      "gt": "API_REPLACEMENT",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48537",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": "before_target=1"
+    },
+    {
+      "cve": "CVE-2025-48545",
+      "gt": "GUARD_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "WARN",
+      "detail": "OVERMATCH"
+    },
+    {
+      "cve": "CVE-2025-48562",
+      "gt": "API_REPLACEMENT",
+      "tool": "API_REPLACEMENT",
+      "template": "api_usage",
+      "validation": "PASS",
+      "detail": "before_target=1"
+    },
+    {
+      "cve": "CVE-2025-48538",
+      "gt": "OTHER",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "FAIL",
+      "detail": "BEFORE_MISS:target-1"
+    },
+    {
+      "cve": "CVE-2025-48542",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "FAIL",
+      "detail": "AFTER_HIT"
+    },
+    {
+      "cve": "CVE-2025-48550",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48559",
+      "gt": "GUARD_ADDITION",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "ERROR",
+      "detail": "RULE_INPUT_ERROR: perm_guard requires guard.apis and sink"
+    },
+    {
+      "cve": "CVE-2025-22420",
+      "gt": "GUARD_ADDITION",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "FAIL",
+      "detail": "AFTER_HIT"
+    },
+    {
+      "cve": "CVE-2025-32319",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-32328",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48572",
+      "gt": "OTHER",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "FAIL",
+      "detail": "BEFORE_MISS:target-1"
+    },
+    {
+      "cve": "CVE-2025-48573",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48580",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48583",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48588",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48594",
+      "gt": "OTHER",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "ERROR",
+      "detail": "RULE_INPUT_ERROR: api_guard requires precondition calls and target_api"
+    },
+    {
+      "cve": "CVE-2025-48597",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48627",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48576",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48584",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "ERROR",
+      "detail": "SOURCE_PAIR_NOT_FOUND: services/core/java/com/android/server/notification/NotificationListenerStats.j"
+    },
+    {
+      "cve": "CVE-2025-48590",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48603",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48607",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2025-48614",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": "before_target=1"
+    }
+  ],
+  "scan": {
+    "revision": "android16-release@99b01a65cc4c",
+    "rules": [
+      {
+        "cve": "CVE-2025-26450",
+        "template_id": "api_guard",
+        "files_in_scope": 2953,
+        "files_parsed": 3,
+        "candidates": 0
+      },
+      {
+        "cve": "CVE-2025-26452",
+        "template_id": "api_guard",
+        "files_in_scope": 2953,
+        "files_parsed": 129,
+        "candidates": 31
+      },
+      {
+        "cve": "CVE-2025-32312",
+        "template_id": "api_guard",
+        "files_in_scope": 2953,
+        "files_parsed": 1015,
+        "candidates": 0
+      },
+      {
+        "cve": "CVE-2025-26437",
+        "template_id": "api_guard",
+        "files_in_scope": 2953,
+        "files_parsed": 3,
+        "candidates": 0
+      },
+      {
+        "cve": "CVE-2025-26432",
+        "template_id": "api_guard",
+        "files_in_scope": 2953,
+        "files_parsed": 0,
+        "candidates": 0
+      },
+      {
+        "cve": "CVE-2025-48546",
+        "template_id": "api_guard",
+        "files_in_scope": 2953,
+        "files_parsed": 5,
+        "candidates": 9
+      },
+      {
+        "cve": "CVE-2025-48537",
+        "template_id": "api_guard",
+        "files_in_scope": 2953,
+        "files_parsed": 2,
+        "candidates": 1
+      },
+      {
+        "cve": "CVE-2025-48562",
+        "template_id": "api_usage",
+        "files_in_scope": 6157,
+        "files_parsed": 4,
+        "candidates": 0
+      },
+      {
+        "cve": "CVE-2025-48614",
+        "template_id": "api_guard",
+        "files_in_scope": 2953,
+        "files_parsed": 6,
+        "candidates": 0
+      }
+    ],
+    "excluded": [],
+    "candidates": 41
+  }
+}

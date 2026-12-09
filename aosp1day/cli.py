@@ -72,6 +72,32 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         help="패치 후 다른 위치 탐지가 이 값을 넘으면 WARN. 생략 시 건수만 기록",
     )
+    check.add_argument("--decl-root", action="append", default=[],
+                       help="오버로드·상속 판단에 쓸 추가 소스 루트 (예: aosp/frameworks/base)")
+
+    # M6 제한 경로 스캔 (PASS 규칙만)
+    sc = sub.add_parser("scan-rules", help="M5 차분 검증을 통과한 규칙으로 AOSP 제한 경로 스캔 -> candidates.json")
+    sc.add_argument("cve_ids", nargs="*", help="CVE 목록 (생략 시 dataset/cve_inventory.json 의 READY 전부)")
+    sc.add_argument("--aosp-root", help="frameworks/base 루트 (기본: config.aosp_root)")
+    sc.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
+    sc.add_argument("--out", help="후보 파일 (기본: <output-root>/candidates.json)")
+    sc.add_argument("--max-other-hits", type=int, default=0, help="차분 검증 WARN 기준 (기본 0: 엄격)")
+    sc.add_argument("--allow-warn", action="store_true", help="WARN 규칙도 스캔에 사용")
+    sc.add_argument("--workers", type=int, default=1, help="병렬 프로세스 수")
+    sc.add_argument("--allow-revision-mismatch", action="store_true",
+                    help="고정 revision 이 아니거나 로컬 수정이 있어도 스캔 (예비 결과. revision_matches=false 로 기록)")
+
+    # M9 후보 보고서
+    rp = sub.add_parser("report-candidates", help="M9 candidates.json(+라벨·도달성) -> report.md / report.json")
+    rp.add_argument("--candidates", help="후보 파일 (기본: <output-root>/candidates.json)")
+    rp.add_argument("--labels", help="라벨 파일 (기본: 후보 파일과 같은 폴더의 labels.json)")
+    rp.add_argument("--reach", help="scripts/eval_reach.py 결과 (후보에 reachability 가 없을 때)")
+    rp.add_argument("--patterns", default="patterns", help="원래 CVE 패턴 폴더 (근거 표시용)")
+    rp.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
+    rp.add_argument("--out-dir", help="보고서 폴더 (기본: <output-root>/report)")
+    rp.add_argument("--public", action="store_true", help="공개용: fp 외 후보의 위치·코드 비공개 (L5)")
+    rp.add_argument("--allow-revision-mismatch", action="store_true",
+                    help="후보와 도달성 결과의 AOSP revision 이 달라도 보고서 생성 (보고서에 주의 표시)")
 
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
@@ -145,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
                 sources_root=sources,
                 output_root=output_root,
                 max_other_hits=args.max_other_hits,
+                decl_roots=args.decl_root,
             )
         except ValueError as error:
             if str(error).startswith("SOURCE_HASH_MISMATCH:"):
@@ -164,6 +191,70 @@ def main(argv: list[str] | None = None) -> int:
             f"after_other={result.after.other_hits}"
         )
         return 0 if result.status in {"PASS", "WARN"} else 1
+
+    if args.command == "report-candidates":
+        from pathlib import Path
+        from . import reporting
+        output_root = Path(args.output_root) if args.output_root else config.output_root
+        src = Path(args.candidates) if args.candidates else output_root / "candidates.json"
+        doc = reporting.load_json(src)
+        if doc is None:
+            print(f"후보 파일이 없습니다: {src}", file=sys.stderr)
+            return 2
+        reach_doc = reporting.load_json(args.reach)
+        rc = reporting.revision_check(doc, reach_doc)
+        if not rc["match"] and not args.allow_revision_mismatch:
+            print(f"[report] 중단: 후보({rc['candidates'][:12]})와 도달성 결과({rc['reach'][:12]})의 AOSP revision 이 "
+                  f"다릅니다. 그래도 만들려면 --allow-revision-mismatch", file=sys.stderr)
+            return 2
+        rep = reporting.build(doc, labels_doc=reporting.load_json(args.labels or src.parent / "labels.json"),
+                              reach_doc=reach_doc, patterns_dir=Path(args.patterns), public=args.public)
+        for p in reporting.write(rep, Path(args.out_dir) if args.out_dir else output_root / "report"):
+            print(f"[report] {p}")
+        return 0
+
+    if args.command == "scan-rules":
+        import json as _json
+        from pathlib import Path
+        from .ruleengine import scanner
+
+        inv_path = Path("dataset/cve_inventory.json")
+        inventory = {}
+        if inv_path.is_file():
+            for c in _json.loads(inv_path.read_text(encoding="utf-8")).get("cases", []):
+                inventory[c["patch"]["cve"]] = c["patch"]
+        cves = args.cve_ids or [c for c, p in inventory.items() if p.get("support_status") == "READY"]
+        aosp_root = Path(args.aosp_root) if args.aosp_root else config.aosp_root
+        if not aosp_root.is_dir():
+            print(f"AOSP 소스가 없습니다: {aosp_root}. scripts/fetch_aosp_target.sh 로 받거나 --aosp-root 를 주세요.",
+                  file=sys.stderr)
+            return 2
+        if not args.allow_revision_mismatch:
+            from .snapshot import SnapshotError, verify_aosp_snapshot
+            try:   # #53 결정: 고정 revision 불일치·dirty tree 면 중단 (#60 리뷰 1)
+                verify_aosp_snapshot(aosp_root, config.scan.aosp_revision)
+            except SnapshotError as e:
+                print(f"[scan-rules] 중단: {e}\n예비 결과가 필요하면 --allow-revision-mismatch", file=sys.stderr)
+                return 2
+        output_root = Path(args.output_root) if args.output_root else config.output_root
+        result = scanner.scan(
+            cves, aosp_root=aosp_root, paths_for=config.scan.paths_for,
+            expected_revision=config.scan.aosp_revision, patterns_dir=Path("patterns"),
+            sources_dir=Path("sources"), output_root=output_root, max_other_hits=args.max_other_hits,
+            allow_warn=args.allow_warn, workers=args.workers, inventory=inventory or None,
+        )
+        out = scanner.write(result, Path(args.out) if args.out else output_root / scanner.ScanResult.ARTIFACT)
+        scanner.write_per_cve(result, output_root)   # CVE 별 candidates.json (대시보드·M7 입력)
+        if not result.revision_matches:
+            print(f"[scan-rules] 주의: 스캔한 revision({result.aosp_revision[:12] or '알 수 없음'})이 "
+                  f"고정 revision({config.scan.aosp_revision[:12]})과 다릅니다.", file=sys.stderr)
+        for r in result.rules:
+            print(f"[scan-rules] {r['cve']} {r['template_id']}: 파일 {r['files_parsed']}/{r['files_in_scope']} 파싱, "
+                  f"후보 {r['candidates']}건")
+        for e in result.excluded:
+            print(f"[scan-rules] {e['cve']} 제외: {e['reason']} {e['detail']}")
+        print(f"[scan-rules] 후보 {len(result.candidates)}건 -> {out}")
+        return 0
 
     if args.command == "run":
         run = pipeline.run_all(args.cve_id, start=args.start, params=_params(args))

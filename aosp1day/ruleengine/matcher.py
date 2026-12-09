@@ -11,6 +11,9 @@ import re
 from pathlib import Path
 
 from ..analysis.java_ast import Call, Method, parse_methods
+from contextlib import contextmanager
+
+from ..analysis.javatypes import TypeHierarchy, call_shape_matches
 from .spec import ApiShape, MatchTarget, RuleHit, RuleSpec
 
 
@@ -48,17 +51,42 @@ def _receiver_matches(actual: str, expected: str) -> bool:
     return actual == expected or actual.endswith("." + expected) or expected.endswith("." + actual)
 
 
-def _call_matches_shape(call: Call, shape: ApiShape) -> bool:
-    return call.name == _leaf(shape.name) and (
-        shape.argc is None or len(call.args) == shape.argc
+# 오버로드 비교에 쓰는 상속 지도. validator 가 실행 동안만 설정한다 (type_hierarchy).
+_HIERARCHY: TypeHierarchy | None = None
+
+
+@contextmanager
+def type_hierarchy(hierarchy: TypeHierarchy | None):
+    global _HIERARCHY
+    previous, _HIERARCHY = _HIERARCHY, hierarchy
+    try:
+        yield
+    finally:
+        _HIERARCHY = previous
+
+
+def _same_overload(call: Call, shape: ApiShape | MatchTarget) -> bool:
+    """같은 이름이라도 다른 오버로드면 제외한다 (인자 타입·가변 인자 고려, javatypes)."""
+
+    return call_shape_matches(
+        list(call.arg_types) or [""] * len(call.args),
+        argc=shape.argc,
+        arg_types=shape.arg_types,
+        overloads=shape.overloads,
+        params=shape.params,
+        hier=_HIERARCHY,
     )
+
+
+def _call_matches_shape(call: Call, shape: ApiShape) -> bool:
+    return call.name == _leaf(shape.name) and _same_overload(call, shape)
 
 
 def _call_matches_target_shape(call: Call, target: MatchTarget) -> bool:
     return (
         call.name == _leaf(target.api)
         and _receiver_matches(call.receiver, target.receiver)
-        and (target.argc is None or len(call.args) == target.argc)
+        and _same_overload(call, target)
     )
 
 
@@ -218,11 +246,28 @@ def _match_api_usage(
 def match_java_file(path: Path, logical_file: str, rule: RuleSpec) -> list[RuleHit]:
     """Java 파일 하나에 규칙을 적용한다."""
 
-    hits: list[RuleHit] = []
+    return match_methods(logical_file, parsed_methods(path, logical_file), rule)
+
+
+def parsed_methods(path: Path, logical_file: str) -> list[tuple[Method, list[Call]]]:
+    """파일을 한 번 파싱해 (메서드, 줄 순 호출 목록)을 만든다. 규칙 여러 개에 재사용 (M6 스캔)."""
+
+    out = []
     for method in parse_methods(path, _norm_path(logical_file)):
         calls = list(method.calls()) + list(method.creations())
         # Python sort는 stable하므로 같은 줄에서는 AST 순서를 유지한다.
         calls.sort(key=lambda call: call.line)
+        out.append((method, calls))
+    return out
+
+
+def match_methods(
+    logical_file: str, methods: list[tuple[Method, list[Call]]], rule: RuleSpec
+) -> list[RuleHit]:
+    """파싱해 둔 메서드들에 규칙 하나를 적용한다."""
+
+    hits: list[RuleHit] = []
+    for method, calls in methods:
         if rule.template_id == "perm_guard":
             hits.extend(_match_perm_guard(logical_file, method, calls, rule))
         elif rule.template_id == "api_guard":
