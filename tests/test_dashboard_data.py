@@ -12,6 +12,26 @@ ROOT = Path(__file__).resolve().parents[1]
 OFFICIAL = ["CVE-2023-40094", "CVE-2023-40105", "CVE-2023-40109", "CVE-2023-40111", "CVE-2024-0037"]
 
 
+def _raw(name: str) -> dict:
+    """dataset/ 원본 JSON. 기대값은 화면 코드가 아니라 이 파일에서 직접 계산한다 (데이터가 바뀌어도 덜 깨지게)."""
+    return json.loads((ROOT / "dataset" / name).read_text(encoding="utf-8"))
+
+
+def _raw_hold_text(cve: str) -> str:
+    """inventory 원본의 hold_reasons + hold_reason_codes 로 만든 '보류 — 코드 (설명), …' 문구."""
+    inv = _raw("cve_inventory.json")
+    case = next(c for c in inv["cases"] if c["patch"]["cve"] == cve)
+    codes = inv["hold_reason_codes"]
+    return "보류 — " + ", ".join(f"{c} ({codes[c]})" for c in case["hold_reasons"])
+
+
+def _raw_hold_counts() -> list[tuple[str, int]]:
+    """inventory 원본 hold_reasons 코드별 기록 수 (건수 내림차순 → 코드순)."""
+    from collections import Counter
+    counts = Counter(code for c in _raw("cve_inventory.json")["cases"] for code in c.get("hold_reasons", []) or [])
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+
+
 # ----------------------------------------------------------------- CVE 목록
 
 
@@ -26,8 +46,13 @@ def test_cve_list_has_one_row_per_cve() -> None:
 
 def test_status_counts() -> None:
     counts = data.status_counts(data.load_cve_list())
-    # 48549 는 NEEDS_WORK·EXCLUDED 양쪽에 한 번씩 센다
-    assert counts == {"READY": 5, "NEEDS_WORK": 7, "HISTORICAL": 3, "EXCLUDED": 3}
+    # 48549 는 NEEDS_WORK·EXCLUDED 양쪽에 한 번씩 센다. 기대값은 두 원본 파일에서 직접 센다
+    from collections import Counter
+    expected = Counter(c["patch"]["support_status"] for c in _raw("cve_inventory.json")["cases"])
+    expected["EXCLUDED"] += len(_raw("excluded_cases.json")["cases"])
+    assert counts == dict(expected)
+    # #57 이후 CVE-2025-0086 이 READY (대표 결과 세트 밖, PR #57 Q1)
+    assert {e.cve_id: e for e in data.load_cve_list()}["CVE-2025-0086"].statuses[0].status == "READY"
 
 
 def test_cve_list_merges_inventory_and_excluded() -> None:
@@ -654,18 +679,20 @@ def _real(cve: str) -> data.Processing:
 
 
 def test_processing_real_final_demo_cases() -> None:
-    """final-demo §2 4건 + CVE-2025-48549 (main 값 기준. PR #57 병합 전이라 hold_reasons 없음)."""
+    """final-demo §2 4건 + CVE-2025-48549 (main 실제 값. 보류 사유는 inventory 원본에서 직접 만든 문구와 비교)."""
     code, text, detail = _excluded_detail("CVE-2023-40091")
     assert (code, text) == ("NATIVE_CODE", "C/C++ 네이티브 수정")
     assert _real("CVE-2023-40091").text == f"제외 — NATIVE_CODE (C/C++ 네이티브 수정) · {detail}"
     code, text, detail = _excluded_detail("CVE-2023-21029")
     assert code == "NO_PUBLIC_COMMIT"
     assert _real("CVE-2023-21029").text == f"제외 — NO_PUBLIC_COMMIT ({text}) · {detail}"
-    assert _real("CVE-2023-21244").text == "보류 — 보류 사유는 PR #57 병합 후 표시"
+    assert _real("CVE-2023-21244").text == _raw_hold_text("CVE-2023-21244")
     assert _real("CVE-2021-0327").text == "범위(2023~2025) 밖 참고용"
     code, text, detail = _excluded_detail("CVE-2025-48549")
     p = _real("CVE-2025-48549")
-    assert p.text == f"보류 — 보류 사유는 PR #57 병합 후 표시 / 제외 — {code} ({text}) · {detail}"
+    assert p.text == f"{_raw_hold_text('CVE-2025-48549')} / 제외 — {code} ({text}) · {detail}"
+    # CVE-2025-0086: READY 지만 대표 결과 세트 밖 (PR #57 Q1)
+    assert _real("CVE-2025-0086").text == data.OUTSIDE_SET_TEXT and not _real("CVE-2025-0086").representative
 
 
 @pytest.mark.parametrize("cve", OFFICIAL)
@@ -677,14 +704,20 @@ def test_processing_real_representative(cve: str) -> None:
 
 
 def test_scope_reasons_real_excluded() -> None:
-    """main 실제 값: type_coverage.md '제외 사유 분포' 와 같은 NATIVE_CODE 2 · NO_PUBLIC_COMMIT 1."""
+    """main 실제 값. 제외 사유는 excluded_cases.json, 보류 사유는 cve_inventory.json 원본에서 직접 센 값과 비교."""
+    from collections import Counter
     r = data.scope_reasons()
-    assert [(x.code, x.count) for x in r.excluded] == [("NATIVE_CODE", 2), ("NO_PUBLIC_COMMIT", 1)]
+    excl = Counter(c["exclude_reason"] for c in _raw("excluded_cases.json")["cases"])
+    assert [(x.code, x.count) for x in r.excluded] == sorted(excl.items(), key=lambda kv: (-kv[1], kv[0]))
     native = r.excluded[0]
     assert native.text == "C/C++ 네이티브 수정"
     assert len(native.notes) == 1 and native.notes[0].startswith("CVE-2025-48549: ") and "부분 제외" in native.notes[0]
     assert r.excluded[1].notes == []
-    assert r.hold is None   # main 에는 hold_reasons 키가 없음
+    # #57 병합 후: hold_reasons 코드별 기록 수 = inventory 원본에서 직접 센 값, 설명은 hold_reason_codes
+    codes = _raw("cve_inventory.json")["hold_reason_codes"]
+    assert r.hold is not None
+    assert [(x.code, x.count) for x in r.hold] == _raw_hold_counts()
+    assert all(x.text == codes[x.code] for x in r.hold)
 
 
 def test_scope_reasons_hold_from_pr57_format(tmp_path: Path) -> None:

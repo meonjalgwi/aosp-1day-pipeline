@@ -31,6 +31,18 @@ CVES = [
 ]
 
 
+def _raw(name: str, root: Path = ROOT) -> dict:
+    """dataset/ 원본 JSON. 기대값은 화면 코드가 아니라 이 파일에서 직접 계산한다 (데이터가 바뀌어도 덜 깨지게)."""
+    return json.loads((root / "dataset" / name).read_text(encoding="utf-8"))
+
+
+def _raw_hold_text(cve: str) -> str:
+    """inventory 원본의 hold_reasons + hold_reason_codes 로 만든 '보류 — 코드 (설명), …' 문구."""
+    inv = _raw("cve_inventory.json")
+    case = next(c for c in inv["cases"] if c["patch"]["cve"] == cve)
+    return "보류 — " + ", ".join(f"{c} ({inv['hold_reason_codes'][c]})" for c in case["hold_reasons"])
+
+
 def _run(page: str, cve: str | None = None) -> AppTest:
     at = AppTest.from_file(str(APP), default_timeout=30)
     if cve:
@@ -70,13 +82,18 @@ def test_default_cve_and_conflict_warning() -> None:
 
 
 def test_status_filter_shows_17_cves() -> None:
-    """서로 다른 CVE 17개 기준. 48549 는 NEEDS_WORK·EXCLUDED 양쪽 칩에 한 번씩 센다."""
+    """서로 다른 CVE 17개 기준. 48549 는 NEEDS_WORK·EXCLUDED 양쪽 칩에 한 번씩 센다. 칩 숫자는 원본 파일에서 직접 센다."""
+    from collections import Counter
+    inv, excl = _raw("cve_inventory.json")["cases"], _raw("excluded_cases.json")["cases"]
+    counts = Counter(c["patch"]["support_status"] for c in inv)
+    counts["EXCLUDED"] += len(excl)
+    total = len({c["patch"]["cve"] for c in inv} | {c["cve"] for c in excl})
     at = _run("views/overview.py")
     seg = at.get("button_group")[0]
-    assert [o.content for o in seg.proto.options] == [
-        "전체 17", "READY 5", "NEEDS_WORK 7", "HISTORICAL 3", "EXCLUDED 3",
+    assert [o.content for o in seg.proto.options] == [f"전체 {total}"] + [
+        f"{s} {counts[s]}" for s in ("READY", "NEEDS_WORK", "HISTORICAL", "EXCLUDED")
     ]
-    assert any("CVE 17개" in c.value for c in at.caption)
+    assert any(f"CVE {total}개" in c.value for c in at.caption)
 
 
 def test_picking_cve_in_popover_updates_selection() -> None:
@@ -613,12 +630,12 @@ def test_overview_status_line_real_cases() -> None:
     assert _status_line(_run("views/overview.py", "CVE-2023-40105")) == [":material/check_circle: 처리 상태: 대표 결과"]
     assert _status_line(_run("views/overview.py", "CVE-2021-0327")) == [":material/info: 처리 상태: 범위(2023~2025) 밖 참고용"]
     assert _status_line(_run("views/overview.py", "CVE-2023-21244")) == [
-        ":material/info: 처리 상태: 보류 — 보류 사유는 PR #57 병합 후 표시"]
+        f":material/info: 처리 상태: {_raw_hold_text('CVE-2023-21244')}"]
     # EXCLUDED 만 있으면 제외 상자가 이미 이유를 보여 주므로 한 줄을 더 쓰지 않음
     assert _status_line(_run("views/overview.py", "CVE-2023-40091")) == []
     # 상태 둘: 보류 이유만 한 줄, 제외 이유는 제외 상자에
     at = _run("views/overview.py", "CVE-2025-48549")
-    assert _status_line(at) == [":material/info: 처리 상태: 보류 — 보류 사유는 PR #57 병합 후 표시"]
+    assert _status_line(at) == [f":material/info: 처리 상태: {_raw_hold_text('CVE-2025-48549')}"]
     assert sum("제외 사유" in m.value for m in at.markdown) == 1
 
 
@@ -631,7 +648,10 @@ def test_missing_notes_use_processing_text() -> None:
     assert f":material/info: 취약 패턴 없음 — {reason}" in caps("views/patterns.py")
     assert f":material/info: 탐지 규칙 없음 — {reason}" in caps("views/rules.py")
     assert f":material/info: 스캔 대상 아님 — {reason}" in caps("views/candidates.py")
-    assert SCAN_NOTE in caps_for("CVE-2023-40105")
+    # #60 이후 40105 는 candidates.json 이 있고 후보 0개 → "스캔 전" 이 아니라 "후보 N개" (N 은 파일에서 직접 셈)
+    raw = json.loads((ROOT / "examples/output/CVE-2023-40105/candidates.json").read_text(encoding="utf-8"))
+    caps_40105 = caps_for("CVE-2023-40105")
+    assert f"후보 {len(raw['candidates'])}개" in caps_40105 and SCAN_NOTE not in caps_40105
 
 
 def caps_for(cve: str) -> list[str]:
@@ -661,11 +681,20 @@ def test_report_page_before_eval_and_report(tmp_repo: Path) -> None:
     assert ":gray[:material/hourglass_empty: **평가 전 (M11, 3주차)**]" in texts
     assert texts.count(":gray[:material/hourglass_empty: **보고서 생성 전 (M9, 3주차)**]") == 2   # 미리보기·다운로드
     assert len(at.get("download_button")) == 0
-    # 범위 밖 표: 제외 사유 (실제 dataset 복사본), 보류 사유는 main 처럼 키 없음
+    # 범위 밖 표 (실제 dataset 복사본): 기대값은 복사본 원본 파일에서 직접 센 값
+    from collections import Counter
+    order = lambda c: sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))
+    excl = order(Counter(c["exclude_reason"] for c in _raw("excluded_cases.json", tmp_repo)["cases"]))
+    inv = _raw("cve_inventory.json", tmp_repo)
+    hold = order(Counter(code for c in inv["cases"] for code in c.get("hold_reasons", []) or []))
     df = at.dataframe[0].value
-    assert list(df["사유"]) == ["NATIVE_CODE", "NO_PUBLIC_COMMIT"] and list(df["기록 수"]) == [2, 1]
+    assert list(zip(df["사유"], df["기록 수"])) == excl
     assert "부분 제외" in df["메모"][0] and df["메모"][1] == ""
-    assert ":material/info: 보류 사유는 PR #57 병합 후 표시" in texts
+    # 보류 사유 표: #57 병합 후 채워짐 (코드·설명·기록 수 모두 inventory 원본 값)
+    hold_df = at.dataframe[1].value
+    assert list(zip(hold_df["사유"], hold_df["기록 수"])) == hold
+    assert list(hold_df["설명"]) == [inv["hold_reason_codes"][c] for c, _ in hold]
+    assert f":material/info: {data.HOLD_PENDING_TEXT}" not in texts
     assert not any("합계" in t for t in texts)
 
 
