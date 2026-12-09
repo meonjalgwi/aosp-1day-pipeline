@@ -19,3 +19,7 @@ aosp/
 # 비밀값
 .env
 .env.*
+
+# hold-out 원본 소스 (source.json 의 커밋에서 다시 받음: scripts/eval_holdout2.py --source-repo)
+evaluation/holdout*/sources/*/before/
+evaluation/holdout*/sources/*/after/

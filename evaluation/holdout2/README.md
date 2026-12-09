@@ -23,4 +23,14 @@
 ## 파일
 - `ground_truth.json`: 선정·제외 사유, 사전 라벨, 블라인드 라벨, 확정 라벨, 두 코드의 예측
 - `blind_labels_{gemini,chatgpt,claude_agent}.csv`, `blind_case_map.json`
-- `sources/<CVE>/source.json`, `patch.diff` (before·after 원본은 커밋하지 않음)
+- `sources/<CVE>/source.json`, `patch.diff` (before·after 원본은 커밋하지 않음, `.gitignore`)
+
+## 재계산 (`scripts/eval_holdout2.py`)
+원본을 source.json 의 커밋에서 받고(sha256 확인), 지정한 코드로 41건을 다시 분류해 저장된 예측과 비교합니다. 다르면 실패합니다.
+```
+git worktree add ../frozen 5cb4df5
+python scripts/eval_holdout2.py --source-repo <frameworks/base 저장소> --code ../frozen --check predicted
+# → 분류 정확도 27/41, 저장된 predicted 와 41건 모두 일치
+```
+- `--check predicted_main_81b75a1` + `--code` 81b75a1 worktree 는 29/41 을 재현합니다.
+- 고정 코드 이후 수정(#72 리뷰 반영 등)은 hold-out 2 를 본 뒤라 성능 수치로 쓰지 않습니다.
