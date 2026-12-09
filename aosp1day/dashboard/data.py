@@ -25,7 +25,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -105,7 +105,7 @@ class StatusEntry:
     reason_text: str = ""     # reason_codes 설명 (예: C/C++ 네이티브 수정)
     detail: str = ""          # 사람이 쓴 설명 (inventory notes / excluded detail)
     scope: str = ""           # excluded scope (부분 제외 범위 등, 있는 경우만)
-    # inventory 보류 사유 (code, 설명). 키가 파일에 없으면 None (PR #57 병합 전 main), 있으면 그 값 그대로
+    # inventory 보류 사유 (code, 설명). case 에 hold_reasons 키가 없으면 None, 있으면 그 값 그대로
     hold_reasons: list[tuple[str, str]] | None = None
 
 
@@ -124,7 +124,7 @@ class CveEntry:
     guard_type: str = ""
     changed_methods: list[str] = field(default_factory=list)
     advisory: dict = field(default_factory=dict)
-    # PR #57 의 공지 메타데이터 (cases[].advisory). merge 전에는 비어 있다.
+    # 공지 메타데이터 (cases[].advisory, PR #57). advisory 가 없는 case 는 비어 있다.
 
     @property
     def severity(self) -> str:
@@ -427,15 +427,17 @@ def load_rule_result(
 # 판정은 파일 존재와 inventory/excluded 의 실제 값만 쓴다.
 
 REPRESENTATIVE_TEXT = "대표 결과"
-OUTSIDE_SET_TEXT = "대표 결과 세트 밖 (PR #57 Q1 합의)"
-HOLD_PENDING_TEXT = "보류 사유는 PR #57 병합 후 표시"
+OUTSIDE_SET_TEXT = "대표 결과 세트 밖"   # 근거: PR #57 Q1 합의 (대표 결과 세트는 5건 유지, 예: CVE-2025-0086)
+HOLD_PENDING_TEXT = "보류 사유 기록 없음"   # NEEDS_WORK 인데 case 에 hold_reasons 키가 없을 때
 HISTORICAL_TEXT = "범위(2023~2025) 밖 참고용"
 
 
 @dataclass
 class ProcessingReason:
     status: str               # READY | NEEDS_WORK | HISTORICAL | EXCLUDED
-    text: str                 # 화면 문구
+    text: str                 # 화면 문구 (코드 + 설명. 다른 페이지의 '결과 없음' 안내에 씀)
+    short: str = ""           # 코드만 (개요 상단 한 줄). 설명이 따로 없는 상태는 text 와 같음
+    help: str = ""            # short 에서 뺀 설명 (ⓘ 도움말). 없으면 ""
 
 
 @dataclass
@@ -455,6 +457,29 @@ class Processing:
         if self.representative:
             return REPRESENTATIVE_TEXT
         return " / ".join(r.text for r in self.reasons if r.status != status)
+
+    def short_without(self, status: str) -> tuple[str, str]:
+        """text_without 의 짧은 판: (코드만 쓴 문구, ⓘ 설명). 개요 상단 한 줄이 탭 높이를 넘지 않게 (Step 2 (가))."""
+        if self.representative:
+            return REPRESENTATIVE_TEXT, ""
+        rest = [r for r in self.reasons if r.status != status]
+        return " / ".join(r.short or r.text for r in rest), "\n".join(r.help for r in rest if r.help)
+
+
+def _code_help(items: list[tuple[str, str]]) -> str:
+    """(코드, 설명) 목록 → ⓘ 용 markdown 목록. 설명이 없는 코드는 코드만."""
+    return "\n".join(f"- **{c}**: {t}" if t else f"- **{c}**" for c, t in items)
+
+
+def _reason_parts(s: StatusEntry) -> tuple[str, str, str]:
+    """(긴 문구, 코드만 쓴 문구, ⓘ 설명). 설명이 따로 없는 상태는 긴 문구 = 짧은 문구, 설명 ''."""
+    text = _reason_text(s)
+    if s.status == "NEEDS_WORK" and s.hold_reasons:
+        return text, "보류 — " + " · ".join(c for c, _ in s.hold_reasons), _code_help(s.hold_reasons)
+    if s.status == "EXCLUDED" and s.reason:
+        help_text = _code_help([(s.reason, s.reason_text)]) + (f"\n\n{s.detail}" if s.detail else "")
+        return text, f"제외 — {s.reason}", help_text
+    return text, text, ""
 
 
 def _reason_text(s: StatusEntry) -> str:
@@ -483,10 +508,10 @@ def processing_status(entry: CveEntry, root: Path | None = None) -> Processing:
     if not representative:
         seen: set[tuple[str, str]] = set()
         for s in entry.statuses:
-            item = (s.status, _reason_text(s))
-            if item not in seen:
-                seen.add(item)
-                reasons.append(ProcessingReason(*item))
+            text, short, help_text = _reason_parts(s)
+            if (s.status, text) not in seen:
+                seen.add((s.status, text))
+                reasons.append(ProcessingReason(s.status, text, short, help_text))
     return Processing(cve_id=entry.cve_id, representative=representative, reasons=reasons)
 
 
@@ -503,7 +528,7 @@ class ScopeReasons:
     """범위 밖 사유별 건수 (final-demo §2 보고서 '한계', design.md §11 scope_report). 전체 CVE 기준.
 
     excluded: excluded_cases.json 기록 수 (exclude_reason 별).
-    hold    : inventory hold_reasons 코드별 기록 수. 어느 case 에도 키가 없으면 None (PR #57 병합 전 main).
+    hold    : inventory hold_reasons 코드별 기록 수. 어느 case 에도 키가 없으면 None.
     두 표를 더한 합계는 내지 않는다 (48549 처럼 두 파일에 다 있는 CVE 가 있음).
     """
 
@@ -792,20 +817,33 @@ def _is_abs_path(text: str) -> bool:
     return bool(_ABS_PATH.fullmatch(text))
 
 
-def display_path(text: str, root: Path | None = None) -> str:
-    """절대 경로면 저장소 기준 상대 경로로. 저장소 밖이면 '<저장소 밖>/파일명'. 원본 파일은 바꾸지 않는다."""
+_WIN_DRIVE = re.compile(r"[A-Za-z]:[\\/]")
+
+
+def display_path(text: str, root: PurePath | None = None) -> str:
+    """절대 경로면 저장소 기준 상대 경로로. 저장소 밖이면 '<저장소 밖>/파일명'. 원본 파일은 바꾸지 않는다.
+
+    Windows·Unix 모두 먼저 '경로.relative_to(저장소 루트)' 를 시도하고, ValueError 일 때만 저장소 밖으로 본다 (#59 리뷰).
+    - 지금 OS 형식의 경로(Linux 의 /…, Windows 의 C:\…): Path.resolve() 로 정규화한 뒤 비교
+    - 다른 OS 형식의 경로(Linux 에서 본 C:\…, Windows 에서 본 /…): resolve 하면 현재 폴더 아래로 잘못 붙으므로
+      그 형식의 PurePath 로 글자 그대로 비교 (Windows 형식은 대소문자 구분 없음). '..' 가 있으면 정규화할 수 없어 저장소 밖
+    """
     if not isinstance(text, str) or not _is_abs_path(text):
         return text
-    name = Path(text.replace("\\", "/")).name
-    if not text.startswith("/"):
-        return f"<저장소 밖>/{name}"   # Windows 경로: 이 저장소 경로와 비교할 수 없음
+    flavor = PureWindowsPath if _WIN_DRIVE.match(text) else PurePosixPath
+    name = flavor(text).name
+    base = root if root is not None else REPO_ROOT
     try:
-        return Path(text).resolve().relative_to(_root(root).resolve()).as_posix()
+        if isinstance(Path(), flavor):   # 지금 OS 형식
+            return Path(text).resolve().relative_to(Path(base).resolve()).as_posix()
+        if ".." in flavor(text).parts:
+            raise ValueError
+        return flavor(text).relative_to(flavor(str(base))).as_posix()
     except ValueError:
         return f"<저장소 밖>/{name}"
 
 
-def mask_abs_paths(value: Any, root: Path | None = None) -> Any:
+def mask_abs_paths(value: Any, root: PurePath | None = None) -> Any:
     """JSON 값 안의 절대 경로 문자열을 화면용으로 바꾼 사본 (dict·list 재귀)."""
     if isinstance(value, dict):
         return {k: mask_abs_paths(v, root) for k, v in value.items()}
@@ -838,18 +876,22 @@ def label_progress(candidates: list[dict] | None) -> LabelProgress | None:
 
 
 def bulletin_note(entry: CveEntry) -> str | None:
-    """인벤토리 bulletin 과 advisory.bulletin(PR #57)이 다를 때 ⓘ 에 넣을 설명. 같거나 한쪽이 없으면 None.
+    """'공지' 칸 ⓘ 설명. 표시할 것이 없으면 None.
 
-    화면의 '기준 공지' 칸은 인벤토리 bulletin 을 쓰고, 다르면 이 설명을 ⓘ 로 붙인다.
-    TODO(#57): retro_cutoff_at 같은 회고 기준 필드가 생기면 개요의 회고 검증 카드는
-    bulletin 이 아니라 그 필드를 쓴다 (이 함수는 '기준 공지' 표시용으로만 남긴다).
+    - 인벤토리 bulletin 과 advisory.bulletin 이 다르면 두 값을 출처와 함께
+    - advisory.retro_cutoff_at 이 있으면 그 값과 retro_cutoff_basis (회고 검증 시간 기준, #57 Q4. 공지일과 따로 기록)
+    화면의 '공지' 칸 값은 인벤토리 bulletin 그대로 둔다.
     """
     inv = entry.bulletin
     adv = entry.advisory_bulletin
-    if not inv or not adv or adv.startswith(inv):
-        return None
-    return (
-        f"- 인벤토리 bulletin: **{inv}** — CVE 레코드(NVD) 기준\n"
-        f"- advisory.bulletin: **{adv}** — ASB 공지 표 기준\n\n"
-        "회고 검증 기준 날짜는 PR #57 에서 정리 중"
-    )
+    lines: list[str] = []
+    if inv and adv and not adv.startswith(inv):
+        lines += [
+            f"- 인벤토리 bulletin: **{inv}** — CVE 레코드(NVD) 기준",
+            f"- advisory.bulletin: **{adv}** — ASB 공지 표 기준",
+        ]
+    cutoff = entry.advisory.get("retro_cutoff_at", "")
+    if cutoff:
+        basis = entry.advisory.get("retro_cutoff_basis", "")
+        lines.append(f"- 회고 검증 기준: **{cutoff}**" + (f" — {basis}" if basis else ""))
+    return "\n".join(lines) or None

@@ -18,8 +18,8 @@ from aosp1day.dashboard import data, ui
 
 TAB_HEIGHT = 560
 PREVIEW_HEIGHT = 470   # report.md 미리보기 칸. 넘치면 칸 안에서만 스크롤
-EVAL_PENDING = "평가 전 (M11, 3주차)"
-REPORT_PENDING = "보고서 생성 전 (M9, 3주차)"
+EVAL_PENDING = "평가 전 (M11)"
+REPORT_PENDING = "보고서 생성 전 (M9)"
 
 entry = ui.current_cve()
 

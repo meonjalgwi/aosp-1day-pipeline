@@ -44,16 +44,17 @@ def _exclusion(s: data.StatusEntry) -> None:
 
 def _patch_info(e: data.CveEntry) -> None:
     # 맨 위 한 줄: 처리 상태와 이유 + (없으면) advisory 안내. 같은 줄에 둬서 탭 높이를 늘리지 않는다.
+    # 이유는 코드만 쓰고 설명(hold_reason_codes / reason_codes)은 ⓘ 로 (설명이 길어 줄이 접히면 탭이 넘침).
     # EXCLUDED 이유는 바로 아래 제외 상자에 있으므로 빼서 겹치지 않게 한다.
     p = ui.processing(e.cve_id)
-    line = p.text_without("EXCLUDED") if p else ""
+    line, line_help = p.short_without("EXCLUDED") if p else ("", "")
     if line or not e.advisory:
         with st.container(horizontal=True, gap="medium"):
             if line:
                 icon = ":material/check_circle:" if p.representative else ":material/info:"
-                st.caption(f"{icon} 처리 상태: {line}", width="content")
+                st.caption(f"{icon} 처리 상태: {line}", help=line_help or None, width="content")
             if not e.advisory:
-                st.caption(":material/info: advisory 는 PR #57 병합 후 표시", width="content")
+                st.caption(":material/info: advisory 없음", width="content")
     for s in e.exclusions:
         _exclusion(s)
     note = data.bulletin_note(e)

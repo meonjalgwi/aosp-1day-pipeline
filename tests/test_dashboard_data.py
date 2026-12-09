@@ -396,7 +396,27 @@ def test_bulletin_note_when_values_differ(tmp_path: Path) -> None:
     assert note is not None
     assert "2024-02" in note and "CVE 레코드(NVD) 기준" in note
     assert "2025-02-01" in note and "ASB 공지 표 기준" in note
-    assert "회고 검증 기준 날짜는 PR #57 에서 정리 중" in note
+    assert "회고 검증 기준" not in note and "정리 중" not in note   # retro_cutoff_at 없음
+
+
+def test_bulletin_note_retro_cutoff(tmp_path: Path) -> None:
+    """retro_cutoff_at 이 있으면 bulletin 이 같아도 회고 기준 줄을 넣는다. 값은 가짜."""
+    root = _inventory_with_advisory(tmp_path, "CVE-2023-40105", {
+        "bulletin": "2023-11-01", "retro_cutoff_at": "2000-01-01T00:00:00+00:00", "retro_cutoff_basis": "가짜 근거"})
+    entry = {e.cve_id: e for e in data.load_cve_list(root=root)}["CVE-2023-40105"]
+    assert data.bulletin_note(entry) == "- 회고 검증 기준: **2000-01-01T00:00:00+00:00** — 가짜 근거"
+
+
+def test_bulletin_note_real_0037() -> None:
+    """실제 inventory 의 CVE-2024-0037: 두 bulletin + 회고 기준 (기대값은 inventory 원본에서)."""
+    case = next(c for c in _raw("cve_inventory.json")["cases"] if c["patch"]["cve"] == "CVE-2024-0037")
+    adv = case["advisory"]
+    entry = {e.cve_id: e for e in data.load_cve_list()}["CVE-2024-0037"]
+    assert data.bulletin_note(entry) == "\n".join([
+        f"- 인벤토리 bulletin: **{case['bulletin']}** — CVE 레코드(NVD) 기준",
+        f"- advisory.bulletin: **{adv['bulletin']}** — ASB 공지 표 기준",
+        f"- 회고 검증 기준: **{adv['retro_cutoff_at']}** — {adv['retro_cutoff_basis']}",
+    ])
 
 
 # ----------------------------------------------------------------- 제외 기록 (excluded_cases.json)
@@ -596,6 +616,30 @@ def test_display_path(tmp_path: Path) -> None:
     assert masked == {"a": ["output/CVE-1/rules/r.json", {"b": "<저장소 밖>/y.json"}], "n": 1}
 
 
+def test_display_path_windows_form() -> None:
+    """Windows 형태 경로도 먼저 저장소 기준 상대 경로를 시도하고, 밖일 때만 '<저장소 밖>' (#59 현아 님 리뷰).
+
+    Linux 에서도 확인할 수 있게 저장소 루트를 PureWindowsPath 로 준다. 값은 가짜 경로.
+    """
+    from pathlib import PureWindowsPath
+    root = PureWindowsPath("C:/work/aosp-1day-pipeline")
+    inside = "C:\\work\\aosp-1day-pipeline\\examples\\output\\CVE-1\\rules\\r.json"
+    assert data.display_path(inside, root=root) == "examples/output/CVE-1/rules/r.json"
+    assert data.display_path("c:/WORK/aosp-1day-pipeline/sources/A.java", root=root) == "sources/A.java"   # 대소문자 무시
+    assert data.display_path("C:\\Users\\me\\r.json", root=root) == "<저장소 밖>/r.json"
+    assert data.display_path("D:\\work\\aosp-1day-pipeline\\x.json", root=root) == "<저장소 밖>/x.json"
+    assert data.display_path("C:\\work\\aosp-1day-pipeline\\..\\secret\\k.json", root=root) == "<저장소 밖>/k.json"
+    assert data.display_path("/home/me/aosp-1day-pipeline/x.json", root=root) == "<저장소 밖>/x.json"   # 다른 OS 형식
+    masked = data.mask_abs_paths({"query_file": inside, "n": 1}, root=root)
+    assert masked == {"query_file": "examples/output/CVE-1/rules/r.json", "n": 1}
+
+
+def test_display_path_windows_form_not_under_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Linux 에서 C:\\… 를 resolve 하면 현재 폴더 아래로 붙는다. 현재 폴더가 저장소 루트여도 '<저장소 밖>' 이어야 한다."""
+    monkeypatch.chdir(tmp_path)
+    assert data.display_path("C:\\Users\\me\\r.json", root=tmp_path) == "<저장소 밖>/r.json"
+
+
 # ----------------------------------------------------------------- 처리 상태와 이유 (final-demo §2)
 
 
@@ -632,7 +676,7 @@ def test_processing_representative(tmp_path: Path) -> None:
 
 def test_processing_ready_outside_set(tmp_path: Path) -> None:
     root = _fake_repo(tmp_path, [_inv("CVE-0000-0001", "READY")])
-    assert _status(root, "CVE-0000-0001").text == "대표 결과 세트 밖 (PR #57 Q1 합의)"
+    assert _status(root, "CVE-0000-0001").text == "대표 결과 세트 밖"
 
 
 def test_processing_needs_work_without_and_with_hold_reasons(tmp_path: Path) -> None:
@@ -643,14 +687,21 @@ def test_processing_needs_work_without_and_with_hold_reasons(tmp_path: Path) -> 
          _inv("CVE-0000-0003", "NEEDS_WORK", hold_reasons=[])],
         inventory_extra={"hold_reason_codes": {"FAKE_HOLD": "가짜 보류 설명"}},
     )
-    assert _status(root, "CVE-0000-0001").text == "보류 — 보류 사유는 PR #57 병합 후 표시"
+    assert _status(root, "CVE-0000-0001").text == "보류 — 보류 사유 기록 없음"
     assert _status(root, "CVE-0000-0002").text == "보류 — FAKE_HOLD (가짜 보류 설명), NO_TEXT"
     assert _status(root, "CVE-0000-0003").text == "보류 — hold_reasons 비어 있음"
+    # 개요 상단 한 줄용: 코드만 " · " 로, 설명은 ⓘ (설명이 없는 코드는 코드만)
+    assert _status(root, "CVE-0000-0002").short_without("EXCLUDED") == (
+        "보류 — FAKE_HOLD · NO_TEXT", "- **FAKE_HOLD**: 가짜 보류 설명\n- **NO_TEXT**")
+    # 설명이 따로 없는 경우는 긴 문구 그대로, ⓘ 없음
+    assert _status(root, "CVE-0000-0001").short_without("EXCLUDED") == ("보류 — 보류 사유 기록 없음", "")
+    assert _status(root, "CVE-0000-0003").short_without("EXCLUDED") == ("보류 — hold_reasons 비어 있음", "")
 
 
 def test_processing_historical(tmp_path: Path) -> None:
     root = _fake_repo(tmp_path, [_inv("CVE-0000-0001", "HISTORICAL")])
     assert _status(root, "CVE-0000-0001").text == "범위(2023~2025) 밖 참고용"
+    assert _status(root, "CVE-0000-0001").short_without("EXCLUDED") == ("범위(2023~2025) 밖 참고용", "")
 
 
 def test_processing_excluded_and_two_statuses(tmp_path: Path) -> None:
@@ -663,9 +714,22 @@ def test_processing_excluded_and_two_statuses(tmp_path: Path) -> None:
     assert _status(root, "CVE-0000-0001").text == "제외 — FAKE_CODE (가짜 설명) · 가짜 상세"
     two = _status(root, "CVE-0000-0002")
     assert [r.status for r in two.reasons] == ["NEEDS_WORK", "EXCLUDED"]
-    assert two.text == "보류 — 보류 사유는 PR #57 병합 후 표시 / 제외 — FAKE_CODE (가짜 설명) · 부분 제외 상세"
-    assert two.text_without("EXCLUDED") == "보류 — 보류 사유는 PR #57 병합 후 표시"
+    assert two.text == "보류 — 보류 사유 기록 없음 / 제외 — FAKE_CODE (가짜 설명) · 부분 제외 상세"
+    assert two.text_without("EXCLUDED") == "보류 — 보류 사유 기록 없음"
     assert _status(root, "CVE-0000-0001").text_without("EXCLUDED") == ""
+    # 짧은 판: 제외는 코드만, 설명(reason_codes)과 상세는 ⓘ
+    assert _status(root, "CVE-0000-0001").short_without("") == (
+        "제외 — FAKE_CODE", "- **FAKE_CODE**: 가짜 설명\n\n가짜 상세")
+    assert two.short_without("EXCLUDED") == ("보류 — 보류 사유 기록 없음", "")
+
+
+def test_processing_short_representative_and_outside_set(tmp_path: Path) -> None:
+    root = _fake_repo(tmp_path, [_inv("CVE-0000-0001", "READY"), _inv("CVE-0000-0002", "READY")])
+    (root / "patterns").mkdir()
+    (root / "patterns/CVE-0000-0001.json").write_text("{}", encoding="utf-8")
+    (root / "examples/output/CVE-0000-0001").mkdir(parents=True)
+    assert _status(root, "CVE-0000-0001").short_without("EXCLUDED") == ("대표 결과", "")
+    assert _status(root, "CVE-0000-0002").short_without("EXCLUDED") == ("대표 결과 세트 밖", "")
 
 
 def _excluded_detail(cve: str) -> tuple[str, str, str]:

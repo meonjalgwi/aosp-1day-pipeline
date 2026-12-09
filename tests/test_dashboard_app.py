@@ -109,7 +109,7 @@ def test_picking_cve_in_popover_updates_selection() -> None:
 
 
 INFO_LABELS = ["컴포넌트", "취약 메서드", "유형", "영향 버전", "검사 분류", "공지", "취약점 종류", "심각도"]
-ADVISORY_NOTE = "advisory 는 PR #57 병합 후 표시"
+ADVISORY_NOTE = "advisory 없음"
 
 
 @pytest.fixture
@@ -177,7 +177,22 @@ def test_patch_info_with_advisory(tmp_repo: Path) -> None:
     value, help_text = cells["공지"]
     assert value == "2024-02"
     assert "CVE 레코드(NVD) 기준" in help_text and "ASB 공지 표 기준" in help_text
-    assert "회고 검증 기준 날짜는 PR #57 에서 정리 중" in help_text
+    # 가짜 advisory 에 retro_cutoff_at 이 없으면 회고 기준 줄도, 예전 '정리 중' 문구도 없음
+    assert "회고 검증 기준" not in help_text and "정리 중" not in help_text
+
+
+def test_patch_info_bulletin_help_real_0037() -> None:
+    """실제 inventory: CVE-2024-0037 공지 ⓘ 에 두 bulletin 과 retro_cutoff_at·retro_cutoff_basis (파일 값 그대로)."""
+    inv = _raw("cve_inventory.json")
+    case = next(c for c in inv["cases"] if c["patch"]["cve"] == "CVE-2024-0037")
+    adv = case["advisory"]
+    at = _run("views/overview.py", "CVE-2024-0037")
+    assert not at.exception, [e.value for e in at.exception]
+    value, help_text = _info_cells(at)["공지"]
+    assert value == case["bulletin"]
+    assert f"**{case['bulletin']}**" in help_text and f"**{adv['bulletin']}**" in help_text
+    assert f"- 회고 검증 기준: **{adv['retro_cutoff_at']}** — {adv['retro_cutoff_basis']}" in help_text
+    assert "정리 중" not in help_text
 
 
 def test_overview_placeholders() -> None:
@@ -422,7 +437,7 @@ def test_patterns_missing_file(tmp_repo: Path) -> None:
     at = _run("views/patterns.py", "CVE-2023-40105")  # tmp_repo 에는 patterns/ 가 없음
     assert not at.exception, [e.value for e in at.exception]
     notes = [c.value for c in at.caption if "취약 패턴 없음" in c.value]
-    assert notes == [":material/info: 취약 패턴 없음 — 대표 결과 세트 밖 (PR #57 Q1 합의)"] * 3
+    assert notes == [":material/info: 취약 패턴 없음 — 대표 결과 세트 밖"] * 3
     assert _card_titles(at) == [] and _codes(at) == [] and len(at.dataframe) == 0
 
 
@@ -508,7 +523,7 @@ def test_rules_missing_result(tmp_repo: Path) -> None:
     at = _run("views/rules.py", "CVE-2023-40105")   # tmp_repo 에는 examples/output 이 없음
     assert not at.exception, [e.value for e in at.exception]
     notes = [c.value for c in at.caption if "탐지 규칙 없음" in c.value]
-    assert notes == [":material/info: 탐지 규칙 없음 — 대표 결과 세트 밖 (PR #57 Q1 합의)"] * 3
+    assert notes == [":material/info: 탐지 규칙 없음 — 대표 결과 세트 밖"] * 3
     assert len(at.code) == 0 and len(at.dataframe) == 0 and len(at.json) == 0
 
 
@@ -565,7 +580,7 @@ def test_candidates_not_scan_target(tmp_repo: Path) -> None:
     at = _run("views/candidates.py", "CVE-2023-40105")   # tmp_repo 에는 patterns·examples 없음
     assert not at.exception, [e.value for e in at.exception]
     caps = [c.value for c in at.caption]
-    assert ":material/info: 스캔 대상 아님 — 대표 결과 세트 밖 (PR #57 Q1 합의)" in caps
+    assert ":material/info: 스캔 대상 아님 — 대표 결과 세트 밖" in caps
     assert SCAN_NOTE not in caps
     assert HEADER_ONLY_TABLE in [m.value for m in at.markdown]
 
@@ -626,16 +641,35 @@ def _status_line(at: AppTest) -> list[str]:
     return [c.value for c in at.caption if "처리 상태:" in c.value]
 
 
+def _status_help(at: AppTest) -> list[str | None]:
+    return [c.help or None for c in at.caption if "처리 상태:" in c.value]
+
+
+def _raw_hold_short(cve: str) -> tuple[str, str]:
+    """inventory 원본에서 만든 (코드만 쓴 상단 줄, ⓘ 설명)."""
+    inv = _raw("cve_inventory.json")
+    codes = next(c for c in inv["cases"] if c["patch"]["cve"] == cve)["hold_reasons"]
+    return ("보류 — " + " · ".join(codes),
+            "\n".join(f"- **{c}**: {inv['hold_reason_codes'][c]}" for c in codes))
+
+
 def test_overview_status_line_real_cases() -> None:
-    assert _status_line(_run("views/overview.py", "CVE-2023-40105")) == [":material/check_circle: 처리 상태: 대표 결과"]
-    assert _status_line(_run("views/overview.py", "CVE-2021-0327")) == [":material/info: 처리 상태: 범위(2023~2025) 밖 참고용"]
-    assert _status_line(_run("views/overview.py", "CVE-2023-21244")) == [
-        f":material/info: 처리 상태: {_raw_hold_text('CVE-2023-21244')}"]
+    """상단 줄은 코드만, 설명은 ⓘ. 설명이 따로 없는 상태(대표 결과·범위 밖)는 문구 그대로, ⓘ 없음."""
+    at = _run("views/overview.py", "CVE-2023-40105")
+    assert _status_line(at) == [":material/check_circle: 처리 상태: 대표 결과"] and _status_help(at) == [None]
+    at = _run("views/overview.py", "CVE-2021-0327")
+    assert _status_line(at) == [":material/info: 처리 상태: 범위(2023~2025) 밖 참고용"] and _status_help(at) == [None]
+    for cve in ("CVE-2023-21244", "CVE-2024-31318"):
+        line, help_text = _raw_hold_short(cve)
+        at = _run("views/overview.py", cve)
+        assert _status_line(at) == [f":material/info: 처리 상태: {line}"]
+        assert _status_help(at) == [help_text]
     # EXCLUDED 만 있으면 제외 상자가 이미 이유를 보여 주므로 한 줄을 더 쓰지 않음
     assert _status_line(_run("views/overview.py", "CVE-2023-40091")) == []
     # 상태 둘: 보류 이유만 한 줄, 제외 이유는 제외 상자에
     at = _run("views/overview.py", "CVE-2025-48549")
-    assert _status_line(at) == [f":material/info: 처리 상태: {_raw_hold_text('CVE-2025-48549')}"]
+    line, help_text = _raw_hold_short("CVE-2025-48549")
+    assert _status_line(at) == [f":material/info: 처리 상태: {line}"] and _status_help(at) == [help_text]
     assert sum("제외 사유" in m.value for m in at.markdown) == 1
 
 
@@ -648,6 +682,12 @@ def test_missing_notes_use_processing_text() -> None:
     assert f":material/info: 취약 패턴 없음 — {reason}" in caps("views/patterns.py")
     assert f":material/info: 탐지 규칙 없음 — {reason}" in caps("views/rules.py")
     assert f":material/info: 스캔 대상 아님 — {reason}" in caps("views/candidates.py")
+    # 보류 CVE 도 다른 페이지에서는 긴 설명 그대로 (개요 상단 줄만 코드로 줄임)
+    long_text = _raw_hold_text("CVE-2023-21244")
+    assert long_text in d.processing_status({e.cve_id: e for e in d.load_cve_list()}["CVE-2023-21244"]).text
+    for page, what in (("views/patterns.py", "취약 패턴"), ("views/rules.py", "탐지 규칙")):
+        assert f":material/info: {what} 없음 — {long_text}" in [c.value for c in _run(page, "CVE-2023-21244").caption]
+    assert f":material/info: 스캔 대상 아님 — {long_text}" in caps_for("CVE-2023-21244")
     # #60 이후 40105 는 candidates.json 이 있고 후보 0개 → "스캔 전" 이 아니라 "후보 N개" (N 은 파일에서 직접 셈)
     raw = json.loads((ROOT / "examples/output/CVE-2023-40105/candidates.json").read_text(encoding="utf-8"))
     caps_40105 = caps_for("CVE-2023-40105")
@@ -678,8 +718,8 @@ def test_report_page_before_eval_and_report(tmp_repo: Path) -> None:
     assert [t.label for t in at.tabs] == ["평가 결과", "보고서 미리보기", "다운로드"]
     texts = _texts(at)
     assert GLOBAL_NOTE in texts
-    assert ":gray[:material/hourglass_empty: **평가 전 (M11, 3주차)**]" in texts
-    assert texts.count(":gray[:material/hourglass_empty: **보고서 생성 전 (M9, 3주차)**]") == 2   # 미리보기·다운로드
+    assert ":gray[:material/hourglass_empty: **평가 전 (M11)**]" in texts
+    assert texts.count(":gray[:material/hourglass_empty: **보고서 생성 전 (M9)**]") == 2   # 미리보기·다운로드
     assert len(at.get("download_button")) == 0
     # 범위 밖 표 (실제 dataset 복사본): 기대값은 복사본 원본 파일에서 직접 센 값
     from collections import Counter
@@ -711,7 +751,7 @@ def test_report_page_with_eval_and_report(tmp_repo: Path) -> None:
     (out / "CVE-2023-40105/report.html").write_text("<p>x</p>", encoding="utf-8")
     at = _report()
     texts = _texts(at)
-    assert "평가 전 (M11, 3주차)" not in " ".join(texts)
+    assert "평가 전 (M11)" not in " ".join(texts)
     assert [c.value for c in at.caption if c.value in data.EVAL_METRICS] == list(data.EVAL_METRICS)
     assert "0.5" in texts and "per_cve 1건" in texts
     assert not any("retro_fake_key" in t or "999" in t for t in texts)
