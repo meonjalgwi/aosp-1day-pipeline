@@ -1,0 +1,222 @@
+{
+  "compared": [
+    {
+      "cve": "CVE-2023-40094",
+      "source": "cve_inventory.json manual_answer",
+      "methods": 1,
+      "checks": 7,
+      "ok": 7,
+      "mismatches": [],
+      "detection": {
+        "status": "PASS",
+        "manual": [
+          [
+            "services/core/java/com/android/server/wm/ActivityTaskManagerService.java",
+            "keyguardGoingAway(int)",
+            3406
+          ]
+        ],
+        "auto": [
+          [
+            "services/core/java/com/android/server/wm/ActivityTaskManagerService.java",
+            "keyguardGoingAway(int)",
+            3406
+          ]
+        ]
+      }
+    },
+    {
+      "cve": "CVE-2023-40105",
+      "source": "ground_truth.json",
+      "methods": 2,
+      "checks": 12,
+      "ok": 12,
+      "mismatches": [],
+      "detection": {
+        "status": "PASS",
+        "manual": [
+          [
+            "services/core/java/com/android/server/am/ActivityManagerService.java",
+            "backupAgentCreated(String,IBinder,int)",
+            12943
+          ]
+        ],
+        "auto": [
+          [
+            "services/core/java/com/android/server/am/ActivityManagerService.java",
+            "backupAgentCreated(String,IBinder,int)",
+            12943
+          ]
+        ]
+      }
+    },
+    {
+      "cve": "CVE-2023-40109",
+      "source": "cve_inventory.json manual_answer",
+      "methods": 1,
+      "checks": 8,
+      "ok": 8,
+      "mismatches": [],
+      "detection": {
+        "status": "PASS",
+        "manual": [
+          [
+            "core/java/android/hardware/usb/UsbConfiguration.java",
+            "createFromParcel(Parcel)",
+            175
+          ]
+        ],
+        "auto": [
+          [
+            "core/java/android/hardware/usb/UsbConfiguration.java",
+            "createFromParcel(Parcel)",
+            175
+          ]
+        ]
+      }
+    },
+    {
+      "cve": "CVE-2023-40111",
+      "source": "cve_inventory.json manual_answer",
+      "methods": 2,
+      "checks": 13,
+      "ok": 13,
+      "mismatches": [],
+      "detection": {
+        "status": "PASS",
+        "manual": [
+          [
+            "services/core/java/com/android/server/media/MediaSessionRecord.java",
+            "setMediaButtonReceiver(PendingIntent)",
+            1066
+          ]
+        ],
+        "auto": [
+          [
+            "services/core/java/com/android/server/media/MediaSessionRecord.java",
+            "setMediaButtonReceiver(PendingIntent)",
+            1066
+          ]
+        ]
+      }
+    },
+    {
+      "cve": "CVE-2024-0037",
+      "source": "ground_truth.json",
+      "methods": 4,
+      "checks": 22,
+      "ok": 22,
+      "mismatches": [],
+      "detection": {
+        "status": "PASS",
+        "manual": [
+          [
+            "services/autofill/java/com/android/server/autofill/ui/RemoteInlineSuggestionViewConnector.java",
+            "renderSuggestion(int,int,IInlineSuggestionUiCallback)",
+            88
+          ],
+          [
+            "services/autofill/java/com/android/server/autofill/ui/SaveUi.java",
+            "applyCustomDescription(Context,View,ValueFinder,SaveInfo)",
+            449
+          ]
+        ],
+        "auto": [
+          [
+            "services/autofill/java/com/android/server/autofill/ui/RemoteInlineSuggestionViewConnector.java",
+            "renderSuggestion(int,int,IInlineSuggestionUiCallback)",
+            88
+          ],
+          [
+            "services/autofill/java/com/android/server/autofill/ui/SaveUi.java",
+            "applyCustomDescription(Context,View,ValueFinder,SaveInfo)",
+            449
+          ]
+        ]
+      }
+    },
+    {
+      "cve": "CVE-2025-0086",
+      "source": "cve_inventory.json manual_answer",
+      "methods": 1,
+      "checks": 7,
+      "ok": 7,
+      "mismatches": [],
+      "detection": null
+    }
+  ],
+  "not_compared": [
+    {
+      "cve": "CVE-2024-49740",
+      "status": "NEEDS_WORK",
+      "manual_pattern_type": "PRECONDITION_ADDITION",
+      "reason": "sources 없음, 수동 정답 없음",
+      "classifier": "PRECONDITION_ADDITION",
+      "hold": "MULTI_REPO"
+    },
+    {
+      "cve": "CVE-2023-45777",
+      "status": "NEEDS_WORK",
+      "manual_pattern_type": "PRECONDITION_ADDITION",
+      "reason": "sources 없음, 수동 정답 없음",
+      "classifier": "PRECONDITION_ADDITION",
+      "hold": "EXTRA_COMMIT_UNCHECKED"
+    },
+    {
+      "cve": "CVE-2023-21113",
+      "status": "NEEDS_WORK",
+      "manual_pattern_type": "OTHER",
+      "reason": "sources 없음, 수동 정답 없음",
+      "classifier": "OTHER",
+      "hold": "MULTI_REPO"
+    },
+    {
+      "cve": "CVE-2021-0327",
+      "status": "HISTORICAL",
+      "manual_pattern_type": "OTHER",
+      "reason": "sources 없음, 수동 정답 없음",
+      "classifier": "OTHER",
+      "hold": "OUT_OF_RANGE"
+    },
+    {
+      "cve": "CVE-2024-31318",
+      "status": "NEEDS_WORK",
+      "manual_pattern_type": "API_REPLACEMENT",
+      "reason": "sources 없음, 수동 정답 없음",
+      "classifier": "OTHER",
+      "hold": "UNSUPPORTED_FORM"
+    },
+    {
+      "cve": "CVE-2023-21244",
+      "status": "NEEDS_WORK",
+      "manual_pattern_type": "OTHER",
+      "reason": "sources 없음, 수동 정답 없음",
+      "classifier": "OTHER",
+      "hold": "NEEDS_FETCH"
+    },
+    {
+      "cve": "CVE-2022-20448",
+      "status": "HISTORICAL",
+      "manual_pattern_type": "GUARD_ADDITION",
+      "reason": "sources 없음, 수동 정답 없음",
+      "classifier": "OTHER",
+      "hold": "OUT_OF_RANGE"
+    },
+    {
+      "cve": "CVE-2021-0922",
+      "status": "HISTORICAL",
+      "manual_pattern_type": "OTHER",
+      "reason": "sources 없음, 수동 정답 없음",
+      "classifier": "API_REPLACEMENT",
+      "hold": "OUT_OF_RANGE"
+    },
+    {
+      "cve": "CVE-2025-48549",
+      "status": "NEEDS_WORK",
+      "manual_pattern_type": "OTHER",
+      "reason": "sources 없음, 수동 정답 없음",
+      "classifier": "OTHER",
+      "hold": "NEEDS_FETCH"
+    }
+  ]
+}
