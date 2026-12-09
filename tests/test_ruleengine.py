@@ -354,3 +354,130 @@ def test_baseline_detection_locations_match_ground_truth(tmp_path: Path) -> None
         }
         assert actual_before == expected_before
         assert result.after.target_hits == 0
+
+
+# --- #55 리뷰: 같은 인자 수 다른 타입 오버로드, 가변 인자, 제네릭 쉼표 -----------------
+
+_OVERLOAD_BEFORE = """
+class Example {
+    void run(PendingIntent pi) {
+        Holder.create(userId, pi, packageName);
+    }
+    void another(ComponentName receiver) {
+        Holder.create(userId, receiver, packageName);
+    }
+}
+"""
+_OVERLOAD_AFTER = """
+class Example {
+    void run(PendingIntent pi) {
+        if (pi != null && pi.isActivity()) { return; }
+        Holder.create(userId, pi, packageName);
+    }
+    void another(ComponentName receiver) {
+        Holder.create(userId, receiver, packageName);
+    }
+}
+"""
+
+
+def _with_shape(pattern: dict, **shape) -> dict:
+    pattern["vuln_pattern"]["target_api"][0].update(shape)
+    return pattern
+
+
+def test_api_guard_ignores_same_arity_overload_with_other_type(tmp_path: Path) -> None:
+    """인자 수가 같아도 M2 가 찾은 오버로드(PendingIntent)와 다른 오버로드(ComponentName)는 제외."""
+    sources = _write_source_case(tmp_path, _OVERLOAD_BEFORE, _OVERLOAD_AFTER)
+    pattern = _write_json(tmp_path / "pattern.json", _with_shape(
+        _api_guard_pattern(),
+        args=["userId", "pi", "packageName"], arg_types=["", "PendingIntent", ""],
+        overloads=[["int", "PendingIntent", "String"], ["int", "ComponentName", "String"]],
+        params=["int", "PendingIntent", "String"],
+    ))
+    result = validate_cve("CVE-TEST", pattern_path=pattern, sources_root=sources,
+                          output_root=tmp_path / "output", max_other_hits=0)
+    assert (result.status, result.after.other_hits) == ("PASS", 0)
+
+
+def test_api_guard_same_arity_without_declarations_uses_arg_types(tmp_path: Path) -> None:
+    """선언을 모르면 서로 다른 참조 타입은 상속 관계를 몰라 후보로 남긴다 (놓치지 않는 쪽)."""
+    sources = _write_source_case(tmp_path, _OVERLOAD_BEFORE, _OVERLOAD_AFTER)
+    pattern = _write_json(tmp_path / "pattern.json", _with_shape(
+        _api_guard_pattern(), args=["userId", "pi", "packageName"], arg_types=["", "PendingIntent", ""],
+    ))
+    result = validate_cve("CVE-TEST", pattern_path=pattern, sources_root=sources,
+                          output_root=tmp_path / "output", max_other_hits=0)
+    assert (result.status, result.after.other_hits) == ("WARN", 1)
+
+
+def test_api_usage_varargs_matches_other_arg_counts(tmp_path: Path) -> None:
+    """가변 인자 API 는 인자 수가 달라도 같은 오버로드로 본다."""
+    sources = _write_source_case(
+        tmp_path,
+        """
+        class Example {
+            void run(String a) { Unsafe.load(a, "x"); }
+            void other(String a) { Unsafe.load(a, "x", "y", "z"); }
+        }
+        """,
+        """
+        class Example {
+            void run(String a) { Unsafe.load(a); }
+            void other(String a) { Unsafe.load(a, "x", "y", "z"); }
+        }
+        """,
+    )
+    pattern = _write_json(tmp_path / "pattern.json", {
+        "patch": {"cve": "CVE-TEST"},
+        "vuln_pattern": {
+            "pattern_type": "API_REPLACEMENT",
+            "unsafe_api": [{"file": "Example.java", "method": "run(String)", "name": "load", "argc": 2,
+                            "snippet": 'Unsafe.load(a, "x")', "arg_types": ["String", "String"],
+                            "overloads": [["String", "String..."], ["String"]],
+                            "params": ["String", "String..."]}],
+            "safe_api": [{"file": "Example.java", "method": "run(String)", "name": "load", "argc": 1,
+                          "snippet": "Unsafe.load(a)", "arg_types": ["String"],
+                          "overloads": [["String", "String..."], ["String"]], "params": ["String"]}],
+        },
+        "analysis": {"suggested_template": "api_usage"},
+    })
+    result = validate_cve("CVE-TEST", pattern_path=pattern, sources_root=sources,
+                          output_root=tmp_path / "output", max_other_hits=0)
+    assert result.before.target_hits == 1
+    assert result.after.target_hits == 0
+    assert result.after.other_hits == 1      # 4인자 호출도 가변 인자 오버로드라 후보
+
+
+def test_argument_count_fallback_handles_generics() -> None:
+    from aosp1day.ruleengine.templates import _argument_count
+    assert _argument_count("Holder.create(a, new Pair<A, B>(x, y))", "create") == 2
+    assert _argument_count('Holder.create(a, "x,y")', "create") == 2
+
+
+def test_api_guard_uses_class_hierarchy_without_declarations(tmp_path: Path) -> None:
+    """오버로드 선언이 없어도, 상속 지도로 서로 무관한 타입임이 확인되면 제외한다."""
+    sources = _write_source_case(tmp_path, _OVERLOAD_BEFORE, _OVERLOAD_AFTER)
+    decls = tmp_path / "decls"
+    decls.mkdir()
+    (decls / "PendingIntent.java").write_text("public final class PendingIntent implements Parcelable {}\n",
+                                              encoding="utf-8")
+    (decls / "ComponentName.java").write_text("public final class ComponentName implements Parcelable {}\n",
+                                              encoding="utf-8")
+    (decls / "Parcelable.java").write_text("public interface Parcelable {}\n", encoding="utf-8")
+    pattern = _write_json(tmp_path / "pattern.json", _with_shape(
+        _api_guard_pattern(), args=["userId", "pi", "packageName"], arg_types=["", "PendingIntent", ""],
+    ))
+    result = validate_cve("CVE-TEST", pattern_path=pattern, sources_root=sources,
+                          output_root=tmp_path / "output", max_other_hits=0, decl_roots=[decls])
+    assert (result.status, result.after.other_hits) == ("PASS", 0)
+
+
+def test_argument_count_picks_call_with_same_receiver() -> None:
+    """#61 리뷰 1: 같은 이름·다른 receiver 호출이 섞여 있으면 receiver 가 같은 호출의 인자 수를 쓴다."""
+    from aosp1day.ruleengine.templates import _argument_count
+    snippet = "Helper.create(x, y) + Holder.create(a, b, c)"
+    assert _argument_count(snippet, "create", "Holder") == 3
+    assert _argument_count(snippet, "create", "Helper") == 2
+    # receiver 로 못 좁히고 인자 수가 갈리면 추측하지 않음
+    assert _argument_count(snippet, "create") is None

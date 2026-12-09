@@ -253,3 +253,56 @@ def test_call_shape_without_declarations():
     t = Extractor().extract(SOURCES / "CVE-2023-40111", cve_id="CVE-2023-40111")["vuln_pattern"]["target_api"][0]
     assert t["arg_types"] == ["int", "PendingIntent", "String"]
     assert t["overloads"] is None and t["params"] is None and t["varargs"] is None
+
+
+# --- #41 사전 조건 보강: 검증 API·검증 헬퍼·if 로 감싸기 ---------------------------
+
+def test_precondition_by_assert_api(tmp_path):
+    before = "void f(String p) {\n  store(p);\n}"
+    after = "void f(String p) {\n  Preconditions.checkArgument(p.length() <= 10, \"long\");\n  store(p);\n}"
+    d, c = _one(tmp_path, before, after)
+    assert c["pattern_type"] == "PRECONDITION_ADDITION"
+    assert c["precondition_calls"][0]["why"].startswith("검증 API")
+    assert d["vuln_pattern"]["precondition"][0]["exit"] == "throw"
+
+
+def test_precondition_by_throwing_helper(tmp_path):
+    before = "String p; void f() {\n  store(p);\n}"
+    after = ("String p; void f() {\n  enforceValid();\n  store(p);\n}"
+             "\nprivate void enforceValid() {\n  if (p == null) {\n    throw new IllegalArgumentException();\n  }\n}")
+    d = Extractor().extract(_make(tmp_path, before, after), cve_id="T")
+    c = next(x for x in d["analysis"]["changes"] if x["method"] == "f")
+    assert c["pattern_type"] == d["vuln_pattern"]["pattern_type"] == "PRECONDITION_ADDITION"
+    assert "검증 헬퍼" in c["precondition_calls"][0]["why"]
+
+
+def test_helper_that_only_returns_is_not_precondition(tmp_path):
+    before = "boolean b; void f() { store(); }"
+    after = ("boolean b; void f() { cleanup(); store(); }"
+             " private void cleanup() { if (b) { return; } reset(); }")
+    _, c = _one(tmp_path, before, after)
+    assert c["pattern_type"] == "OTHER"
+
+
+def test_wrapping_existing_call_is_not_precondition(tmp_path):
+    # hold-out 2 에서 리팩터링을 잘못 잡아 뺀 규칙 (#72): 기존 호출을 새 if 로 감싼 것만으로는 사전 조건 아님
+    before = "void f() {\n  setAlways(null);\n}"
+    after = "void f() {\n  if (!isSafeMode()) {\n    setAlways(null);\n  }\n}"
+    _, c = _one(tmp_path, before, after)
+    assert c["pattern_type"] == "OTHER"
+
+
+def test_custom_check_state_is_not_assert_api(tmp_path):
+    # 이름만 같은 사용자 정의 checkState() 는 검증 API 가 아님 (#72 리뷰 1)
+    before = "void f(Foo o) {\n  o.run();\n}"
+    after = "void f(Foo o) {\n  o.checkState();\n  o.run();\n}"
+    _, c = _one(tmp_path, before, after)
+    assert c["pattern_type"] == "OTHER"
+
+
+def test_assert_after_target_is_not_precondition(tmp_path):
+    # 이미 실행된 동작 뒤에 추가한 검증은 사전 조건이 아님 (#72 리뷰 2)
+    before = "void f(String p) {\n  store(p);\n}"
+    after = "void f(String p) {\n  store(p);\n  Preconditions.checkArgument(p != null);\n}"
+    _, c = _one(tmp_path, before, after)
+    assert c["pattern_type"] == "OTHER"

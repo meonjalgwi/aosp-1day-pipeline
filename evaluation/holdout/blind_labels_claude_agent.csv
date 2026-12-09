@@ -1,0 +1,45 @@
+case_id,type,confidence,reason
+H01,API_REPLACEMENT,medium,getNameForUid(단일 패키지)를 getPackagesForUid(전체 패키지)로 바꿔 공유 UID의 모든 패키지를 연결 해제
+H02,OTHER,high,onNullBinding 콜백 오버라이드를 추가해 unbind 수행
+H03,OTHER,high,sendCommand에서 tempAllowlistTargetPkgIfPossible 호출 코드 삭제
+H04,API_REPLACEMENT,high,openOutputStream(uri)를 openOutputStream(uri "wt") 오버로드로 교체
+H05,OTHER,high,기존 android 숨김 금지 if 조건에 SysUI 패키지 항목 추가
+H06,OTHER,medium,BroadcastOptions의 BAL 허용·FGS 허용목록 옵션 제거 후 호출자 기반 임시 허용목록 처리로 리팩터링
+H07,PRECONDITION_ADDITION,high,safe mode 상태이면 always-on VPN 설정 삭제 호출을 생략하는 조건 추가
+H08,GUARD_ADDITION,low,종료 액티비티 대상 앱에 SHUTDOWN 권한이 있는지 checkPermission으로 확인 후 그 컴포넌트만 지정
+H09,OTHER,high,onNullBinding 콜백 오버라이드를 추가해 unbind 수행
+H10,OTHER,medium,rootHints에 따라 BIND_INCLUDE_CAPABILITIES 플래그를 빼도록 바인딩 플래그 변경
+H11,PRECONDITION_ADDITION,high,패키지명 유효성 검사(validateName) 후 실패 시 IllegalArgumentException throw
+H12,PRECONDITION_ADDITION,high,표시 이름 길이 1024자 상한 검사 후 throw 추가
+H13,PRECONDITION_ADDITION,high,lock task(앱 고정) 모드이면 dismissible keyguard 표시를 중단하고 return
+H14,GUARD_ADDITION,medium,root UID 대리 호출 시 proxy가 시스템 앱인지 검사해 attribution tag 검증 우회를 제한
+H15,OTHER,high,BroadcastOptions에 setPendingIntentBackgroundActivityLaunchAllowed(false) 옵션 값 설정
+H16,OTHER,medium,RemoteViews 인플레이트 시 현재 사용자 컨텍스트를 쓰도록 컨텍스트 인자 변경 및 clearCallingIdentity 감쌈
+H17,PRECONDITION_ADDITION,high,패키지명·인증서 길이 상한 검사(checkArgument) 추가
+H18,OTHER,medium,기존 switch/if 분기를 바꿔 비트맵 타입 아이콘만 로드하도록 조건 변경
+H19,OTHER,high,setId/setConversationId 입력 문자열을 getTrimmedString으로 자름
+H20,API_REPLACEMENT,medium,lazy value가 있는 Parcel에 recycle 대신 destroy 호출로 교체
+H21,OTHER,medium,realCallingUid/Pid 값을 launchedFromUid에서 실제 호출자 UID/PID로 변경
+H22,GUARD_ADDITION,high,채널 생성 시 사운드 Uri에 대한 checkGrantUriPermission 검사 추가
+H23,OTHER,high,List를 ParceledListSlice로 자료형 변경하고 readString을 readString8로 변경
+H24,PRECONDITION_ADDITION,high,계정별 저장 용량 상한과 비밀번호 길이 상한 검사 후 쓰기 차단 추가
+H25,OTHER,high,bindServiceAsUser 플래그에서 BIND_INCLUDE_CAPABILITIES 제거
+H26,PRECONDITION_ADDITION,high,리플렉션 대상 클래스가 IntentInfo 하위 클래스인지 타입 검증 후 throw 추가
+H27,OTHER,high,Settings 저장 호출을 try/catch로 감싸 예외 무시
+H28,PRECONDITION_ADDITION,high,launchWindowingMode가 PINNED이면 SecurityException throw하는 모드 검사 추가
+H29,OTHER,high,바인더 반환형을 List에서 ParceledListSlice로 변경
+H30,PRECONDITION_ADDITION,high,NLS별 생성 채널 수 상한 검사 후 생성 거부(return null) 추가
+H31,PRECONDITION_ADDITION,medium,수정자 키 이벤트의 경과 시간과 verifyInputEvent 결과를 검사해 미검증 이벤트를 드롭
+H32,OTHER,medium,기존 관리자 패키지 존재 확인 조건을 메타데이터 파싱 유효성까지 포함하는 함수로 확장
+H33,OTHER,high,Q 이하 앱의 attribution tag 예외 처리 코드 삭제
+H34,OTHER,low,구독 키를 Uri에서 (Uri ComponentName) 쌍으로 자료형 변경하고 시스템 컴포넌트 사칭 규칙 거부를 함께 추가
+H35,OTHER,high,TRUSTED_OVERLAY 부여 시점을 PiP 진입 전환 완료 후로 옮기고 해제만 서버에 남기는 리팩터링
+H36,PRECONDITION_ADDITION,high,frro 경로가 resource-cache 디렉터리·.frro 확장자인지와 offset/size 값을 검증 후 throw
+H37,GUARD_ADDITION,high,호출자 UID의 패키지가 기기의 자격증명 자동완성 패키지와 일치하는지 확인 후 SecurityException
+H38,OTHER,high,updateNotificationChannelGroupFromPrivilegedListener 메서드와 AIDL 정의 삭제
+H39,API_REPLACEMENT,high,UUID 기반 비밀번호 생성을 SecureRandom 기반 생성으로 교체
+H40,GUARD_ADDITION,high,isSystemUid에서 isSdkSandboxUid 호출자는 false 반환하도록 UID 검사 추가
+H41,PRECONDITION_ADDITION,high,IME 메타데이터 XML 크기 200KB 상한 검사 후 throw 추가
+H42,PRECONDITION_ADDITION,high,DSU 모드 사용 중이면 데이터 초기화를 거부하는 상태 검사 추가
+H43,PRECONDITION_ADDITION,high,태그 길이 1024자 상한 검사 후 throw 추가
+H44,OTHER,high,runStartActivity를 UI 스레드 프레임 콜백 밖 원래 바인더 스레드에서 호출하도록 리팩터링

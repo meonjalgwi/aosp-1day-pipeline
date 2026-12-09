@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ..analysis.guards import GuardDictionary
+from ..analysis.javatypes import calls_in_snippet
 from .spec import ApiShape, MatchTarget, RuleSpec, load_json
 
 
@@ -59,43 +60,43 @@ def _call_arguments(snippet: str, api: str) -> str:
     return snippet[start:]
 
 
-def _argument_count(snippet: str, api: str) -> int | None:
+def _argument_count(snippet: str, api: str, receiver: str = "") -> int | None:
     """패턴의 호출 조각에서 최상위 인자 수를 복원한다.
 
-    M2가 구조화한 ``argc``/``args``가 없는 기존 패턴도 지원하기 위한
-    호환 경로다. 중첩 호출과 문자열 안의 쉼표는 인자 구분자로 세지 않는다.
+    M2가 구조화한 ``argc``/``args``가 없는 기존 패턴도 지원하기 위한 호환 경로다.
+    직접 쉼표를 세면 제네릭(``Pair<A, B>``)·타입 인자 안 쉼표를 인자로 세므로 Tree-sitter 로 다시 읽는다.
+    같은 이름 호출이 여럿이면 receiver 가 같은 호출을 고른다 (``Helper.create(x, y) + Holder.create(a, b, c)``).
+    receiver 로 하나로 좁혀지지 않으면 추측하지 않고 None (인자 수 비교 안 함).
     """
 
-    arguments = _call_arguments(snippet, api)
-    if not arguments and not re.search(rf"\b{re.escape(api)}\s*\(\s*\)", snippet):
+    calls = [call for call in calls_in_snippet(snippet) if call.name == _leaf_name(api)]
+    if receiver:
+        leaf = receiver.rsplit(".", 1)[-1]
+        same = [c for c in calls if c.receiver == receiver or c.receiver.rsplit(".", 1)[-1] == leaf]
+        if same:
+            calls = same
+    if not calls:
         return None
-    if not arguments.strip():
-        return 0
+    if len({len(c.args) for c in calls}) > 1:
+        return None
+    return len(calls[0].args)
 
-    depth = 0
-    count = 1
-    quote = ""
-    escaped = False
-    pairs = {"(": ")", "[": "]", "{": "}"}
-    closers = set(pairs.values())
-    for char in arguments:
-        if quote:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == quote:
-                quote = ""
-            continue
-        if char in {'"', "'"}:
-            quote = char
-        elif char in pairs:
-            depth += 1
-        elif char in closers:
-            depth = max(0, depth - 1)
-        elif char == "," and depth == 0:
-            count += 1
-    return count
+
+def _leaf_name(api: str) -> str:
+    return api.rsplit(".", 1)[-1]
+
+
+def _shape_fields(item: dict[str, Any]) -> dict[str, Any]:
+    """M2 호출 형태. 값이 없거나 형식이 다르면 비교에 쓰지 않는다."""
+
+    arg_types = item.get("arg_types")
+    overloads = item.get("overloads")
+    params = item.get("params")
+    return {
+        "arg_types": [str(t) for t in arg_types] if isinstance(arg_types, list) else [],
+        "overloads": [list(map(str, o)) for o in overloads] if isinstance(overloads, list) and overloads else None,
+        "params": [str(t) for t in params] if isinstance(params, list) else None,
+    }
 
 
 def _tokens(text: str) -> list[str]:
@@ -154,7 +155,7 @@ def _target(
         elif isinstance(structured_args, list):
             argc = len(structured_args)
         else:
-            argc = _argument_count(snippet, api)
+            argc = _argument_count(snippet, api, str(item.get("receiver", "")) or _receiver(snippet, api))
 
     return MatchTarget(
         id=f"target-{index}",
@@ -163,6 +164,7 @@ def _target(
         api=api,
         receiver=str(item.get("receiver", "")) or _receiver(snippet, api),
         argc=argc,
+        **_shape_fields(item),
         guard_argument_token_sets=guard_token_sets,
         predicate_apis=sorted(predicate_apis),
         predicate_shared_tokens=sorted(predicate_tokens),
@@ -248,10 +250,12 @@ def build_rule(
         unsafe = _items(vuln.get("unsafe_api"))
         safe = _items(vuln.get("safe_api"))
         unsafe_apis = [
-            ApiShape(str(api.get("name", "")), api.get("argc")) for api in unsafe
+            ApiShape(str(api.get("name", "")), api.get("argc"), **_shape_fields(api))
+            for api in unsafe
         ]
         safe_apis = [
-            ApiShape(str(api.get("name", "")), api.get("argc")) for api in safe
+            ApiShape(str(api.get("name", "")), api.get("argc"), **_shape_fields(api))
+            for api in safe
         ]
         for index, api in enumerate(unsafe, 1):
             targets.append(
