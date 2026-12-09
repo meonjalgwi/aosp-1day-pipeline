@@ -12,6 +12,7 @@
 - 실행: `python scripts/baseline_grep.py --aosp-root <android17 frameworks/base> --reach <eval_reach 결과>`
 - 도달성 결과만 바뀌었을 때: `python scripts/baseline_grep.py --grep-from evaluation/baseline/result.json --reach <새 eval_reach 결과>` (AOSP 소스 없이 재계산)
 - AOSP 소스·후보·도달성 결과의 revision 이 서로 다르면 멈춥니다.
+- `--grep-from` 재사용 시 규칙 입력(`template_id`, 정렬한 `key_names`, `scan_paths`, `rule_hash`)이 이전 결과와 다르면 멈춥니다. 결과의 각 행에 이 값들을 기록합니다.
 
 ## 결과
 

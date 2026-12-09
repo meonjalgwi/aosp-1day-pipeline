@@ -10,6 +10,7 @@
 L5: tp/hold 위치는 출력하지 않는다.
 """
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -60,6 +61,14 @@ def summarize(rows: list[dict], reach_used: bool) -> dict:
                          if reach_used else None})
 
 
+def rule_key(rule: dict) -> dict:
+    """grep 수에 영향을 주는 규칙 입력: 템플릿, 검색 이름(정렬), 스캔 범위(정렬)와 그 해시."""
+    key = {"template_id": rule.get("template_id"), "key_names": sorted(rule.get("key_names") or []),
+           "scan_paths": sorted(rule.get("scan_paths") or [])}
+    key["rule_hash"] = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:16]
+    return key
+
+
 def git_head(root: Path) -> str:
     return subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 
@@ -105,13 +114,27 @@ def main() -> int:
             hits = grep_hits(root, files, rule["key_names"])
             n_files, n_hits, n_hit_files = len(files), len(hits), len({f for f, _ in hits})
         else:
-            p = prev[cve]
+            # 재사용 무결성 (#71 2차 리뷰): 규칙 입력이 이전 결과와 같아야 grep 수를 다시 쓸 수 있음
+            p = prev.get(cve)
+            cur = rule_key(rule)
+            if p is None:
+                print(f"중단: --grep-from 에 {cve} 행이 없습니다", file=sys.stderr)
+                return 2
+            diff = [k for k in ("template_id", "key_names") if (sorted(p[k]) if k == "key_names" else p[k]) != cur[k]]
+            if "scan_paths" in p and sorted(p["scan_paths"]) != cur["scan_paths"]:
+                diff.append("scan_paths")
+            if "rule_hash" in p and p["rule_hash"] != cur["rule_hash"] and not diff:
+                diff.append("rule_hash")
+            if diff:
+                print(f"중단: {cve} 규칙 입력이 이전 결과와 다릅니다 ({', '.join(diff)}). --aosp-root 로 grep 을 다시 하세요",
+                      file=sys.stderr)
+                return 2
             n_files, n_hits, n_hit_files = p["files_in_scope"], p["grep_hits"], p["grep_files"]
         mine = [c for c in cands if c["cve_id"] == cve]
         kept = [c for c in mine if reach.get(c["id"]) not in DROP_STATUSES] if reach else mine
         def lab(cs, x): return sum(labels.get(c["id"], {}).get("label") == x for c in cs)
         rows.append({
-            "cve": cve, "template_id": rule["template_id"], "key_names": rule["key_names"],
+            "cve": cve, **rule_key(rule),
             "files_in_scope": n_files, "grep_hits": n_hits, "grep_files": n_hit_files,
             "scan_candidates": len(mine), "after_reach": len(kept) if reach else None,
             "tp": lab(mine, "tp"), "hold": lab(mine, "hold"), "fp": lab(mine, "fp"),

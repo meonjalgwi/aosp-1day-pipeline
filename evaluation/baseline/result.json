@@ -42,6 +42,10 @@
       "key_names": [
         "agentConnectedForUser"
       ],
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "rule_hash": "a7813b8dad72136f",
       "files_in_scope": 3833,
       "grep_hits": 2,
       "grep_files": 2,
@@ -60,6 +64,10 @@
         "reapply",
         "renderSuggestion"
       ],
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "rule_hash": "2aa1eeb5c18c5bbb",
       "files_in_scope": 3833,
       "grep_hits": 7,
       "grep_files": 4,
@@ -77,6 +85,10 @@
       "key_names": [
         "create"
       ],
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "rule_hash": "9017d48198efac85",
       "files_in_scope": 3833,
       "grep_hits": 642,
       "grep_files": 275,
@@ -94,6 +106,11 @@
       "key_names": [
         "readParcelableArray"
       ],
+      "scan_paths": [
+        "core/java/android/**/*.java",
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "rule_hash": "fdd2c0915c919e64",
       "files_in_scope": 7724,
       "grep_hits": 51,
       "grep_files": 32,
@@ -111,6 +128,10 @@
       "key_names": [
         "forAllDisplays"
       ],
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "rule_hash": "d731012abb4148a6",
       "files_in_scope": 3833,
       "grep_hits": 33,
       "grep_files": 14,
