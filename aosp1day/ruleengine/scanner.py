@@ -160,8 +160,15 @@ def scan(
     allow_warn: bool = False,
     workers: int = 1,
     inventory: dict[str, dict] | None = None,
+    max_tree_hits: int | None = None,
+    allow_noisy: bool = False,
 ) -> ScanResult:
-    """CVE 들의 규칙을 검증하고, 통과한 규칙으로 AOSP 제한 경로를 스캔한다."""
+    """CVE 들의 규칙을 검증하고, 통과한 규칙으로 AOSP 제한 경로를 스캔한다.
+
+    max_tree_hits (트리 전체 노이즈 예산, #80): 차분 검증은 패치 파일 안만 보므로, 스캔 대상(패치가 반영된 트리)
+    전체에서 한 규칙이 이 수보다 많이 잡으면 그 규칙을 NOISY_TREE 로 제외하고 후보를 내지 않는다
+    (allow_noisy 면 후보는 남기고 rules 에 noisy=True 만 표시). None 이면 끔.
+    """
     revision = git_revision(aosp_root)
     result = ScanResult(
         schema_version=SCHEMA_VERSION, aosp_root=str(aosp_root), aosp_revision=revision,
@@ -239,6 +246,16 @@ def scan(
     result.candidates.sort(key=lambda c: (c.cve_id, c.file, c.line))
     for r in result.rules:
         r["candidates"] = sum(1 for c in result.candidates if c.rule_id == r["rule_id"])
+        r["tree_hits"] = r["candidates"]
+        r["noisy"] = max_tree_hits is not None and r["candidates"] > max_tree_hits
+    noisy = {r["rule_id"] for r in result.rules if r["noisy"]}
+    if noisy and not allow_noisy:
+        result.candidates = [c for c in result.candidates if c.rule_id not in noisy]
+        for r in list(result.rules):
+            if r["rule_id"] in noisy:
+                result.rules.remove(r)
+                result.excluded.append({"cve": r["cve"], "reason": "NOISY_TREE",
+                                        "detail": f"트리 전체 적중 {r['tree_hits']}건 > 노이즈 예산 {max_tree_hits}"})
     return result
 
 

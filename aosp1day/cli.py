@@ -84,6 +84,9 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--max-other-hits", type=int, default=0, help="차분 검증 WARN 기준 (기본 0: 엄격)")
     sc.add_argument("--allow-warn", action="store_true", help="WARN 규칙도 스캔에 사용")
     sc.add_argument("--workers", type=int, default=1, help="병렬 프로세스 수")
+    sc.add_argument("--max-tree-hits", type=int, default=50,
+                    help="트리 전체 노이즈 예산: 한 규칙이 이보다 많이 잡으면 NOISY_TREE 로 제외 (기본 50, -1 이면 끔)")
+    sc.add_argument("--allow-noisy", action="store_true", help="노이즈 예산을 넘은 규칙의 후보도 남김 (rules 에 noisy 표시)")
     sc.add_argument("--allow-revision-mismatch", action="store_true",
                     help="고정 revision 이 아니거나 로컬 수정이 있어도 스캔 (예비 결과. revision_matches=false 로 기록)")
 
@@ -319,6 +322,7 @@ def main(argv: list[str] | None = None) -> int:
             expected_revision=config.scan.aosp_revision, patterns_dir=Path("patterns"),
             sources_dir=Path("sources"), output_root=output_root, max_other_hits=args.max_other_hits,
             allow_warn=args.allow_warn, workers=args.workers, inventory=inventory or None,
+            max_tree_hits=None if args.max_tree_hits < 0 else args.max_tree_hits, allow_noisy=args.allow_noisy,
         )
         out = scanner.write(result, Path(args.out) if args.out else output_root / scanner.ScanResult.ARTIFACT)
         scanner.write_per_cve(result, output_root)   # CVE 별 candidates.json (대시보드·M7 입력)
