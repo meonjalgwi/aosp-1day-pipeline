@@ -67,7 +67,8 @@ def test_mismatch_means_not_ready():
     for cve, c in CASES.items():
         if not c["pattern_type_agrees"] and c["patch"]["support_status"] != "HISTORICAL":
             assert c["patch"]["support_status"] == "NEEDS_WORK", cve
-            assert "CLASSIFICATION_MISMATCH" in c["hold_reasons"], cve
+            # 팀 확정 대기(CLASSIFICATION_MISMATCH) 또는 분류기 미지원 형태(UNSUPPORTED_FORM, #57 ③)
+            assert {"CLASSIFICATION_MISMATCH", "UNSUPPORTED_FORM"} & set(c["hold_reasons"]), cve
 
 
 # --- 수동 정답 위치 (#40 A "READY 메타데이터 보완: 파일·메서드·줄") -------------------
@@ -176,3 +177,23 @@ def test_retro_cutoff_is_commit_date_of_source():
     assert a["retro_cutoff_at"] == src["committed_at"]
     assert a["retro_cutoff_at"] != src["authored_at"]
     assert a["bulletin"] == "2025-02-01" and a["nvd_bulletin"] == "2024-02-01"   # 공지 날짜는 그대로
+
+
+def test_unsupported_form_records_detail():
+    """UNSUPPORTED_FORM: 수동 분류 유지 + 미지원 형태·추적 이슈 기록, manual_pattern_type == pattern_type (#57 ③)."""
+    found = [cve for cve, c in CASES.items() if "UNSUPPORTED_FORM" in (c.get("hold_reasons") or [])]
+    assert found == ["CVE-2024-31318"]
+    for cve in found:
+        c = CASES[cve]
+        assert c["manual_pattern_type"] == c["pattern_type"] == "API_REPLACEMENT"
+        assert c["classifier_pattern_type"] == "OTHER"
+        assert c["patch"]["support_status"] == "NEEDS_WORK"
+        assert c["unsupported_form"] == "OVERRIDE_METHOD_REPLACEMENT"
+        assert c["tracking_issue"] == "#50"
+
+
+def test_manual_pattern_type_matches_pattern_type():
+    """manual_pattern_type 이 있으면 pattern_type(수동 분류)과 같아야 함."""
+    for cve, c in CASES.items():
+        if "manual_pattern_type" in c:
+            assert c["manual_pattern_type"] == c["pattern_type"], cve

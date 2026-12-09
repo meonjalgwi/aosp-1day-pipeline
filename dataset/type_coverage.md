@@ -1,6 +1,6 @@
 # 유형 커버리지 (1주차 A #37 → 2주차 A #40)
 
-기준일 2026-12-05. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인했다. 상세는 [cve_inventory.json](cve_inventory.json), 제외 사례는 [excluded_cases.json](excluded_cases.json).
+기준일 2026-12-09. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인했다. 상세는 [cve_inventory.json](cve_inventory.json), 제외 사례는 [excluded_cases.json](excluded_cases.json).
 
 - **수동 분류** = A 가 diff 를 보고 붙인 값
 - **분류기** = B 추출기(`aosp1day extract`). 1주차는 PR #35 브랜치 `637af28`(테스트 포함 입력), 2주차는 main `ad7547c`(#48·#51 반영)로 다시 돌린 뒤, #57 Q2 합의에 따라 **테스트 파일을 뺀 입력**으로 main `edd3b33` 에서 한 번 더 돌렸다. 입력 원본은 같은 커밋 해시의 AOSP 미러 파일이다 (READY 5건은 `sources/` 와 바이트 동일 확인).
@@ -13,7 +13,7 @@
 - **READY 건에 공지 메타데이터 추가** (`advisory`): 공지일·컴포넌트·유형·심각도·대상 AOSP 버전·Bug ID. ASB 공지 표와 OSV 를 교차 확인했다.
 - **NEEDS_WORK·HISTORICAL 건에 보류 사유 코드 추가** (`hold_reasons`, 코드 정의는 `hold_reason_codes`).
 - **CVE-2024-0037 공지 시점 불일치 발견** (아래 메모).
-- **#57 논의 반영 (12/5):** CVE-2023-45777 수동 분류 → PRECONDITION_ADDITION(분류 일치), 분류기 입력에서 테스트 파일 제외(CVE-2025-48549 분류 일치), CVE-2023-21244·21113 대표 커밋 확정, CVE-2024-0037 회고 기준(`retro_cutoff_*`) 기록. 분류는 확정됐지만 소스가 없는 OTHER 2건은 `NEEDS_FETCH`. CVE-2024-31318 은 의견 대기.
+- **#57 논의 반영 (12/5):** CVE-2023-45777 수동 분류 → PRECONDITION_ADDITION(분류 일치), 분류기 입력에서 테스트 파일 제외(CVE-2025-48549 분류 일치), CVE-2023-21244·21113 대표 커밋 확정, CVE-2024-0037 회고 기준(`retro_cutoff_*`) 기록. 분류는 확정됐지만 소스가 없는 OTHER 2건은 `NEEDS_FETCH`. CVE-2024-31318 은 12/9 ③ 합의로 `UNSUPPORTED_FORM`(아래).
 
 ## 15건 상태 (2주차)
 
@@ -25,7 +25,7 @@
 | CVE-2023-40111 | PRECONDITION_ADDITION | PRECONDITION_ADDITION | PRECONDITION_ADDITION | **READY** | - |
 | CVE-2025-0086 | PRECONDITION_ADDITION | OTHER | **PRECONDITION_ADDITION** | **READY** (2주차) | - |
 | CVE-2023-40109 | API_REPLACEMENT | API_REPLACEMENT | API_REPLACEMENT | **READY** | - |
-| CVE-2024-31318 | API_REPLACEMENT | OTHER | OTHER | NEEDS_WORK | CLASSIFICATION_MISMATCH |
+| CVE-2024-31318 | API_REPLACEMENT | OTHER | OTHER | NEEDS_WORK | UNSUPPORTED_FORM |
 | CVE-2023-45777 | **PRECONDITION_ADDITION** (#57, 이전 OTHER) | PRECONDITION_ADDITION | PRECONDITION_ADDITION | NEEDS_WORK | EXTRA_COMMIT_UNCHECKED |
 | CVE-2025-48549 | OTHER | API_REPLACEMENT | **OTHER** | NEEDS_WORK | NEEDS_FETCH |
 | CVE-2024-49740 | PRECONDITION_ADDITION | PRECONDITION_ADDITION | PRECONDITION_ADDITION | NEEDS_WORK | MULTI_REPO |
@@ -43,7 +43,7 @@
 | --- | --- | --- |
 | `GUARD_ADDITION` | CVE-2023-40105, CVE-2024-0037, CVE-2023-40094 | - |
 | `PRECONDITION_ADDITION` | CVE-2023-40111, CVE-2025-0086 | CVE-2024-49740 (다중 저장소), CVE-2023-45777 (추가 커밋 미확인) |
-| `API_REPLACEMENT` | CVE-2023-40109 | CVE-2024-31318 (분류 불일치) |
+| `API_REPLACEMENT` | CVE-2023-40109 | CVE-2024-31318 (분류기 미지원 형태, #50) |
 | `OTHER` | - | CVE-2023-21113, CVE-2023-21244, CVE-2025-48549 |
 
 수동 분류 기준이다. `OTHER` 는 맞는 템플릿이 없다.
@@ -84,7 +84,7 @@
 
 | CVE | 상태 | 사유 | 내용 |
 | --- | --- | --- | --- |
-| CVE-2024-31318 | NEEDS_WORK | CLASSIFICATION_MISMATCH | 호출 교체가 아니라 오버라이드 메서드 교체(`onShellCommand` → `handleShellCommand`). 분류기 OTHER |
+| CVE-2024-31318 | NEEDS_WORK | UNSUPPORTED_FORM | 호출 교체가 아니라 오버라이드 메서드 교체(`onShellCommand` → `handleShellCommand`). 수동 분류 API_REPLACEMENT 유지, 분류기(OTHER)가 아직 지원하지 않는 형태로 기록 (`unsupported_form: OVERRIDE_METHOD_REPLACEMENT`, `tracking_issue: #50`, #57 ③ 합의) |
 | CVE-2023-45777 | NEEDS_WORK | EXTRA_COMMIT_UNCHECKED | 타입 지정 호출 → 비지정 + 정확한 클래스 비교 추가. #57 Q2 로 PRECONDITION_ADDITION 확정. 추가 커밋 `f4644b55` 미확인 |
 | CVE-2025-48549 | NEEDS_WORK | NEEDS_FETCH | Java 커밋 3개 합친 패치. 테스트 제외로 분류 일치(OTHER). 소스 미확보, 받을 범위(커밋 3개)도 그때 정함 |
 | CVE-2024-49740 | NEEDS_WORK | MULTI_REPO | `packages/services/Telephony` 커밋 `b1ab472f` 미확인 |
@@ -105,12 +105,12 @@
 | 소스 확보 커버리지 | 3/3 | 3/3 | READY 사례의 전·후 소스까지 확보한 유형 수 ÷ 3 |
 | 사용 가능 CVE 비율 | 5/17 (29%) | 6/17 (35%) | 조사 CVE 17건(중복 제외). Notion 10건만: 2/10 → 3/10 |
 | 제외 사유 분포 | NATIVE_CODE 2 · NO_PUBLIC_COMMIT 1 | 같음 | CVE-2025-48549 는 frameworks/av 커밋 2개만 부분 제외 |
-| 보류 사유 분포 | - | CLASSIFICATION_MISMATCH 1 · MULTI_REPO 2 · NEEDS_FETCH 2 · EXTRA_COMMIT_UNCHECKED 1 · OUT_OF_RANGE 3 | NEEDS_WORK 6건·HISTORICAL 3건, 지금은 한 건에 사유 1개 |
-| 수동 분류 vs 분류기 일치 | 9/15 | 12/15 | 불일치 3건: NEEDS_WORK 1건(CVE-2024-31318), HISTORICAL 2건 |
+| 보류 사유 분포 | - | UNSUPPORTED_FORM 1 · MULTI_REPO 2 · NEEDS_FETCH 2 · EXTRA_COMMIT_UNCHECKED 1 · OUT_OF_RANGE 3 | NEEDS_WORK 6건·HISTORICAL 3건, 지금은 한 건에 사유 1개 |
+| 수동 분류 vs 분류기 일치 | 9/15 | 12/15 | 불일치 3건: NEEDS_WORK 1건(CVE-2024-31318, 분류기 미지원 형태), HISTORICAL 2건 |
 
 ## 팀 결정
 
-**#57 에서 정한 것 (12/5 반영)**
+**#57 에서 정한 것 (12/5·12/9 반영)**
 
 | 질문 | 결정 |
 | --- | --- |
@@ -119,12 +119,12 @@
 | Q3 | CVE-2023-21244 `5a3d0c13`, CVE-2023-21113 `17dd1124` |
 | Q4 | CVE-2024-0037 의 ASB·NVD 날짜는 그대로 두고, 회고 기준을 커밋 반영일(`retro_cutoff_at`)로 따로 기록 (아래 메모) |
 | Q5 | 수동 정답 위치는 `manual_answer` 에 유지, `ground_truth.json` 통합은 #40 기준선 합의 때 |
+| CVE-2024-31318 (12/9) | ③: 수동 분류 API_REPLACEMENT 유지, 보류 사유 `UNSUPPORTED_FORM` + 세부값 `manual_pattern_type`·`unsupported_form: OVERRIDE_METHOD_REPLACEMENT`·`tracking_issue: #50` (현아 제안, 나연 동의). #50 반영 후 재분류·회귀 검증 |
 
 **남은 것** (`cve_inventory.json` 의 `pending`)
 
-1. CVE-2024-31318 분류 - 현아 ① OTHER / 나연 ② API_REPLACEMENT 유지. 두 의견을 합친 ③(API_REPLACEMENT 유지 + 보류 사유를 "분류기 미지원 형태"로) 의견 대기
-2. `NEEDS_FETCH` 2건처럼 템플릿이 없는 OTHER 건의 소스 확보·READY 기준 - 예외 처리를 다룰 때 함께 정함 (`docs/final-demo.md` §2 범위 밖·예외 처리)
-3. 수동 정답 위치의 `ground_truth.json` 통합 - #40 기준선 정답 합의 때
+1. `NEEDS_FETCH` 2건처럼 템플릿이 없는 OTHER 건의 소스 확보·READY 기준 - 예외 처리를 다룰 때 함께 정함 (`docs/final-demo.md` §2 범위 밖·예외 처리)
+2. 수동 정답 위치의 `ground_truth.json` 통합 - #40 기준선 정답 합의 때
 
 ## 메모
 
