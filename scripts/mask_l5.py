@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""L5 책임 있는 공개: 저장소에 커밋하는 후보 파일에서 tp·hold(·미검토) 후보의 위치·코드·원본 ID 를 지운다.
+
+    python scripts/mask_l5.py                 # examples/output 를 제자리에서 마스킹
+    python scripts/mask_l5.py --check         # 마스킹이 안 된 후보가 있으면 실패 (커밋 전 확인용)
+
+- 판정은 labels.json 을 따른다. fp 로 확인된 후보만 위치를 남긴다 (reporting --public 과 같은 기준).
+- 원본 ID 는 `<CVE>:masked-<n>` 으로 바꾸고 labels.json 의 키도 같이 바꾼다. 원본 대응표는 저장소 밖에 둔다
+  (--map 으로 지정한 파일. 기본은 output/l5_id_map.json, .gitignore 대상).
+- 지우는 값: file·class·cls·method·snippet·줄 번호·receiver·api·call_path·note·legacy_id 등 위치를 알 수 있는 값.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MASK = "(비공개: L5)"
+LOCATION_KEYS = {"file", "class", "cls", "method", "snippet", "start_line", "end_line", "line", "receiver", "api",
+                 "call_path", "present_guards", "note", "legacy_id", "patch_commit", "verified", "args", "arg_types",
+                 "receiver_type", "text"}
+
+
+def scrub(o):
+    if isinstance(o, dict):
+        return {k: (None if k in LOCATION_KEYS and isinstance(v, (int, float)) and not isinstance(v, bool) else
+                    MASK if k in LOCATION_KEYS and not isinstance(v, (dict, list)) else
+                    [] if k in LOCATION_KEYS and isinstance(v, list) else scrub(v)) for k, v in o.items()}
+    if isinstance(o, list):
+        return [scrub(x) for x in o]
+    return o
+
+
+def sensitive_ids(labels: dict) -> set[str]:
+    return {k for k, v in labels.items() if v.get("label") != "fp"}
+
+
+def walk_candidates(doc):
+    """후보 객체(id 와 cve_id 가 있는 dict)를 모두 돌려준다."""
+    if isinstance(doc, dict):
+        if "id" in doc and "cve_id" in doc:
+            yield doc
+        for v in doc.values():
+            yield from walk_candidates(v)
+    elif isinstance(doc, list):
+        for x in doc:
+            yield from walk_candidates(x)
+
+
+def _write_like(path: Path, obj, original: bytes) -> None:
+    """원래 파일의 줄바꿈(CRLF/LF)과 마지막 줄바꿈 여부를 그대로 둔다 (diff 를 마스킹한 줄로만 한정)."""
+    text = json.dumps(obj, ensure_ascii=False, indent=2)
+    if original.endswith(b"\n"):
+        text += "\n"
+    if b"\r\n" in original:
+        text = text.replace("\n", "\r\n")
+    path.write_bytes(text.encode("utf-8"))
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dir", default=str(ROOT / "examples/output"))
+    ap.add_argument("--map", default=str(ROOT / "output/l5_id_map.json"))
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args(argv)
+
+    d = Path(a.dir)
+    lab_path = d / "labels.json"
+    labels_doc = json.loads(lab_path.read_text(encoding="utf-8"))
+    labels = labels_doc["labels"]
+    files = sorted(d.glob("candidates.json")) + sorted(d.glob("CVE-*/candidates.json"))
+
+    # 미검토 후보도 공개하지 않는다: 후보 파일에 있는데 라벨이 없으면 민감으로 본다
+    all_ids = {c["id"] for f in files for c in walk_candidates(json.loads(f.read_text(encoding="utf-8")))}
+    secret = sensitive_ids(labels) | {i for i in all_ids if i not in labels}
+    secret = {i for i in secret if ":masked-" not in i}
+
+    if a.check:
+        bad = []
+        for f in files:
+            for c in walk_candidates(json.loads(f.read_text(encoding="utf-8"))):
+                lab = labels.get(c["id"], {}).get("label")
+                loc = c.get("file") or (c.get("location") or {}).get("file")
+                if lab != "fp" and loc and loc != MASK:
+                    bad.append(f"{f.relative_to(ROOT)}: {c['id']} ({lab or '미검토'})")
+        for k, v in labels.items():
+            if v.get("label") != "fp" and (v.get("legacy_id") or "").count("/"):
+                bad.append(f"labels.json: {k} legacy_id")
+        if bad:
+            print("[mask_l5] 마스킹 안 된 비공개 후보:", *bad, sep="\n  ", file=sys.stderr)
+            return 1
+        print(f"[mask_l5] 확인: 비공개 후보 위치 노출 없음 ({len(files)}개 파일)")
+        return 0
+
+    if not secret:
+        print("[mask_l5] 마스킹할 후보 없음")
+        return 0
+    idmap = {old: f"{old.split(':')[0]}:masked-{i}" for i, old in enumerate(sorted(secret), 1)}
+
+    def rewrite(o):
+        if isinstance(o, dict):
+            if o.get("id") in idmap and "cve_id" in o:
+                o = scrub(o)
+                o["id"] = idmap[o["id"]] if o["id"] in idmap else o["id"]
+                o["masked"] = True
+                return o
+            return {k: rewrite(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [rewrite(x) for x in o]
+        if isinstance(o, str) and o in idmap:
+            return idmap[o]
+        return o
+
+    for f in files:
+        doc = json.loads(f.read_text(encoding="utf-8"))
+        _write_like(f, rewrite(doc), f.read_bytes())
+    new_labels = {}
+    for k, v in labels.items():
+        if k in idmap:
+            v = scrub(v)
+            new_labels[idmap[k]] = v
+        else:
+            new_labels[k] = v
+    labels_doc["labels"] = new_labels
+    labels_doc["l5_masked"] = f"tp·hold·미검토 후보 {len(idmap)}건의 위치·코드·원본 ID 를 지움 (scripts/mask_l5.py)"
+    _write_like(lab_path, labels_doc, lab_path.read_bytes())
+
+    mp = Path(a.map)
+    mp.parent.mkdir(parents=True, exist_ok=True)
+    mp.write_text(json.dumps(idmap, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[mask_l5] {len(idmap)}건 마스킹 ({len(files)}개 파일). 원본 ID 대응표: {mp} (커밋 금지)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
