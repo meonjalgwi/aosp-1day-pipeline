@@ -99,6 +99,12 @@ def build_parser() -> argparse.ArgumentParser:
     rk.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
     rk.add_argument("--out", help="출력 (기본: <output-root>/ranked_candidates.json)")
     rk.add_argument("--limit", type=int, default=0, help="앞에서 N건만 (시험용)")
+    rk.add_argument("--send-to-llm", action="store_true",
+                    help="후보 위치·코드를 외부 LLM(claude-cli)로 보내는 데 동의. 없으면 규칙 점수만 (manual 은 로컬 파일만 씀)")
+    rk.add_argument("--include-private", action="store_true",
+                    help="--labels 에서 tp·hold 인 후보도 LLM 에 보냄 (기본: 보내지 않음, L5)")
+    rk.add_argument("--allow-revision-mismatch", action="store_true",
+                    help="후보·AOSP 소스·도달성 결과의 revision 이 달라도 진행 (메서드를 이름으로 다시 찾음)")
 
     # 대시보드 (Streamlit)
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
@@ -204,22 +210,44 @@ def main(argv: list[str] | None = None) -> int:
         if not src.is_file() or not aosp_root.is_dir():
             print(f"입력이 없습니다: candidates={src} aosp_root={aosp_root}", file=sys.stderr)
             return 2
-        cands = _json.loads(src.read_text(encoding="utf-8"))["candidates"]
+        cand_doc = _json.loads(src.read_text(encoding="utf-8"))
+        cands = cand_doc["candidates"]
         if args.limit:
             cands = cands[:args.limit]
+        reach_doc = _json.loads(Path(args.reach).read_text(encoding="utf-8")) if args.reach else None
+        rc = prioritize.revision_check(cand_doc, aosp_root, reach_doc)
+        if not rc["match"]:
+            msg = {k: v[:12] for k, v in rc.items() if k != "match" and v}
+            if not args.allow_revision_mismatch:
+                print(f"[rank] 중단: revision 이 다릅니다 {msg}. 그래도 진행하려면 --allow-revision-mismatch", file=sys.stderr)
+                return 2
+            print(f"[rank] 주의: revision 불일치로 진행 {msg}", file=sys.stderr)
         llm_cfg = config.llm
         if args.provider:
             llm_cfg = replace(llm_cfg, provider="" if args.provider == "none" else args.provider)
         if args.model:
             llm_cfg = replace(llm_cfg, model=args.model)
+        if llm_cfg.provider and llm_cfg.provider != "manual" and not args.send_to_llm:
+            print(f"[rank] provider={llm_cfg.provider} 는 외부 전송입니다. --send-to-llm 이 없어 규칙 점수만 씁니다.",
+                  file=sys.stderr)
+            llm_cfg = replace(llm_cfg, provider="")
+        labels_doc = _json.loads(Path(args.labels).read_text(encoding="utf-8")) \
+            if args.labels and Path(args.labels).is_file() else None
+        private = set() if args.include_private else {
+            k for k, v in (labels_doc or {}).get("labels", {}).items() if v.get("label") in ("tp", "hold")}
+        if llm_cfg.provider and llm_cfg.provider != "manual":
+            print(prioritize.SEND_NOTICE.format(n=sum(c["id"] not in private for c in cands), provider=llm_cfg.provider,
+                                                skipped=sum(c["id"] in private for c in cands)), file=sys.stderr)
         client = prioritize.make_client(llm_cfg, output_root / "llm")
-        reach = {r["id"]: r for r in _json.loads(Path(args.reach).read_text(encoding="utf-8"))["rows"]} \
-            if args.reach else {}
+        reach = {r["id"]: r for r in reach_doc["rows"]} if reach_doc and "rows" in reach_doc else {}
         ranked = prioritize.rank(cands, root=aosp_root, client=client, patterns_dir=Path(args.patterns),
-                                 reach_rows=reach, log=print)
+                                 reach_rows=reach, log=print, skip_llm_ids=private,
+                                 follow_name=args.allow_revision_mismatch)
+        ranked["revision_check"] = rc
+        ranked["private_skipped"] = sorted(private & {c["id"] for c in cands})
         ranked["provider"] = llm_cfg.provider or "none"
-        if args.labels and Path(args.labels).is_file():
-            ranked["evaluation"] = prioritize.evaluate(ranked, _json.loads(Path(args.labels).read_text(encoding="utf-8")))
+        if labels_doc:
+            ranked["evaluation"] = prioritize.evaluate(ranked, labels_doc)
             print(f"[rank] 평가: {ranked['evaluation']}")
         out = Path(args.out) if args.out else output_root / "ranked_candidates.json"
         out.parent.mkdir(parents=True, exist_ok=True)
