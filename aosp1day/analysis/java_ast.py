@@ -240,6 +240,9 @@ def _in_condition(node: Node) -> bool:
     return False
 
 
+_COMMENTS = ("block_comment", "line_comment")
+
+
 def _iter_calls(root: Node, src: bytes):
     stack = [root]
     while stack:
@@ -247,7 +250,7 @@ def _iter_calls(root: Node, src: bytes):
         if n.type == "method_invocation":
             args_node = n.child_by_field_name("arguments")
             from .javatypes import expr_type, receiver_type
-            arg_nodes = args_node.named_children if args_node else []
+            arg_nodes = [a for a in (args_node.named_children if args_node else []) if a.type not in _COMMENTS]
             obj = n.child_by_field_name("object")
             yield Call(name=_txt(src, n.child_by_field_name("name")),
                        receiver=normalize(_txt(src, obj)),
@@ -278,7 +281,7 @@ def _iter_creations(root: Node, src: bytes):
         if n.type == "object_creation_expression" and not any(c.type == "class_body" for c in n.children):
             args_node = n.child_by_field_name("arguments")
             from .javatypes import expr_type
-            arg_nodes = args_node.named_children if args_node else []
+            arg_nodes = [a for a in (args_node.named_children if args_node else []) if a.type not in _COMMENTS]
             typ = _simple_type(_txt(src, n.child_by_field_name("type")))
             yield Call(name="new " + typ, receiver="",
                        args=[normalize(_txt(src, a)) for a in arg_nodes], line=n.start_point[0] + 1,
