@@ -26,6 +26,26 @@ ROOT = Path(__file__).resolve().parents[1]
 H2 = ROOT / "evaluation/holdout2"
 
 
+def _sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def verify(case_dir: Path) -> list[str]:
+    """source.json 의 SHA-256 과 다르거나 빠진 파일 (#73 2차 리뷰: 남아 있던 파일도 검사)."""
+    src = json.loads((case_dir / "source.json").read_text(encoding="utf-8"))
+    bad = []
+    for f in src["changed_files"]:
+        for side in ("before", "after"):
+            if side not in f:
+                continue
+            out, want = case_dir / f[side], f.get(side + "_sha256")
+            if not out.is_file():
+                bad.append(f"{f[side]} 없음")
+            elif want and _sha(out) != want:
+                bad.append(f"{f[side]} 해시 불일치")
+    return bad
+
+
 def fetch(repo: Path, case_dir: Path) -> int:
     src = json.loads((case_dir / "source.json").read_text(encoding="utf-8"))
     n = 0
@@ -34,12 +54,14 @@ def fetch(repo: Path, case_dir: Path) -> int:
             if side not in f:
                 continue
             out = case_dir / f[side]
+            want = f.get(side + "_sha256")
             if out.is_file():
-                continue
+                if not want or _sha(out) == want:
+                    continue
+                print(f"[holdout2] {case_dir.name}: {f[side]} 해시 불일치 -> 다시 받음", file=sys.stderr)
             r = subprocess.run(["git", "-C", str(repo), "show", f"{rev}:{f['path']}"], capture_output=True)
             if r.returncode != 0:
                 raise SystemExit(f"{case_dir.name}: {rev[:12]}:{f['path']} 을 못 읽음 (git fetch 필요?)")
-            want = f.get(side + "_sha256")
             if want and hashlib.sha256(r.stdout).hexdigest() != want:
                 raise SystemExit(f"{case_dir.name}: {f[side]} 의 sha256 이 source.json 과 다름")
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -70,8 +92,9 @@ def main() -> int:
     pred, missing = {}, []
     for c in cases:
         d = H2 / "sources" / c["cve"]
-        if not any((d / s).is_dir() for s in ("before", "after")):
-            missing.append(c["cve"])
+        bad = verify(d)
+        if bad:
+            missing.append(f"{c['cve']}: {', '.join(bad[:2])}")
             continue
         try:
             with contextlib.redirect_stdout(io.StringIO()):
@@ -80,7 +103,9 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001 - 사례별 실패도 결과로 남김
             pred[c["cve"]] = f"ERROR:{type(e).__name__}"
     if missing:
-        print(f"[holdout2] 원본 소스가 없는 사례 {len(missing)}건: --source-repo 를 주세요", file=sys.stderr)
+        print(f"[holdout2] 원본이 없거나 해시가 다른 사례 {len(missing)}건: --source-repo 로 다시 받으세요", file=sys.stderr)
+        for m in missing[:5]:
+            print(f"  {m}", file=sys.stderr)
         return 2
 
     ok = sum(pred[c["cve"]] == c["gt_type_final"] for c in cases)
