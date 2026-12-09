@@ -3,7 +3,10 @@
 후보 파일의 file/method 를 --aosp-root 트리에서 다시 찾아 분석한다 (라벨 트리와 revision 이 달라도 됨).
 L5: tp/hold 후보의 경로는 출력하지 않고 상태만 기록한다.
 
-  python scripts/eval_reach.py --aosp-root <frameworks/base> [--out evaluation/reach/result.json]
+  python scripts/eval_reach.py --aosp-root <frameworks/base> [--out evaluation/reach/result.json] [--rows-out output/reach/rows.json]
+
+L5: --out(커밋하는 파일)에는 집계만 쓴다. 후보별 상태·호출 경로는 --rows-out(output/, 커밋 안 함)에 쓰고,
+report-candidates·rank-candidates·baseline_grep 의 --reach 에는 이 rows 파일을 준다.
 """
 import argparse
 import json
@@ -21,7 +24,8 @@ def main() -> int:
     ap.add_argument("--aosp-root", required=True)
     ap.add_argument("--candidates", default=str(ROOT / "examples/output/candidates.json"))
     ap.add_argument("--labels", default=str(ROOT / "examples/output/labels.json"))
-    ap.add_argument("--out", default=str(ROOT / "evaluation/reach/result.json"))
+    ap.add_argument("--out", default=str(ROOT / "evaluation/reach/result.json"), help="집계만 (커밋용)")
+    ap.add_argument("--rows-out", default=str(ROOT / "output/reach/rows.json"), help="후보별 행 (커밋 금지)")
     a = ap.parse_args()
     root = Path(a.aosp_root)
     doc = json.loads(Path(a.candidates).read_text(encoding="utf-8"))
@@ -66,8 +70,12 @@ def main() -> int:
     for r in dropped:
         if r["label"] == "fp":
             summary["fp_dropped_by_reason"][r["fp_reason"]] = summary["fp_dropped_by_reason"].get(r["fp_reason"], 0) + 1
+    Path(a.rows_out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.rows_out).write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=2),
+                                encoding="utf-8")
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(a.out).write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=2), encoding="utf-8")
+    Path(a.out).write_text(json.dumps({"summary": summary, "rows_file": "output/reach/rows.json (커밋 안 함, L5)"},
+                                      ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
     return 0
 
