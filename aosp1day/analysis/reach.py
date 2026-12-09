@@ -438,7 +438,8 @@ class ReachAnalyzer:
             return Reach("unknown", note="후보 메서드를 트리에서 찾지 못함")
         start = Hop(target.file, target.cls, target.signature, sink_line, *self.guards_before(target, sink_line, required))
         q: deque[tuple[Method, list[Hop], int]] = deque([(target, [start], 0)])
-        seen: set[tuple[str, int]] = {(target.file, target.start_line)}
+        seen: set[tuple[str, int]] = {(target.file, target.start_line)}      # 위로 펼친 메서드
+        seen_sites: set[tuple[str, int, int]] = set()                        # 확인한 호출 지점
         res = Reach("none")
         dead_end_unknown = False
         t0 = time.monotonic()
@@ -481,10 +482,11 @@ class ReachAnalyzer:
                     res.unresolved.append(f"외부 콜백·오버라이드: {m.cls}.{m.name}")
                 continue
             for caller, line in cs:
-                key = (caller.file, caller.start_line)
-                if key in seen:
+                # 같은 호출자 안의 호출 지점마다 따로 본다 (#65 4차 리뷰: 보호된 호출과 열린 호출이 함께 있을 수 있음)
+                site = (caller.file, caller.start_line, line)
+                if site in seen_sites:
                     continue
-                seen.add(key)
+                seen_sites.add(site)
                 res.visited += 1
                 hop = Hop(caller.file, caller.cls, caller.signature, line, *self.guards_before(caller, line, required))
                 if hop.guards:
@@ -496,6 +498,10 @@ class ReachAnalyzer:
                     else:
                         res.guard_stopped_paths += 1
                     continue
+                key = (caller.file, caller.start_line)
+                if key in seen:
+                    continue            # 열린 호출 지점으로 이미 위로 따라간 호출자는 다시 펼치지 않음
+                seen.add(key)
                 q.append((caller, path + [hop], depth + 1))
         res.paths.sort(key=lambda r: (any(h.guards for h in r), len(r)))
         if res.open_paths:

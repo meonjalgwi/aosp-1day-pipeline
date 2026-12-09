@@ -25,6 +25,7 @@ interface IFoo {
     void sanAlias(int userId);
     void sysOnly(int x);
     void sysCond(boolean b);
+    void twoSites(int x);
 }
 """
 
@@ -85,6 +86,14 @@ public class FooService {
             }
             sinkSysCond();
         }
+        @Override public void twoSites(int x) {
+            if (x > 0) {
+                mContext.enforceCallingPermission("android.permission.X", "twoSites");
+                sameHelper(x);
+                return;
+            }
+            sameHelper(x);
+        }
         @Override public void sanAlias(int userId) {
             int safeUser = mAm.handleIncomingUser(pid, uid, userId, false, ALLOW_NON_FULL, "s", null);
             int u = safeUser;
@@ -101,6 +110,7 @@ public class FooService {
     void internal() { sink3(); }
     void onlyInternal() { sink4(); }
     void shared(int x) { sinkShared(x); }
+    void sameHelper(int x) { sinkSame(x); }
     void viaString() { sinkS(); }
     void viaInt() { sinkI(); }
     void sink(int x) {}
@@ -257,3 +267,10 @@ def test_entry_caller_restriction_is_restricted(tree: Path, ra: ReachAnalyzer):
 def test_conditional_caller_check_is_not_restriction(tree: Path, ra: ReachAnalyzer):
     # 분기 안에서만 실행되는 제한은 인정하지 않음
     assert ra.analyze(F, "sysCond", _line(tree, "sinkSysCond();"), {"URI_PERMISSION"}).status == "resolved"
+
+
+def test_same_caller_guarded_and_open_sites(tree: Path, ra: ReachAnalyzer):
+    # 한 호출자 안에 보호된 호출과 열린 호출이 함께 있으면 열린 경로를 놓치지 않음 (#65 4차 리뷰)
+    r = ra.analyze(F, "sameHelper", _line(tree, "sinkSame(x);"), PERM).to_dict()
+    assert r["status"] == "resolved"
+    assert r["open_paths"] == 1 and r["entry_guarded_paths"] == 1
