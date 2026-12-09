@@ -21,6 +21,8 @@ interface IFoo {
     void discard(int x);
     void reversed(int x);
     void allowThen(int x);
+    void sanRaw(int userId);
+    void sanAlias(int userId);
 }
 """
 
@@ -67,6 +69,15 @@ public class FooService {
             }
             sinkRev(x);
         }
+        @Override public void sanRaw(int userId) {
+            int safeUser = mAm.handleIncomingUser(pid, uid, userId, false, ALLOW_NON_FULL, "s", null);
+            sinkSanRaw(userId);
+        }
+        @Override public void sanAlias(int userId) {
+            int safeUser = mAm.handleIncomingUser(pid, uid, userId, false, ALLOW_NON_FULL, "s", null);
+            int u = safeUser;
+            sinkSanAlias(u);
+        }
         @Override public void allowThen(int x) {
             if (mContext.checkCallingPermission("android.permission.X") == PackageManager.PERMISSION_GRANTED) {
                 sinkAllow(x);
@@ -93,6 +104,8 @@ public class FooService {
     void sinkDiscard(int x) {}
     void sinkRev(int x) {}
     void sinkAllow(int x) {}
+    void sinkSanRaw(int u) {}
+    void sinkSanAlias(int u) {}
 }
 """
 
@@ -205,3 +218,14 @@ def test_reversed_condition_is_not_protection(tree: Path, ra: ReachAnalyzer):
 
 def test_allow_condition_with_sink_in_then_is_protection(tree: Path, ra: ReachAnalyzer):
     assert ra.analyze(F, "allowThen", _line(tree, "sinkAllow(x);"), PERM).status == "guarded"
+
+
+def test_sanitizer_raw_input_is_not_protection(tree: Path, ra: ReachAnalyzer):
+    # 정제 결과(safeUser)가 아니라 원래 입력(userId)을 Sink 에 씀 → 보호 아님 (#65 3차 리뷰)
+    r = ra.analyze(F, "sanRaw", _line(tree, "sinkSanRaw(userId);"), {"CROSS_USER"})
+    assert r.status == "resolved"
+    assert any("정제 결과가 Sink 에 쓰이지 않음" in x for x in r.paths[0][0].other_checks)
+
+
+def test_sanitizer_result_alias_is_protection(tree: Path, ra: ReachAnalyzer):
+    assert ra.analyze(F, "sanAlias", _line(tree, "sinkSanAlias(u);"), {"CROSS_USER"}).status == "guarded"

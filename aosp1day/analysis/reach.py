@@ -316,9 +316,16 @@ class ReachAnalyzer:
                 other.append(tag + ("(반환값 버림)" if c.used_as == "statement" else "(결과 변수 추적 안 함)"))
                 continue
             elif mode == "sanitizer" and effect == "returns_value":
-                if not (_idents(c.args) & link):
-                    other.append(tag + "(정제한 값이 Sink 와 연결 안 됨)")
+                # 정제 결과(반환값을 받은 변수와 단순 별칭)가 Sink 에 쓰여야 보호 (#65 3차 리뷰). 입력 인자 비교는 쓰지 않음
+                outs = _assigned_aliases(m, c, line)
+                if not outs:
+                    other.append(tag + "(정제 결과를 변수로 받지 않음)")
                     continue
+                if not (outs & link):
+                    other.append(tag + "(정제 결과가 Sink 에 쓰이지 않음)")
+                    continue
+                ok.append(tag)
+                continue
             else:
                 other.append(tag + f"(동작 불명 {mode}/{effect})")
                 continue
@@ -534,6 +541,23 @@ def _direction(cond: str, name: str) -> str:
         return ""
     negated = re.match(rf"^!\s*\(?\s*(?:[\w.]+\.)?{re.escape(name)}\s*\(", seg)
     return "deny" if negated else ("allow" if re.match(rf"^(?:[\w.]+\.)?{re.escape(name)}\s*\(", seg) else "")
+
+
+def _assigned_aliases(m: Method, c, line: int) -> set[str]:
+    """`x = guard(...)` 로 받은 변수 x 와, line 전까지 `y = x;` 로 만든 단순 별칭들."""
+    src = m.source.decode("utf-8", "replace").splitlines()      # m.source = 파일 전체
+    first = 1
+    text = src[c.line - first] if 0 <= c.line - first < len(src) else ""
+    mm = re.search(rf"\b([A-Za-z_]\w*)\s*=(?!=)[^;]*\b{re.escape(c.name)}\s*\(", text)
+    if not mm:
+        return set()
+    names = {mm.group(1)}
+    for i in range(c.line + 1, line):
+        t = src[i - first] if 0 <= i - first < len(src) else ""
+        a = re.match(r"\s*(?:final\s+)?(?:[\w.<>\[\]]+\s+)?([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)\s*;", t)
+        if a and a.group(2) in names:
+            names.add(a.group(1))
+    return names
 
 
 def _idents(args: list[str]) -> set[str]:
