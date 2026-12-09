@@ -87,6 +87,25 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--allow-revision-mismatch", action="store_true",
                     help="고정 revision 이 아니거나 로컬 수정이 있어도 스캔 (예비 결과. revision_matches=false 로 기록)")
 
+    # M7 후보 우선순위 (규칙 점수 + LLM 질문 분해)
+    rk = sub.add_parser("rank-candidates", help="M7 후보 우선순위: 도달성 점수 + LLM(claude CLI) 질문 분해 -> ranked_candidates.json")
+    rk.add_argument("--candidates", help="후보 파일 (기본: <output-root>/candidates.json)")
+    rk.add_argument("--aosp-root", help="frameworks/base 루트 (기본: config.aosp_root)")
+    rk.add_argument("--reach", help="scripts/eval_reach.py 결과 (후보에 reachability 가 없을 때)")
+    rk.add_argument("--patterns", default="patterns")
+    rk.add_argument("--provider", help="config.llm.provider 덮어쓰기: claude-cli | manual | none")
+    rk.add_argument("--model", help="config.llm.model 덮어쓰기 (예: sonnet, haiku)")
+    rk.add_argument("--labels", help="라벨 파일 (평가용. 프롬프트에는 넣지 않음)")
+    rk.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
+    rk.add_argument("--out", help="출력 (기본: <output-root>/ranked_candidates.json)")
+    rk.add_argument("--limit", type=int, default=0, help="앞에서 N건만 (시험용)")
+    rk.add_argument("--send-to-llm", action="store_true",
+                    help="후보 위치·코드를 외부 LLM(claude-cli)로 보내는 데 동의. 없으면 규칙 점수만 (manual 은 로컬 파일만 씀)")
+    rk.add_argument("--include-private", action="store_true",
+                    help="--labels 에서 tp·hold 인 후보도 LLM 에 보냄 (기본: 보내지 않음, L5)")
+    rk.add_argument("--allow-revision-mismatch", action="store_true",
+                    help="후보·AOSP 소스·도달성 결과의 revision 이 달라도 진행 (메서드를 이름으로 다시 찾음)")
+
     # M9 후보 보고서
     rp = sub.add_parser("report-candidates", help="M9 candidates.json(+라벨·도달성) -> report.md / report.json")
     rp.add_argument("--candidates", help="후보 파일 (기본: <output-root>/candidates.json)")
@@ -191,6 +210,64 @@ def main(argv: list[str] | None = None) -> int:
             f"after_other={result.after.other_hits}"
         )
         return 0 if result.status in {"PASS", "WARN"} else 1
+
+    if args.command == "rank-candidates":
+        import json as _json
+        from dataclasses import replace
+        from pathlib import Path
+        from . import prioritize
+        output_root = Path(args.output_root) if args.output_root else config.output_root
+        src = Path(args.candidates) if args.candidates else output_root / "candidates.json"
+        aosp_root = Path(args.aosp_root) if args.aosp_root else config.aosp_root
+        if not src.is_file() or not aosp_root.is_dir():
+            print(f"입력이 없습니다: candidates={src} aosp_root={aosp_root}", file=sys.stderr)
+            return 2
+        cand_doc = _json.loads(src.read_text(encoding="utf-8"))
+        cands = cand_doc["candidates"]
+        if args.limit:
+            cands = cands[:args.limit]
+        reach_doc = _json.loads(Path(args.reach).read_text(encoding="utf-8")) if args.reach else None
+        rc = prioritize.revision_check(cand_doc, aosp_root, reach_doc)
+        if not rc["match"]:
+            msg = {k: v[:12] for k, v in rc.items() if k != "match" and v}
+            if not args.allow_revision_mismatch:
+                print(f"[rank] 중단: revision 이 다릅니다 {msg}. 그래도 진행하려면 --allow-revision-mismatch", file=sys.stderr)
+                return 2
+            print(f"[rank] 주의: revision 불일치로 진행 {msg}", file=sys.stderr)
+        llm_cfg = config.llm
+        if args.provider:
+            llm_cfg = replace(llm_cfg, provider="" if args.provider == "none" else args.provider)
+        if args.model:
+            llm_cfg = replace(llm_cfg, model=args.model)
+        if llm_cfg.provider and llm_cfg.provider != "manual" and not args.send_to_llm:
+            print(f"[rank] provider={llm_cfg.provider} 는 외부 전송입니다. --send-to-llm 이 없어 규칙 점수만 씁니다.",
+                  file=sys.stderr)
+            llm_cfg = replace(llm_cfg, provider="")
+        labels_doc = _json.loads(Path(args.labels).read_text(encoding="utf-8")) \
+            if args.labels and Path(args.labels).is_file() else None
+        private = set() if args.include_private else {
+            k for k, v in (labels_doc or {}).get("labels", {}).items() if v.get("label") in ("tp", "hold")}
+        if llm_cfg.provider and llm_cfg.provider != "manual":
+            print(prioritize.SEND_NOTICE.format(n=sum(c["id"] not in private for c in cands), provider=llm_cfg.provider,
+                                                skipped=sum(c["id"] in private for c in cands)), file=sys.stderr)
+        client = prioritize.make_client(llm_cfg, output_root / "llm")
+        reach = {r["id"]: r for r in reach_doc["rows"]} if reach_doc and "rows" in reach_doc else {}
+        ranked = prioritize.rank(cands, root=aosp_root, client=client, patterns_dir=Path(args.patterns),
+                                 reach_rows=reach, log=print, skip_llm_ids=private,
+                                 follow_name=args.allow_revision_mismatch)
+        ranked["revision_check"] = rc
+        ranked["private_skipped"] = sorted(private & {c["id"] for c in cands})
+        ranked["provider"] = llm_cfg.provider or "none"
+        if labels_doc:
+            ranked["evaluation"] = prioritize.evaluate(ranked, labels_doc)
+            print(f"[rank] 평가: {ranked['evaluation']}")
+        out = Path(args.out) if args.out else output_root / "ranked_candidates.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(ranked, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[rank] LLM 응답 {ranked['llm_used']}/{len(cands)}건, 실패 {len(ranked['llm_errors'])}건 -> {out}")
+        for e in ranked["llm_errors"][:3]:
+            print(f"[rank] 실패 예: {e}", file=sys.stderr)
+        return 0
 
     if args.command == "report-candidates":
         from pathlib import Path
