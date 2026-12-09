@@ -3,21 +3,30 @@
 새 PC 에서 설치부터 스캔·필터·평가·보고서·LLM 순위까지 같은 결과를 내는 순서입니다.
 Windows(PowerShell) 기준이고, Linux·macOS 는 각 단계의 "Linux·macOS" 줄을 씁니다.
 
-> 아직 머지 전인 기능이 있습니다. 표의 PR 이 머지되기 전에는 해당 브랜치에서 실행합니다 (`git fetch` 후 `git checkout <브랜치>`).
+> **기본은 관련 PR 이 머지된 뒤 `main` 에서 실행합니다.** 아래 기능이 아직 머지 전이면, 기능 브랜치를 하나씩 `checkout` 하지 말고 (브랜치끼리 서로의 기능을 갖고 있지 않음) 통합 브랜치를 만들어 한꺼번에 합친 뒤 실행합니다.
 >
 > | 단계 | 명령 | PR / 브랜치 |
 > |---|---|---|
 > | 5. 도달성 필터 | `reach`, `scripts/eval_reach.py` | #65 `feature/m3-reach` |
 > | 6. grep 비교 | `scripts/baseline_grep.py` | #71 `feature/baseline-grep` |
-> | 7. 보고서 | `report-candidates` | #70 `feature/m9-report` |
 > | 8. LLM 순위 | `rank-candidates` | #74 `feature/m7-llm` |
-> | 9. hold-out 2 | `evaluation/holdout2` | #73 `eval/holdout2` |
+> | 9. hold-out 2 | `scripts/eval_holdout2.py` | #73 `eval/holdout2` |
+>
+> ```powershell
+> git fetch
+> git checkout -b integrate origin/main
+> git merge --no-edit origin/feature/m3-reach origin/feature/baseline-grep origin/feature/m7-llm origin/eval/holdout2
+> ```
+> 충돌이 나면 멈추고 팀에 알립니다. 통합 브랜치는 실행용이며 push 하지 않습니다.
 
 ## 0. 준비물 설치 (한 번만)
 
+이 프로젝트 전용 폴더 `$W` 를 하나 만들어 모든 작업을 그 안에서 합니다 (마지막 정리 때 이 폴더만 지움). PowerShell 창을 새로 열 때마다 첫 줄을 다시 실행합니다.
+
 Windows PowerShell:
 ```powershell
-mkdir $HOME\workspace; cd $HOME\workspace
+$W = "$HOME\meonjalgwi-work"
+New-Item -ItemType Directory -Force $W | Out-Null; cd $W
 Invoke-WebRequest https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe -OutFile py.exe
 Start-Process .\py.exe -ArgumentList "/quiet InstallAllUsers=0 PrependPath=1 Include_test=0" -Wait
 Invoke-WebRequest https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.1/Git-2.47.1-64-bit.exe -OutFile git.exe
@@ -31,7 +40,7 @@ git --version; python --version
 ## 1. 저장소 받기
 
 ```powershell
-cd $HOME\workspace
+cd $W
 git clone https://github.com/meonjalgwi/aosp-1day-pipeline.git
 cd aosp-1day-pipeline
 python -m pip install -e ".[analysis]"
@@ -101,32 +110,48 @@ python -m aosp1day report-candidates --candidates examples/output/candidates.jso
 - 발표·공유에는 **공개용만** 씁니다 (tp·hold 후보의 위치·코드가 빠짐).
 - 후보와 도달성 결과의 revision 이 다르면 멈춥니다 (`--allow-revision-mismatch` 를 주면 보고서에 주의 문구를 넣고 만듦).
 
-## 8. LLM 후보 순위 (M7, 팀 Claude 구독 사용)
+## 8. LLM 후보 순위 (M7, 선택)
 
-API 키 없이 Claude Code CLI 로 팀 구독 계정을 씁니다.
-
-```powershell
-irm https://claude.ai/install.ps1 | iex
-# 설치 메시지에 "not in your PATH" 가 나오면:
-$env:Path = "$HOME\.local\bin;" + $env:Path
-[Environment]::SetEnvironmentVariable("Path", "$HOME\.local\bin;" + [Environment]::GetEnvironmentVariable("Path","User"), "User")
-claude
-```
-- 첫 실행: 테마는 Enter, 로그인 방식은 **구독 계정(Claude account with subscription)**, 폴더 신뢰 질문은 **Yes, I trust this folder**, 브라우저에서 팀 계정으로 로그인 후 `/exit`.
+기본은 LLM 없이 도달성 점수로만 순위를 매깁니다. LLM 을 쓰면 **후보의 파일·줄·메서드 코드가 외부 서비스(Anthropic Claude)로 전송됩니다.** 아직 공개되지 않은 취약점 후보가 섞여 있을 수 있으므로 (L5) 팀이 동의한 경우에만 씁니다.
 
 ```powershell
-python -m aosp1day rank-candidates --candidates examples/output/candidates.json --aosp-root aosp/frameworks/base --reach evaluation/reach/result.json --labels examples/output/labels.json --provider claude-cli --model sonnet --output-root $HOME\workspace\m7
+# LLM 없이 (기본)
+python -m aosp1day rank-candidates --candidates examples/output/candidates.json --aosp-root aosp/frameworks/base --reach evaluation/reach/result.json --labels examples/output/labels.json --output-root $W\m7
 ```
-- 후보마다 `llm=숫자` 가 찍혀야 합니다. `llm=None` 이고 실패 0건이면 `--provider claude-cli` 가 빠진 것입니다.
-- CLI 를 쓸 수 없으면 `--provider manual`: 프롬프트가 `<output-root>/llm/prompts/` 에 생기고, 답(JSON)을 `llm/answers/<같은 이름>.json` 으로 넣은 뒤 다시 실행합니다.
+
+LLM 을 쓸 때 (Claude Code CLI, 팀 구독 계정):
+1. Claude Code 를 [공식 설치 안내](https://docs.anthropic.com/en/docs/claude-code/setup) 에 따라 설치합니다. 설치 스크립트를 바로 실행(`| iex`)하지 말고, 파일로 받아 출처(`claude.ai`)와 내용을 확인한 뒤 실행합니다.
+   ```powershell
+   Invoke-WebRequest https://claude.ai/install.ps1 -OutFile $W\install-claude.ps1
+   notepad $W\install-claude.ps1   # 내용 확인
+   powershell -ExecutionPolicy Bypass -File $W\install-claude.ps1
+   ```
+   설치 메시지에 "not in your PATH" 가 나오면:
+   ```powershell
+   $env:Path = "$HOME\.local\bin;" + $env:Path
+   ```
+2. `claude` 첫 실행: 테마는 Enter, 로그인 방식은 **구독 계정(Claude account with subscription)**, 폴더 신뢰 질문은 **Yes, I trust this folder**, 브라우저에서 팀 계정으로 로그인 후 `/exit`.
+3. 실행 (`--send-to-llm` 이 전송 동의입니다):
+   ```powershell
+   python -m aosp1day rank-candidates --candidates examples/output/candidates.json --aosp-root aosp/frameworks/base --reach evaluation/reach/result.json --labels examples/output/labels.json --provider claude-cli --model sonnet --send-to-llm --output-root $W\m7
+   ```
+- 실행 전 전송 항목과 주의가 출력됩니다. `--labels` 에서 tp·hold 인 후보는 보내지 않습니다 (`--include-private` 로만 포함).
+- 후보·AOSP 소스·도달성 결과의 revision 이 다르면 멈춥니다.
+- `--provider manual`: 프롬프트를 `<output-root>/llm/prompts/` 에 로컬 파일로만 씁니다. 답(JSON)을 `llm/answers/<같은 이름>.json` 으로 넣고 다시 실행합니다.
+- 결과·프롬프트 폴더(`$W\m7`)는 커밋하지 않습니다.
 
 ## 9. hold-out 평가 (M11)
 
 ```powershell
 python scripts/eval_holdout.py                      # hold-out 1 (evaluation/holdout, 44건)
 ```
-- hold-out 2(2024 ASB 41건)의 선정·라벨·결과는 `evaluation/holdout2/README.md` 에 있습니다.
-- hold-out 원본 소스(before/after)는 커밋하지 않았습니다. `sources/<CVE>/source.json` 의 커밋으로 GitHub 미러에서 다시 받습니다.
+- hold-out 2(2024 ASB 41건): 원본 소스를 받아 고정 코드로 다시 분류하고, 저장된 예측과 다르면 실패합니다.
+  ```powershell
+  git worktree add ..\frozen 5cb4df5
+  python scripts/eval_holdout2.py --source-repo aosp/frameworks/base --code ..\frozen --check predicted
+  ```
+  `aosp/frameworks/base` 에 2024 커밋이 없으면 그 저장소에서 `git fetch origin <커밋>` 을 먼저 합니다. 선정·라벨은 `evaluation/holdout2/README.md`.
+- hold-out 원본 소스(before/after)는 커밋하지 않습니다 (`.gitignore`).
 
 ## 10. 테스트
 
@@ -137,12 +162,15 @@ python -m pytest -q
 
 ## 주의
 
-- **L5 (책임 있는 공개):** tp·hold 후보의 위치·코드·호출 경로는 저장소·이슈·발표 자료에 넣지 않습니다. `output/` 과 `$HOME\workspace\m7` 은 커밋하지 않습니다.
+- **L5 (책임 있는 공개):** tp·hold 후보의 위치·코드·호출 경로는 저장소·이슈·발표 자료에 넣지 않습니다. `output/` 과 `$W\m7` 은 커밋하지 않습니다.
 - **PowerShell `>` 금지:** `>` 로 만든 파일은 UTF-16 이라 Python 이 못 읽습니다. 파일 복사는 `Copy-Item` 을 씁니다.
 - **브랜치 전환 전:** 측정 스크립트가 `evaluation/*/result.json` 을 바꿔 두면 `git checkout` 이 막힙니다. 필요하면 다른 곳에 `Copy-Item` 한 뒤 `git checkout -- <파일>`.
-- **공용 PC 정리:**
+- **공용 PC 정리:** 이 프로젝트 폴더(`$W`)만 지웁니다. 경로를 먼저 확인합니다.
   ```powershell
-  claude /logout
-  cd $HOME; Remove-Item -Recurse -Force $HOME\workspace
+  $W = "$HOME\meonjalgwi-work"
+  Get-Item $W            # 지울 폴더가 맞는지 확인
+  claude /logout         # Claude Code 를 썼다면
+  cd $HOME; Remove-Item -Recurse -Force $W
+  cmdkey /delete:git:https://github.com
   ```
-  브라우저의 GitHub 로그인도 로그아웃합니다.
+  브라우저의 GitHub·Claude 로그인도 로그아웃합니다. 다운로드 폴더에 받은 파일은 따로 확인해 지웁니다.
