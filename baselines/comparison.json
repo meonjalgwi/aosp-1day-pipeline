@@ -184,7 +184,7 @@
       "manual_pattern_type": "API_REPLACEMENT",
       "reason": "sources 없음, 수동 정답 없음",
       "classifier": "OTHER",
-      "hold": "CLASSIFICATION_MISMATCH"
+      "hold": "UNSUPPORTED_FORM"
     },
     {
       "cve": "CVE-2023-21244",

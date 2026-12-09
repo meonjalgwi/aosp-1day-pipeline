@@ -161,7 +161,10 @@ def to_markdown(results: list[dict], inventory: Path, skipped: list[dict] | None
         for m in mm:
             lines.append(f"| {m['cve']} | `{m['method']}` | {m['field']} | `{m['manual']}` | `{m['auto']}` |")
     if skipped:
+        mism = [k["cve"] for k in skipped if k["classifier"] and k["classifier"] != k["manual_pattern_type"]]
         lines += ["", "## 비교하지 못한 사례", "",
+                  "\"분류기 결과\" 는 인벤토리의 `classifier_pattern_type` (M2 분류기 결과) 입니다. "
+                  f"수동 분류와 다른 {len(mism)}건({', '.join(mism) or '-'})이 분류 불일치 목록입니다.", "",
                   "| CVE | 상태 | 수동 분류 | 분류기 결과 | 이유 | 보류 사유 코드 |", "| --- | --- | --- | --- | --- | --- |"]
         for k in skipped:
             lines.append(f"| {k['cve']} | {k['status']} | {k['manual_pattern_type']} | {k['classifier'] or '-'} | "
