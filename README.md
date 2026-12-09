@@ -18,7 +18,7 @@
 
 - **지원 대상:** Android 보안 공지(2023~2025)에 AOSP 커밋 링크가 있는 패치 중 **Java(P0)·Kotlin(P1) 코드 변경으로 결함을 고친 것**. 템플릿에 없는 형식도 패치에서 규칙을 새로 생성·검증해 처리합니다 (모델 재학습이 아님).
 - **지원 대상 밖:** 네이티브(C/C++)·커널·벤더/비공개 수정, 리소스·설정만 바꾼 패치, 수정 지점을 분리할 수 없는 대규모 리팩터링 → 사유별 개수를 보고서 "한계"에 기록
-- **동적 확인 (M8, 일부):** 도구 `tp` 후보 1건을 AVD 에서 일반 앱 권한으로 확인 ([docs/m8-dynamic-check.md](docs/m8-dynamic-check.md), 설치: [docs/avd-setup.md](docs/avd-setup.md)). 영향 재현·제보는 향후 과제
+- **동적 확인 (M8, 일부):** 자동화·영향 재현은 제외하고, 도구 `tp` 후보 1건의 도달성만 AVD 에서 일반 앱 권한으로 수동 확인 ([docs/m8-dynamic-check.md](docs/m8-dynamic-check.md), 설치: [docs/avd-setup.md](docs/avd-setup.md)). 영향 재현·제보는 향후 과제
 
 ## 시스템 구성 (모듈)
 
@@ -36,7 +36,7 @@ CVE/패치 입력 → 패치 분석(수정 유형 분류) → 진입점·Source 
 - **M9 Reporter** - 근거 diff·한계를 포함한 HTML/Markdown/JSON 보고서
 - **M10 Web Dashboard (최종 산출물)** - 개요·취약 패턴·탐지 규칙·변종 후보·보고서 5개 탭, 후보 라벨 (미리 생성된 JSON 만 읽음)
 - **M11 Evaluation** - 규칙 채택률, Precision, 회고 검증, Vanir 베이스라인 비교
-- **M8 Verifier (일부)** - AVD 동적 확인 수동 수행, 자동화는 향후 과제 (코드 뼈대만 유지)
+- **M8 Verifier (일부)** - 수동 도달성 확인만 수행, 자동화·영향 재현은 향후 과제 (코드 뼈대만 유지)
 
 기능 상세는 [docs/feature-spec.md](docs/feature-spec.md), 설계는 [docs/design.md](docs/design.md) 참고.
 
@@ -70,7 +70,7 @@ modules/
   m05-pattern-generator/  # M5. Pattern / Rule
   m06-scanner/            # M6. Scanner
   m07-prioritizer/        # M7. Prioritizer
-  m08-verifier/           # M8. Verifier - 후속 범위 (이번 프로젝트 제외)
+  m08-verifier/           # M8. Verifier - 자동화는 후속 범위 (수동 확인: docs/m8-dynamic-check.md)
   m09-reporter/           # M9. Reporter
   m10-dashboard/          # M10. Web Dashboard (최종 산출물)
   m11-evaluation/         # M11. Evaluation

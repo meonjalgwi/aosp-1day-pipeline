@@ -129,7 +129,9 @@ adb emu kill
 # 관리자 PowerShell
 sc.exe stop aehd; sc.exe delete aehd
 Remove-Item "D:\meonjalgwi-avd", "D:\meonjalgwi-build" -Recurse -Force -ErrorAction SilentlyContinue
-Remove-Item "$HOME\.android", "$HOME\meonjalgwi-work" -Recurse -Force -ErrorAction SilentlyContinue
+# 이번 작업에서 만든 것만 지움 (다른 AVD·adb 설정은 그대로)
+Remove-Item "$HOME\.android\avd\medium_phone.*", "$HOME\.android\medium_phone" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$HOME\meonjalgwi-work" -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item "$HOME\Downloads\commandlinetools-win*.zip", "$HOME\Downloads\aehd-windows*.zip" -ErrorAction SilentlyContinue
 ```
 
