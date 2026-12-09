@@ -13,6 +13,7 @@
 
 ```powershell
 $FB = "aosp\frameworks\base"          # run-guide 2절에서 받은 android17 소스
+python -m pip install -e ".[analysis]"  # Tree-sitter 포함 (없으면 extract 가 ImportError)
 python -m aosp1day -h                  # 동작 확인
 ```
 
@@ -103,5 +104,7 @@ notepad output\hunt\report\report.md
 | 증상 | 해결 |
 |---|---|
 | `add_cve.py` 에서 `git fetch ... 실패` | `$FB` 가 git 저장소인지, 인터넷 연결 확인. `git -C $FB remote -v` 가 googlesource 여야 함 |
+| `ImportError: Tree-sitter 가 필요합니다` | `python -m pip install -e ".[analysis]"` |
+| `merge` 중 `Committer identity unknown` | `git config user.name ...; git config user.email ...` 후 다시 merge |
 | `validate-rule` 이 오래 걸림 | `--decl-root` 를 빼고 다시 실행 (오버로드 판단 정확도는 조금 떨어짐) |
 | `scan-rules` 가 revision 불일치로 중단 | run-guide 2절의 고정 revision 으로 checkout. 예비로 돌리려면 `--allow-revision-mismatch` |
