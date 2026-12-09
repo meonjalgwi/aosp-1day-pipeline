@@ -14,8 +14,8 @@ pattern_type 규칙 (변경 메서드 하나 기준, 위에서부터 처음 맞�
   2. PRECONDITION_ADDITION - 사전에 없는 조건이지만 아래 중 하나가 추가됨 (#41 보강).
      a. then 쪽이 return/throw/continue/break 인 if
      b. 검증 API 호출 문장 (Preconditions.checkArgument·checkState 류, ASSERT_APIS)
-     c. 같은 커밋에서 정의·수정된 헬퍼 호출 문장으로, 헬퍼 본문에 a·b 가 있는 것 (예: enforceValidX())
-     d. 기존 호출을 새 if 로 감쌈 (패치 전에도 있던 호출이 새 조건 블록 안으로 들어감)
+     c. 같은 커밋에서 정의·수정된 헬퍼 호출 문장으로, 헬퍼 본문에 throw 하는 if 또는 b 가 있는 것 (예: enforceValidX())
+     ("기존 호출을 새 if 로 감싸기"는 hold-out 2 에서 리팩터링을 더 많이 잘못 잡아 넣지 않음, #72)
   3. API_REPLACEMENT - 같은 이름의 호출이 인자 수만 바뀌어 빠지고 들어옴.
      (이름이 바뀐 교체·오버라이드 교체·타입만 바뀐 경우는 미지원 → OTHER. 모듈 README "지원 범위와 한계")
   4. OTHER - 그 밖 (형식만 바뀐 경우 ``formatting_only`` 표시).
@@ -40,6 +40,8 @@ from .javatypes import TypeHierarchy, is_varargs, select_overload
 ASSERT_APIS = {"checkArgument", "checkState", "checkArgumentNonnegative", "checkArgumentPositive",
                "checkArgumentInRange", "checkArgumentFinite", "checkFlagsArgument", "checkStringNotEmpty",
                "checkCollectionElementsNotNull", "checkArrayElementsNotNull", "checkArgumentIsSupported"}
+# 검증 API 로 인정하는 receiver (이름만 같은 사용자 정의 메서드 제외, #72 리뷰 1). receiver 가 없으면 static import 확인
+ASSERT_RECEIVERS = {"Preconditions", "com.android.internal.util.Preconditions"}
 
 FIX_KINDS = ("GUARD_ADDITION", "PRECONDITION_ADDITION", "API_REPLACEMENT", "OTHER")
 # 패치 유형 -> C 의 T1 템플릿 3종 (perm_guard: Guard 없는 Sink, api_guard: API 앞 검사 누락, api_usage: 위험 API 잔존)
@@ -299,12 +301,12 @@ class Extractor:
         real_guards = [g for g in added_g if not self.gd.is_identity_only(g.type)]
         early = [x for x in add_conds if x.early_exit]
         pre_calls = self._precondition_calls(add_calls, a, index["after"]) if a else []
-        wrapped = _wrapping_conditions(add_conds, a, callsb) if a else []
+        # 검증 호출 뒤에 막을 대상(Target API 후보)이 있어야 사전 조건 (#72 리뷰 2: 이미 실행된 동작은 못 막음)
+        pre_calls = [(x, w) for x, w in pre_calls if self._has_target_after(a, x.line)]
         c["precondition_calls"] = [dict(_call(x), why=why) for x, why in pre_calls]
-        c["wrapping_conditions"] = [_cond(x) for x in wrapped]
         if real_guards:
             kind = "GUARD_ADDITION"
-        elif early or pre_calls or wrapped:
+        elif early or pre_calls:
             kind = "PRECONDITION_ADDITION"
         elif c["replaced_calls"]:
             kind = "API_REPLACEMENT"
@@ -315,14 +317,8 @@ class Extractor:
         c["role"] = "changed"
 
         anchor = [g.line for g in real_guards] + [x.line for x in early] + [x.line for x, _ in pre_calls]
-        if not early and not pre_calls and wrapped:
-            early = wrapped                    # 감싼 if 를 조건 위치로 쓴다 (sink 는 블록 안이라 skip 하지 않음)
-            anchor = [x.line for x in wrapped]
         if a and real_guards:
             c["sink_candidates"] = self._sinks(a, min(anchor))
-        elif a and wrapped and early is wrapped:
-            c["sink_candidates"] = self._sinks(a, min(anchor), include_creations=True,
-                                               prefer_vars=_identifiers(" ".join(x.text for x in wrapped)))
         elif a and (early or pre_calls):
             # 추가된 조건이 막는 동작: 조건식의 변수를 쓰는 호출·객체 생성을 우선, if 블록 안 호출은 제외
             c["sink_candidates"] = self._sinks(a, min(anchor), skip=[(x.line, x.end_line) for x in early],
@@ -346,7 +342,8 @@ class Extractor:
             if x.used_as not in ("statement", ""):
                 continue
             if x.name in ASSERT_APIS:
-                out.append((x, f"검증 API {x.name}"))
+                if self._is_assert_call(x, caller):
+                    out.append((x, f"검증 API {x.name}"))
                 continue
             if depth <= 0:
                 continue
@@ -359,6 +356,20 @@ class Extractor:
                     out.append((x, f"검증 헬퍼 {h.cls.split('.')[-1]}.{h.name}"))
                     break
         return out
+
+    def _has_target_after(self, a: Method, line: int) -> bool:
+        """line 뒤에 로그·Guard·검증 API 가 아닌 호출이나 객체 생성이 있는가."""
+        return any(x.line > line and not self.gd.is_noise(x) and not self.gd.is_guard_api(x.name)
+                   and x.name not in ASSERT_APIS for x in a.calls() + a.creations())
+
+    @staticmethod
+    def _is_assert_call(x: Call, caller: Method) -> bool:
+        """Preconditions.checkX(...) 이거나, receiver 없이 부르면서 파일에 Preconditions static import 가 있는 경우."""
+        if x.receiver:
+            return x.receiver in ASSERT_RECEIVERS
+        src = caller.source.decode("utf-8", "replace")
+        return bool(re.search(rf"import\s+static\s+com\.android\.internal\.util\.Preconditions\.(?:{x.name}|\*)\s*;",
+                              src))
 
     def _guards(self, m: Method, index: dict[str, list[Method]], depth: int | None = None,
                 seen: frozenset = frozenset()) -> list[GuardHit]:
@@ -516,7 +527,6 @@ class Extractor:
             conds = [(c, x) for c in main for x in c["added_conditions"] if x["early_exit"]]
             conds += [(c, {"text": x["snippet"], "line": x["line"], "exit": "throw", "via": x["why"]})
                       for c in main for x in c.get("precondition_calls", [])]
-            conds += [(c, dict(x, exit="wrap")) for c in main for x in c.get("wrapping_conditions", [])]
             vp["precondition"] = [loc(c, text=x["text"], line=x["line"], exit=x.get("exit", "")) for c, x in conds]
             vp["target_api"] = top_sinks()
             vp["evidence"] = [loc(c, side="after", line=x["line"], snippet=x["text"], what="added_condition")
@@ -540,20 +550,6 @@ class Extractor:
 
 
 # --- 작은 도우미 ---------------------------------------------------------------
-
-def _wrapping_conditions(add_conds: list, after: Method, calls_before: list[Call]) -> list:
-    """새 if 가 패치 전에도 있던 호출을 감싸는 경우 (규칙 2d). early exit 가 아닌 조건만."""
-    names_before = Counter((x.name, len(x.args)) for x in calls_before)
-    out = []
-    for cd in add_conds:
-        if cd.early_exit or cd.kind != "if" or not cd.end_line:
-            continue
-        inside = [x for x in after.calls() if cd.line < x.line <= cd.end_line and (x.name, len(x.args)) in names_before]
-        cond_calls = {x.name for x in after.calls() if x.line == cd.line}
-        if any(x.name not in cond_calls for x in inside):
-            out.append(cd)
-    return out
-
 
 def _range(m: Method | None) -> dict | None:
     if m is None:
