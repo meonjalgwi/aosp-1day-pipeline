@@ -184,12 +184,19 @@
   "API_REPLACEMENT": "위험한 API 호출을 다른 API·오버로드로 교체",
   "OTHER": "그 밖 (로직·플래그·리팩터링·삭제·조건 변경)"
  },
- "counts": {
+ "counts_pre": {
   "GUARD_ADDITION": 6,
   "PRECONDITION_ADDITION": 12,
   "API_REPLACEMENT": 1,
   "OTHER": 22
  },
+ "counts_final": {
+  "GUARD_ADDITION": 6,
+  "PRECONDITION_ADDITION": 11,
+  "API_REPLACEMENT": 0,
+  "OTHER": 24
+ },
+ "counts_note": "counts_pre = 블라인드 라벨 전 사전 라벨(gt_type) 분포, counts_final = 판정 후 최종 정답(gt_type_final) 분포. 정확도는 counts_final 기준",
  "cases": [
   {
    "month": "2024-08",

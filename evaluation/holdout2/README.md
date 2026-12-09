@@ -6,6 +6,13 @@
 3. 정답 사전 등록: 분류기 실행 전 Claude(세션)가 라벨
 4. 블라인드 라벨: Gemini·ChatGPT·Claude(다른 에이전트)에 CVE 번호를 지우고 B01\~B41 로 섞어 요청 (`blind_label_request.md`)
 5. 확정: 4명 중 3명 이상 일치하면 확정, 아니면 사람 판단. Fleiss κ = 0.825
+   - 정답 분포: 사전 라벨 `counts_pre` GUARD 6 / PRECONDITION 12 / API_REPLACEMENT 1 / OTHER 22 → 최종 `counts_final` GUARD 6 / PRECONDITION 11 / API_REPLACEMENT 0 / OTHER 24. 정확도는 최종 기준입니다.
+
+## 범위
+
+- 이 평가는 **M2 수정 유형 분류의 일반화**만 봅니다.
+- #41 의 M5 hold-out 2(규칙 생성·차분 검증), 규칙 채택률·수정 지점 재현율 평가는 포함하지 않으며 **후속 작업**으로 남아 있습니다.
+- 고정 코드 이후의 수정(#78 등)으로 얻은 값은 정답을 본 뒤의 사후 결과라 공식 값으로 쓰지 않습니다.
 
 ## 결과 (41건)
 
