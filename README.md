@@ -40,6 +40,10 @@ CVE/패치 입력 → 패치 분석(수정 유형 분류) → 진입점·Source 
 
 기능 상세는 [docs/feature-spec.md](docs/feature-spec.md), 설계는 [docs/design.md](docs/design.md) 참고.
 
+## 실행 방법
+
+새 PC 에서 설치부터 스캔·도달성 필터·grep 비교·보고서·LLM 순위까지 실행하는 순서는 [docs/run-guide.md](docs/run-guide.md) 에 있습니다.
+
 ## 진행 방식
 
 - 10/26\~11/23 범위·설계 확정 후, **11/24부터 4주 계획(1\~4주차, \~12/21)** 으로 진행.
