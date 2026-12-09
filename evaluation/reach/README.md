@@ -21,17 +21,19 @@
 - 라벨: `examples/output/labels.json` (후보 35건)
 - 분석 트리: android17-qpr2-release@008444ab4b0b (고정 revision, 라벨과 같은 트리)
 - 코드·탐색 상한은 측정 전에 고정 (깊이 8, 노드 400, 후보당 40초)
-- 결과: `result.json` (L5: tp/hold 후보는 상태만 기록)
+- 결과: `result.json` 은 **집계만** 담습니다 (L5). 후보별 상태·호출 경로는 `output/reach/rows.json` 에 쓰고 커밋하지 않습니다.
+  `report-candidates`·`rank-candidates`·`baseline_grep.py` 의 `--reach` 에는 이 rows 파일을 줍니다.
 
-## 결과 (35건 전부 분석, #65 1·2차 리뷰 반영 후)
+## 결과 (35건 전부 분석, #65 4차 리뷰 반영 후, 2026-12-09 재측정)
 
 | 구분 | 분석 | 제거 (none·guarded) |
 |---|---|---|
-| fp | 33 | 6 (18%) |
+| fp | 33 | 4 (12%) |
 | tp + hold | 2 | 0 |
 
-- 상태 분포: unknown 16, resolved 13, none 5, guarded 1
-- 제거된 fp 이유: INTERNAL_ONLY 5, INTERPROCEDURAL_GUARD 1
+- 상태 분포: unknown 18, resolved 13, none 3, guarded 1
+- 제거된 fp 이유: INTERNAL_ONLY 3, INTERPROCEDURAL_GUARD 1
+- 4차 리뷰(같은 호출자 안의 호출 지점을 각각 확인) 반영 전에는 unknown 16, none 5, 제거 6건이었습니다. 바뀐 2건(fp)은 더 많은 호출 지점을 따라가다 탐색 상한·콜백에 걸려 `none` 에서 `unknown` 이 됐습니다. 판단을 못 하면 남기는 쪽(보수적)입니다.
 - 리뷰 반영 전(유형 무관·이름 근사 Guard 도 인정)에는 fp 9건 제거였습니다. 줄어든 3건은 유형이 다른 검사(CALLER_UID 등)나 이름 근사 검사로만 막혀 있던 경우입니다.
 - 2차 리뷰(검사의 동작 방식·조건 방향 반영) 후에도 제거 6건은 같고, unknown 1건이 resolved 로 바뀌었습니다.
 - 남은 fp 의 주된 원인
@@ -39,5 +41,5 @@
   - 진입점까지 실제 경로는 있으나 Sink 자체에 보안 영향이 없음 (NO_SECURITY_EFFECT, INTERNAL_ONLY 일부) → 도달성만으로는 거를 수 없음
 
 ## 한계
-- 이름 근사 Guard 는 과하게 잡을 수 있습니다 (guarded 로 잘못 빠질 위험). 제거된 6건은 라벨과 대조해 모두 fp 였습니다.
+- 이름 근사 Guard 는 과하게 잡을 수 있습니다 (guarded 로 잘못 빠질 위험). 제거된 4건은 라벨과 대조해 모두 fp 였습니다.
 - 진입점은 frameworks/base 의 AIDL 만 봅니다. 다른 저장소(packages/modules 등)의 AIDL 은 `unknown`/`none` 으로 보일 수 있습니다.

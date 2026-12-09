@@ -86,7 +86,7 @@ python -m aosp1day scan-rules --aosp-root aosp/frameworks/base --workers 4
 ```powershell
 # 후보에 reachability·call_path 를 붙임 (제거는 하지 않음)
 python -m aosp1day reach --candidates output/candidates.json --aosp-root aosp/frameworks/base
-# 라벨과 비교한 측정 (evaluation/reach/result.json, 15-20분 걸림)
+# 라벨과 비교한 측정 (집계: evaluation/reach/result.json, 후보별: output/reach/rows.json 커밋 안 함, 15-20분 걸림)
 python scripts/eval_reach.py --aosp-root aosp/frameworks/base
 ```
 - `--drop` 은 실험적 기능입니다 (none·guarded 후보 제거).
@@ -94,17 +94,17 @@ python scripts/eval_reach.py --aosp-root aosp/frameworks/base
 ## 6. 단순 이름 검색(grep) 대비 비교 (M11)
 
 ```powershell
-python scripts/baseline_grep.py --aosp-root aosp/frameworks/base --reach evaluation/reach/result.json
+python scripts/baseline_grep.py --aosp-root aosp/frameworks/base --reach output/reach/rows.json
 ```
 - 결과: `evaluation/baseline/result.json`. 1\~2분.
-- 도달성 결과만 다시 쟀으면 AOSP 소스 없이 재계산: `python scripts/baseline_grep.py --grep-from evaluation/baseline/result.json --reach evaluation/reach/result.json`
+- 도달성 결과만 다시 쟀으면 AOSP 소스 없이 재계산: `python scripts/baseline_grep.py --grep-from evaluation/baseline/result.json --reach output/reach/rows.json`
 - AOSP 소스·후보·도달성 결과의 revision 이 다르면 멈춥니다.
 
 ## 7. 보고서 (M9)
 
 ```powershell
-python -m aosp1day report-candidates --candidates examples/output/candidates.json --reach evaluation/reach/result.json
-python -m aosp1day report-candidates --candidates examples/output/candidates.json --reach evaluation/reach/result.json --public
+python -m aosp1day report-candidates --candidates examples/output/candidates.json --reach output/reach/rows.json
+python -m aosp1day report-candidates --candidates examples/output/candidates.json --reach output/reach/rows.json --public
 ```
 - 결과: `output/report/report.md`·`report.json`, 공개용은 `report_public.*`
 - 발표·공유에는 **공개용만** 씁니다 (tp·hold 후보의 위치·코드가 빠짐).
@@ -116,7 +116,7 @@ python -m aosp1day report-candidates --candidates examples/output/candidates.jso
 
 ```powershell
 # LLM 없이 (기본)
-python -m aosp1day rank-candidates --candidates examples/output/candidates.json --aosp-root aosp/frameworks/base --reach evaluation/reach/result.json --labels examples/output/labels.json --output-root $W\m7
+python -m aosp1day rank-candidates --candidates examples/output/candidates.json --aosp-root aosp/frameworks/base --reach output/reach/rows.json --labels examples/output/labels.json --output-root $W\m7
 ```
 
 LLM 을 쓸 때 (Claude Code CLI, 팀 구독 계정):
@@ -133,7 +133,7 @@ LLM 을 쓸 때 (Claude Code CLI, 팀 구독 계정):
 2. `claude` 첫 실행: 테마는 Enter, 로그인 방식은 **구독 계정(Claude account with subscription)**, 폴더 신뢰 질문은 **Yes, I trust this folder**, 브라우저에서 팀 계정으로 로그인 후 `/exit`.
 3. 실행 (`--send-to-llm` 이 전송 동의입니다):
    ```powershell
-   python -m aosp1day rank-candidates --candidates examples/output/candidates.json --aosp-root aosp/frameworks/base --reach evaluation/reach/result.json --labels examples/output/labels.json --provider claude-cli --model sonnet --send-to-llm --output-root $W\m7
+   python -m aosp1day rank-candidates --candidates examples/output/candidates.json --aosp-root aosp/frameworks/base --reach output/reach/rows.json --labels examples/output/labels.json --provider claude-cli --model sonnet --send-to-llm --output-root $W\m7
    ```
 - 실행 전 전송 항목과 주의가 출력됩니다. `--labels` 에서 tp·hold 인 후보는 보내지 않습니다 (`--include-private` 로만 포함).
 - 후보·AOSP 소스·도달성 결과의 revision 이 다르면 멈춥니다.
