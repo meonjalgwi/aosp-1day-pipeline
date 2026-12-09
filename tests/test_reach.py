@@ -25,6 +25,7 @@ interface IFoo {
     void sanAlias(int userId);
     void sysOnly(int x);
     void sysCond(boolean b);
+    void sysAssert(int x);
     void twoSites(int x);
 }
 """
@@ -79,6 +80,10 @@ public class FooService {
         @Override public void sysOnly(int x) {
             checkCallerIsSystemOrSystemUiOrShell("sysOnly");
             sinkSys(x);
+        }
+        @Override public void sysAssert(int x) {
+            assertCallerIsSystemOrSystemUiOrShell();
+            sinkAssert(x);
         }
         @Override public void sysCond(boolean b) {
             if (b) {
@@ -274,3 +279,9 @@ def test_same_caller_guarded_and_open_sites(tree: Path, ra: ReachAnalyzer):
     r = ra.analyze(F, "sameHelper", _line(tree, "sinkSame(x);"), PERM).to_dict()
     assert r["status"] == "resolved"
     assert r["open_paths"] == 1 and r["entry_guarded_paths"] == 1
+
+
+def test_assert_style_caller_restriction(tree: Path, ra: ReachAnalyzer):
+    # android17 은 checkCallerIs* 가 assertCallerIs* 로 바뀜
+    r = ra.analyze(F, "sysAssert", _line(tree, "sinkAssert(x);"), {"URI_PERMISSION"}).to_dict()
+    assert r["status"] == "restricted"

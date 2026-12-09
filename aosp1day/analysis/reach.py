@@ -41,7 +41,9 @@ _ENFORCE_ANN = re.compile(r"@(?:android\.annotation\.)?EnforcePermission\b")
 _METHOD_REF = r"::\s*{name}\b"
 # 진입점의 호출자 제한 헬퍼 이름 근사 (사전에 없는 경우). 결과를 버리는 문장일 때만 인정
 _RESTRICT_NAME = re.compile(r"^(?:enforce\w*(?:Permission|Caller|Uid|System|Shell|Privileged|Access)\w*"
-                            r"|checkCaller\w*|checkCalling\w*(?:Permission|Uid|System)\w*)$")
+                            r"|assert\w*(?:Caller|Calling|Permission|System|Uid)\w*"
+                            r"|checkCaller\w*|checkCalling\w*(?:Permission|Uid|System)\w*"
+                            r"|check\w*Permission\w*)$")
 # 사전에 없는 검사 헬퍼(예: enforceCallingHasAtLeastOnePermission, enforceTaskPermission) 이름 근사
 _GUARD_NAME = re.compile(r"^(?:enforce|check)\w*(?:Permission|Permissions|Caller|CallingUid|CallingPackage|Access|SystemUid|System)\w*$")
 # Binder·프레임워크가 직접 부르는 콜백: 호출자가 코드에 없음 → 진입점도 아니고 내부 전용도 아님
@@ -351,7 +353,8 @@ class ReachAnalyzer:
 
         - ``@EnforcePermission``
         - Guard 사전의 PERMISSION·CALLER_UID 유형 중 실패 시 예외(throws)인 호출
-        - 이름이 ``enforce*``·``checkCaller*``·``checkCalling*`` 이고 결과를 버리는 문장 (실패 시 예외로 보는 관례)
+        - 이름이 ``enforce*``·``assert*Caller*``·``checkCaller*``·``checkCalling*``·``check*Permission*`` 이고
+          결과를 버리는 문장 (실패 시 예외로 보는 관례. android17 은 ``assertCallerIsSystemOrSystemUiOrShell`` 처럼 바뀜)
         """
         why = []
         if _ENFORCE_ANN.search(_modifiers(m)):
