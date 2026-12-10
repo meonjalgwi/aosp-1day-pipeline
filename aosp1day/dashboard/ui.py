@@ -91,6 +91,35 @@ def report_files(cve_id: str) -> list[tuple[str, bytes]]:
     return data.report_files(cve_id)
 
 
+@st.cache_data(show_spinner=False)
+def latest_check(cve_id: str) -> dict | None:
+    return data.load_latest_check(cve_id)
+
+
+@st.cache_data(show_spinner=False)
+def latest_checks() -> dict[str, dict]:
+    return data.load_latest_checks()
+
+
+@st.cache_data(show_spinner=False)
+def scan_target() -> data.ScanTarget | None:
+    return data.load_scan_target()
+
+
+@st.cache_data(show_spinner=False)
+def scan_basis(cve_id: str | None) -> data.ScanBasis:
+    return data.scan_basis(cve_id)
+
+
+def scan_basis_line(cve_id: str | None) -> None:
+    """변종 후보·보고서 페이지 위: '스캔 기준: …' 한 줄 + (값이 서로 다르면) 경고 한 줄씩."""
+    basis = scan_basis(cve_id)
+    st.caption(f":material/deployed_code: {basis.text}",
+               help="revision 은 candidates.json 의 aosp_revision, 브랜치는 dataset/aosp_target.md")
+    for w in basis.warnings:
+        st.caption(f":orange[:material/warning: {w}]")
+
+
 def processing(cve_id: str) -> data.Processing | None:
     """처리 상태와 이유 (data.processing_status). CVE 목록에 없으면 None."""
     entry = entries_by_id().get(cve_id)

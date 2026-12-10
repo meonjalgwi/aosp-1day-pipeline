@@ -43,18 +43,21 @@ def _exclusion(s: data.StatusEntry) -> None:
 
 
 def _patch_info(e: data.CveEntry) -> None:
-    # 맨 위 한 줄: 처리 상태와 이유 + (없으면) advisory 안내. 같은 줄에 둬서 탭 높이를 늘리지 않는다.
+    # 맨 위 한 줄: 처리 상태와 이유 + (없으면) advisory 안내 + 최신 Android 패치 반영.
+    # 같은 줄에 둬서 탭 높이를 늘리지 않는다 (줄이 넘치면 다음 줄로 접힘).
     # 이유는 코드만 쓰고 설명(hold_reason_codes / reason_codes)은 ⓘ 로 (설명이 길어 줄이 접히면 탭이 넘침).
     # EXCLUDED 이유는 바로 아래 제외 상자에 있으므로 빼서 겹치지 않게 한다.
+    # 최신 Android 판정은 scripts/check_latest_patch.py 결과. 미반영 의심은 위치 없이 (L5).
     p = ui.processing(e.cve_id)
     line, line_help = p.short_without("EXCLUDED") if p else ("", "")
-    if line or not e.advisory:
-        with st.container(horizontal=True, gap="medium"):
-            if line:
-                icon = ":material/check_circle:" if p.representative else ":material/info:"
-                st.caption(f"{icon} 처리 상태: {line}", help=line_help or None, width="content")
-            if not e.advisory:
-                st.caption(":material/info: advisory 없음", width="content")
+    latest_text, latest_help = data.latest_summary(ui.latest_check(e.cve_id), ui.scan_target())
+    with st.container(horizontal=True, gap="medium"):
+        if line:
+            icon = ":material/check_circle:" if p.representative else ":material/info:"
+            st.caption(f"{icon} 처리 상태: {line}", help=line_help or None, width="content")
+        if not e.advisory:
+            st.caption(":material/info: advisory 없음", width="content")
+        st.caption(f":material/verified: {latest_text}", help=latest_help or None, width="content")
     for s in e.exclusions:
         _exclusion(s)
     note = data.bulletin_note(e)
@@ -80,6 +83,8 @@ DIFF_HEIGHT = 260   # diff 코드 칸 높이. 넘치면 이 칸 안에서만 스
 
 def _diff(e: data.CveEntry) -> None:
     """sources/<CVE>/patch.diff 원문 그대로 (내용 수정·발췌 없음). 없으면 안내 + 커밋 해시."""
+    src = ui.source(e.cve_id)
+    st.markdown(f"**{data.patch_title(e, src.meta if src else None)}**")
     if e.commit:
         st.caption(f"커밋 {e.commit}" + (f" · 부모 커밋 {e.parent_commit}" if e.parent_commit else ""))
     diff = ui.patch_diff(e.cve_id)

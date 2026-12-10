@@ -12,8 +12,8 @@ import streamlit as st
 
 from aosp1day.dashboard import data, ui
 
-TAB_HEIGHT = 560
-TABLE_HEIGHT = 480   # 후보가 많으면 표 안에서만 스크롤
+TAB_HEIGHT = 540   # 위에 스캔 기준 줄이 있어 560 → 540 (1440×900 한 화면)
+TABLE_HEIGHT = 460   # 후보가 많으면 표 안에서만 스크롤
 
 entry = ui.current_cve()
 candidates = ui.candidates(entry.cve_id) if entry else None
@@ -27,6 +27,7 @@ def _header_only() -> None:
     st.markdown("| " + " | ".join(columns) + " |\n|" + " --- |" * len(columns))
 
 
+ui.scan_basis_line(entry.cve_id if entry else None)
 (list_tab,) = st.tabs(["후보 목록"], height=TAB_HEIGHT)
 with list_tab:
     if candidates is None:

@@ -766,3 +766,103 @@ def test_report_eval_tab_independent_of_cve(tmp_repo: Path) -> None:
     pick = lambda at: ([m.value for m in at.tabs[0].markdown], [c.value for c in at.tabs[0].caption],
                        [d.value.to_dict() for d in at.tabs[0].dataframe])
     assert pick(a) == pick(b)
+
+
+# ----------------------------------------------------------------- 최신 Android 패치 반영 · 스캔 기준 (tmp_path 가짜 latest_check)
+
+
+def _fake_latest(root: Path, cve: str, verdict: str, checked_in: str = "same_method") -> None:
+    value = {"cve_id": cve, "aosp_revision": "abcdef0123456789", "verdict": verdict,
+             "checks": [] if verdict == "미반영 의심" else [{
+                 "file": "svc/FakeSvc.java", "method": "FakeSvc.target(int)", "method_found": True, "source": "worktree",
+                 "added_code": {"kind": "guard", "expected": "enforceFake", "found": "enforceFake(a)", "line": 77,
+                                "checked_in": checked_in,
+                                "delegate": "FakeSvc.inner(int)" if checked_in == "delegate_1hop" else None}}],
+             "rule_hits_at_original": 0, "notes": []}
+    (root / "examples/output" / cve).mkdir(parents=True, exist_ok=True)
+    (root / "examples/output" / cve / "latest_check.json").write_text(json.dumps(value, ensure_ascii=False),
+                                                                     encoding="utf-8")
+
+
+def _latest_caption(at: AppTest) -> list:
+    return [c for c in at.caption if ":material/verified:" in c.value]
+
+
+def _target_name() -> str:
+    t = data.load_scan_target()
+    return t.name
+
+
+@pytest.mark.parametrize("checked_in, tail", [
+    ("same_method", "반영됨 · 근거 FakeSvc.java:77"),
+    ("delegate_1hop", "반영됨 · 근거 FakeSvc.java:77 · 위임된 메서드에서 확인"),
+])
+def test_overview_latest_patched(tmp_repo: Path, checked_in: str, tail: str) -> None:
+    _fake_latest(tmp_repo, "CVE-2023-40105", "반영됨", checked_in)
+    at = _run("views/overview.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    (cap,) = _latest_caption(at)
+    assert cap.value == f":material/verified: {_target_name()} (abcdef01): {tail}"
+    assert "svc/FakeSvc.java" in cap.help and "source worktree" in cap.help
+
+
+def test_overview_latest_suspect_hides_location(tmp_repo: Path) -> None:
+    _fake_latest(tmp_repo, "CVE-2023-40105", "미반영 의심")
+    at = _run("views/overview.py", "CVE-2023-40105")
+    (cap,) = _latest_caption(at)
+    assert cap.value == f":material/verified: {_target_name()} (abcdef01): 미반영 의심 (L5, 팀 확인 중)"
+    assert cap.help == data.LATEST_METHOD_HELP and "FakeSvc" not in cap.help
+
+
+def test_overview_latest_no_file(tmp_repo: Path) -> None:
+    t = data.load_scan_target()
+    at = _run("views/overview.py", "CVE-2023-40105")
+    (cap,) = _latest_caption(at)
+    assert cap.value == f":material/verified: {t.name} ({t.commit[:8]}): 확인 안 함 (대표 결과 5건만)"
+    assert not cap.help
+
+
+def test_overview_latest_real_40111() -> None:
+    """실제 latest_check.json: 기대값은 그 파일에서 직접 만든다."""
+    raw = json.loads((ROOT / "examples/output/CVE-2023-40111/latest_check.json").read_text(encoding="utf-8"))
+    found = [c for c in raw["checks"] if c["added_code"] and c["added_code"]["found"]]
+    at = _run("views/overview.py", "CVE-2023-40111")
+    (cap,) = _latest_caption(at)
+    expected = f"{_target_name()} ({raw['aosp_revision'][:8]}): {raw['verdict']} · 근거 " + ", ".join(
+        f"{Path(c['file']).name}:{c['added_code']['line']}" for c in found)
+    if any(c["added_code"]["checked_in"] == "delegate_1hop" for c in found):
+        expected += " · 위임된 메서드에서 확인"
+    assert cap.value == f":material/verified: {expected}"
+
+
+def test_diff_title_real() -> None:
+    src = json.loads((ROOT / "sources/CVE-2023-40105/source.json").read_text(encoding="utf-8"))
+    entry = {e.cve_id: e for e in data.load_cve_list()}["CVE-2023-40105"]
+    at = _run("views/overview.py", "CVE-2023-40105")
+    want = f"**원래 패치 ({src['committed_at'][:7]}, 영향 버전 {', '.join(entry.affected_versions) or '–'})**"
+    assert want in [m.value for m in at.markdown]
+
+
+def test_scan_basis_line_on_candidates_and_report() -> None:
+    """실제 candidates.json·aosp_target.md 값으로 만든 문구가 두 페이지 위에 있고, 값이 맞아서 경고가 없다."""
+    whole = json.loads((ROOT / "examples/output/candidates.json").read_text(encoding="utf-8"))
+    t = data.load_scan_target()
+    want = f":material/deployed_code: 스캔 기준: {t.name} ({t.branch}@{whole['aosp_revision'][:8]})"
+    for page in ("views/candidates.py", "views/report.py"):
+        caps = [c.value for c in _run(page, "CVE-2023-40105").caption]
+        assert want in caps, (page, caps)
+        assert not any(":material/warning:" in c for c in caps)
+
+
+def test_report_latest_table(tmp_repo: Path) -> None:
+    _fake_latest(tmp_repo, "CVE-2023-40105", "반영됨")
+    _fake_latest(tmp_repo, "CVE-2023-40111", "반영됨", "delegate_1hop")
+    _fake_latest(tmp_repo, "CVE-2023-40094", "미반영 의심")
+    at = _run("views/report.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    assert f"**{_target_name()} 패치 반영 (대표 3건)**" in [m.value for m in at.markdown]
+    df = next(d.value for d in at.dataframe if "판정" in d.value.columns)
+    assert list(df["CVE"]) == ["CVE-2023-40094", "CVE-2023-40105", "CVE-2023-40111"]
+    assert list(df["판정"]) == ["미반영 의심", "반영됨", "반영됨"]
+    assert list(df["확인 위치"]) == ["–", "같은 메서드", "위임된 메서드 (1단계)"]
+    assert list(df["원래 위치 재탐지"]) == [0, 0, 0]

@@ -10,6 +10,8 @@ pytest 로 바로 확인할 수 있고, 화면 쪽(ui.py)에서 ``st.cache_data`
   sources/<CVE>/source.json, patch.diff                     패치 정보
   baselines/ground_truth.json                               기준선 정답 (초안)
   examples/output/<CVE>/…                                   아직 없는 산출물 (후보·보고서 등)
+  examples/output/<CVE>/latest_check.json                   최신 Android 패치 반영 판정 (scripts/check_latest_patch.py)
+  dataset/aosp_target.md                                    스캔 대상 브랜치·커밋 (표의 값만 읽음)
 
 로컬 output/ (git 에 안 올라가는 각자 결과)은 기본으로 읽지 않는다. 사람마다 화면이 달라지지 않게
 examples/output/ 만 읽고, 환경변수 AOSP1DAY_DASHBOARD_LOCAL_OUTPUT=1 로 명시적으로 켰을 때만
@@ -740,6 +742,184 @@ def load_eval(root: Path | None = None, local_output: bool | None = None) -> dic
         if data is not None:
             return data
     return None
+
+
+# --------------------------------------------------------------------------- 최신 Android 패치 반영 (D1·D2)
+# 12/7 중간 발표 피드백 (#80). 판정은 scripts/check_latest_patch.py 가 만든 latest_check.json 을 그대로 쓴다.
+# 미반영 의심은 위치·줄·원문을 화면에 내지 않는다 (docs/limitations.md L5).
+
+LATEST_CHECK_FILE = "latest_check.json"
+AOSP_TARGET_FILE = Path("dataset/aosp_target.md")
+LATEST_SUSPECT = "미반영 의심"
+CHECKED_IN_TEXT = {"same_method": "같은 메서드", "delegate_1hop": "위임된 메서드 (1단계)"}
+LATEST_METHOD_HELP = (
+    "확인 방법 (scripts/check_latest_patch.py, LLM 없음)\n"
+    "1. 메서드 존재 — 패치가 바꾼 메서드가 스캔 대상 소스의 같은 파일에 있음\n"
+    "2. 패치 코드 존재 — 패치가 추가한 코드가 그 메서드, 또는 그 메서드가 직접 부르는 같은 파일 메서드(1단계)에 있음\n"
+    "3. 원래 위치 재탐지 0건 — 규칙 스캔 후보 중 원래 수정 메서드에 걸린 것이 없음"
+)
+
+
+@dataclass
+class ScanTarget:
+    branch: str               # aosp_target.md '실제 브랜치'
+    commit: str               # aosp_target.md '커밋'
+
+    @property
+    def name(self) -> str:
+        """'android17-qpr2-release' → 'Android 17'. 모양이 다르면 브랜치 이름 그대로."""
+        m = re.match(r"android(\d+)", self.branch)
+        return f"Android {m.group(1)}" if m else (self.branch or "최신 Android")
+
+
+def load_scan_target(root: Path | None = None) -> ScanTarget | None:
+    """dataset/aosp_target.md '고정 값' 표의 실제 브랜치·커밋. 파일이나 줄이 없으면 None."""
+    text = _read_text(_root(root) / AOSP_TARGET_FILE)
+    if text is None:
+        return None
+    branch = commit = ""
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 2:
+            continue
+        key = cells[0].replace("*", "")
+        value = re.search(r"`([^`]+)`", cells[1])
+        if key == "실제 브랜치" and value and not branch:
+            branch = value.group(1)
+        elif key == "커밋" and value and not commit:
+            commit = value.group(1)
+    return ScanTarget(branch, commit) if branch or commit else None
+
+
+def _same_revision(a: str, b: str) -> bool:
+    return bool(a) and bool(b) and (a.startswith(b) or b.startswith(a))
+
+
+@dataclass
+class ScanBasis:
+    target: ScanTarget | None
+    revision: str             # candidates.json aosp_revision ("" = 후보 파일 없음)
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def text(self) -> str:
+        name = self.target.name if self.target else "–"
+        branch = self.target.branch if self.target and self.target.branch else "–"
+        rev = self.revision[:8] if self.revision else "–"
+        return f"스캔 기준: {name} ({branch}@{rev})"
+
+
+def scan_basis(cve_id: str | None = None, root: Path | None = None, local_output: bool | None = None) -> ScanBasis:
+    """스캔 기준 표시. revision 은 candidates.json(선택한 CVE 것, 없으면 전체 candidates.json)의 aosp_revision,
+    브랜치는 dataset/aosp_target.md. 서로 다르면 warnings 에 한 줄씩."""
+    base = _root(root)
+    target = load_scan_target(root)
+    found: list[tuple[str, str]] = []   # (표시 이름, revision)
+    if cve_id:
+        per_cve = find_optional(cve_id, "candidates.json", root, local_output)
+        if per_cve is not None:
+            rev = (_read_json(per_cve) or {}).get("aosp_revision", "")
+            found.append((f"{cve_id}/candidates.json", str(rev or "")))
+    for d in _artifact_dirs(local_output):
+        whole = _read_json(base / d / "candidates.json")
+        if whole is not None:
+            found.append(("candidates.json", str(whole.get("aosp_revision", "") or "")))
+            break
+    revision = next((r for _, r in found if r), "")
+    warnings: list[str] = []
+    revs = {r for _, r in found if r}
+    if len(revs) > 1:
+        warnings.append("candidates.json 끼리 aosp_revision 이 다름: " + ", ".join(f"{n} {r[:8]}" for n, r in found if r))
+    if revision and target and target.commit and not _same_revision(revision, target.commit):
+        warnings.append(f"candidates.json aosp_revision({revision[:8]}) 이 dataset/aosp_target.md 커밋"
+                        f"({target.commit[:8]}) 과 다름")
+    return ScanBasis(target=target, revision=revision, warnings=warnings)
+
+
+def load_latest_check(cve_id: str, root: Path | None = None, local_output: bool | None = None) -> dict | None:
+    """<산출물 폴더>/<CVE>/latest_check.json (_artifact_dirs 순서). 없으면 None."""
+    base = _root(root)
+    for d in _artifact_dirs(local_output):
+        value = _read_json(base / d / cve_id / LATEST_CHECK_FILE)
+        if value is not None:
+            return value
+    return None
+
+
+def load_latest_checks(root: Path | None = None, local_output: bool | None = None) -> dict[str, dict]:
+    """latest_check.json 이 있는 모든 CVE (CVE ID 순). 같은 CVE 는 _artifact_dirs 앞 폴더 우선."""
+    base = _root(root)
+    out: dict[str, dict] = {}
+    for d in _artifact_dirs(local_output):
+        folder = base / d
+        if not folder.is_dir():
+            continue
+        for sub in folder.iterdir():
+            if sub.is_dir() and sub.name not in out:
+                value = _read_json(sub / LATEST_CHECK_FILE)
+                if isinstance(value, dict):
+                    out[sub.name] = value
+    return dict(sorted(out.items()))
+
+
+def _found_checks(check: dict) -> list[dict]:
+    return [c for c in check.get("checks", []) or []
+            if isinstance(c, dict) and isinstance(c.get("added_code"), dict) and c["added_code"].get("found") is not None]
+
+
+def checked_in_text(check: dict) -> str:
+    """판정 근거를 찾은 곳 (같은 메서드 / 위임된 메서드). 미반영 의심이면 '–' (L5)."""
+    if check.get("verdict") == LATEST_SUSPECT:
+        return "–"
+    kinds = sorted({c["added_code"].get("checked_in") for c in _found_checks(check)} - {None})
+    return ", ".join(CHECKED_IN_TEXT.get(k, k) for k in kinds) or "–"
+
+
+def latest_summary(check: dict | None, target: ScanTarget | None) -> tuple[str, str]:
+    """개요 한 줄과 ⓘ. (문구, 도움말 markdown)."""
+    name = target.name if target else "최신 Android"
+    if check is None:
+        rev = target.commit[:8] if target and target.commit else "–"
+        return f"{name} ({rev}): 확인 안 함 (대표 결과 5건만)", ""
+    rev = str(check.get("aosp_revision", "") or "")[:8] or "–"
+    head = f"{name} ({rev}): "
+    verdict = str(check.get("verdict", "") or "–")
+    if verdict == LATEST_SUSPECT:   # L5: 위치·줄·원문 없이
+        return head + "미반영 의심 (L5, 팀 확인 중)", LATEST_METHOD_HELP
+    found = _found_checks(check)
+    text = head + verdict
+    if found:
+        text += " · 근거 " + ", ".join(
+            f"{PurePosixPath(c.get('file', '')).name}:{c['added_code'].get('line', '–')}" for c in found)
+        if any(c["added_code"].get("checked_in") == "delegate_1hop" for c in found):
+            text += " · 위임된 메서드에서 확인"
+    lines = [LATEST_METHOD_HELP, "", f"원래 위치 재탐지: {check.get('rule_hits_at_original', '–')}건", "", "checks"]
+    for c in check.get("checks", []) or []:
+        if not isinstance(c, dict):
+            continue
+        item = f"- `{c.get('file', '')}` · {c.get('method', '')} — 메서드 {'있음' if c.get('method_found') else '없음'}" \
+               f" · source {c.get('source', '–')}"
+        added = c.get("added_code")
+        if isinstance(added, dict):
+            where = CHECKED_IN_TEXT.get(added.get("checked_in"), "")
+            if added.get("found") is not None:
+                item += f" · 패치 코드 `{added.get('expected', '')}` → {added.get('line', '–')}줄 ({where})"
+                if added.get("delegate"):
+                    item += f" {added['delegate']}"
+            else:
+                item += f" · 패치 코드 `{added.get('expected', '')}` 없음"
+        lines.append(item)
+    notes = [n for n in check.get("notes", []) or [] if n]
+    if notes:
+        lines += ["", "notes"] + [f"- {n}" for n in notes]
+    return text, "\n".join(lines)
+
+
+def patch_title(entry: CveEntry, source_meta: dict | None) -> str:
+    """diff 탭 제목: '원래 패치 (<committed_at 연-월>, 영향 버전 <advisory.affected_versions>)'."""
+    committed = str((source_meta or {}).get("committed_at", "") or "")[:7] or "–"
+    versions = ", ".join(entry.affected_versions) or "–"
+    return f"원래 패치 ({committed}, 영향 버전 {versions})"
 
 
 def candidate_list(data: Any) -> list[dict] | None:

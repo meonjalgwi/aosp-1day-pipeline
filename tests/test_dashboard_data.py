@@ -815,3 +815,117 @@ def test_report_files_only_existing(tmp_path: Path) -> None:
     (folder / "report.html").write_bytes(b"<p>r</p>")
     assert data.report_files("CVE-X", root=tmp_path, local_output=False) == [
         ("report.md", "# r".encode()), ("report.html", b"<p>r</p>")]
+
+
+# ----------------------------------------------------------------- 최신 Android 패치 반영 (latest_check.json) · 스캔 기준
+
+
+def _latest(verdict: str, checked_in: str = "same_method", line: int = 12) -> dict:
+    """가짜 latest_check.json (scripts/check_latest_patch.py 모양). 값은 가짜."""
+    added = {"kind": "guard", "expected": "enforceX", "found": "enforceX(a)", "line": line,
+             "checked_in": checked_in, "delegate": "Svc.inner(int)" if checked_in == "delegate_1hop" else None}
+    return {"cve_id": "CVE-0000-0001", "aosp_revision": "abcdef0123456789", "verdict": verdict,
+            "checks": [] if verdict == "미반영 의심" else
+            [{"file": "svc/Svc.java", "method": "Svc.target(int)", "method_found": True, "source": "git_object",
+              "added_code": added}],
+            "rule_hits_at_original": 0, "change_id": "Ifake", "notes": [], "generated_by": "scripts/check_latest_patch.py"}
+
+
+def _write_latest(root: Path, cve: str, value: dict, folder: str = "examples/output") -> None:
+    (root / folder / cve).mkdir(parents=True, exist_ok=True)
+    (root / folder / cve / "latest_check.json").write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+
+
+TARGET = data.ScanTarget(branch="android99-fake-release", commit="abcdef0123456789")
+
+
+def test_latest_summary_patched_same_method() -> None:
+    text, help_text = data.latest_summary(_latest("반영됨"), TARGET)
+    assert text == "Android 99 (abcdef01): 반영됨 · 근거 Svc.java:12"
+    assert data.LATEST_METHOD_HELP in help_text and "source git_object" in help_text and "12줄 (같은 메서드)" in help_text
+    assert data.checked_in_text(_latest("반영됨")) == "같은 메서드"
+
+
+def test_latest_summary_delegate() -> None:
+    text, help_text = data.latest_summary(_latest("반영됨", "delegate_1hop", 40), TARGET)
+    assert text == "Android 99 (abcdef01): 반영됨 · 근거 Svc.java:40 · 위임된 메서드에서 확인"
+    assert "위임된 메서드 (1단계)) Svc.inner(int)" in help_text
+    assert data.checked_in_text(_latest("반영됨", "delegate_1hop")) == "위임된 메서드 (1단계)"
+
+
+def test_latest_summary_suspect_has_no_location() -> None:
+    """미반영 의심: 파일에 checks 가 남아 있어도 화면 문구·ⓘ 에 위치·줄·원문을 내지 않는다 (L5)."""
+    leaky = _latest("반영됨")
+    leaky["verdict"] = "미반영 의심"
+    text, help_text = data.latest_summary(leaky, TARGET)
+    assert text == "Android 99 (abcdef01): 미반영 의심 (L5, 팀 확인 중)"
+    assert help_text == data.LATEST_METHOD_HELP
+    assert "Svc" not in text + help_text and "12" not in text
+    assert data.checked_in_text(leaky) == "–"
+
+
+def test_latest_summary_no_file() -> None:
+    text, help_text = data.latest_summary(None, TARGET)
+    assert text == "Android 99 (abcdef01): 확인 안 함 (대표 결과 5건만)" and help_text == ""
+
+
+def test_load_latest_check_and_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    assert data.load_latest_check("CVE-0000-0001", root=tmp_path) is None
+    _write_latest(tmp_path, "CVE-0000-0002", _latest("반영됨"))
+    _write_latest(tmp_path, "CVE-0000-0001", _latest("미반영 의심"))
+    _write_latest(tmp_path, "CVE-0000-0001", _latest("불일치"), folder="output")   # 로컬 output/ 은 켰을 때만
+    assert data.load_latest_check("CVE-0000-0001", root=tmp_path)["verdict"] == "미반영 의심"
+    assert data.load_latest_check("CVE-0000-0001", root=tmp_path, local_output=True)["verdict"] == "불일치"
+    assert list(data.load_latest_checks(root=tmp_path)) == ["CVE-0000-0001", "CVE-0000-0002"]
+
+
+def test_scan_target_real_file() -> None:
+    """dataset/aosp_target.md '고정 값' 표에서 읽음 (기대값도 같은 파일 원문에서)."""
+    import re
+    text = (ROOT / "dataset/aosp_target.md").read_text(encoding="utf-8")
+    branch = re.search(r"^\| 실제 브랜치 \| `([^`]+)`", text, re.M).group(1)
+    commit = re.search(r"^\| \*\*커밋\*\* \| \*\*`([^`]+)`", text, re.M).group(1)
+    t = data.load_scan_target()
+    assert (t.branch, t.commit) == (branch, commit)
+    assert t.name == "Android " + re.match(r"android(\d+)", branch).group(1)
+
+
+def _scan_repo(tmp_path: Path, whole_rev: str, cve_rev: str | None) -> Path:
+    (tmp_path / "dataset").mkdir()
+    (tmp_path / "dataset/aosp_target.md").write_text(
+        "| 항목 | 값 |\n| --- | --- |\n| 실제 브랜치 | `android99-fake-release` (가짜) |\n"
+        "| **커밋** | **`abcdef0123456789`** |\n", encoding="utf-8")
+    out = tmp_path / "examples/output"
+    out.mkdir(parents=True)
+    (out / "candidates.json").write_text(json.dumps({"aosp_revision": whole_rev, "candidates": []}), encoding="utf-8")
+    if cve_rev is not None:
+        (out / "CVE-0000-0001").mkdir()
+        (out / "CVE-0000-0001/candidates.json").write_text(json.dumps({"aosp_revision": cve_rev, "candidates": []}),
+                                                          encoding="utf-8")
+    return tmp_path
+
+
+def test_scan_basis_matches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    root = _scan_repo(tmp_path, "abcdef0123456789", "abcdef0123456789")
+    b = data.scan_basis("CVE-0000-0001", root=root)
+    assert b.text == "스캔 기준: Android 99 (android99-fake-release@abcdef01)" and b.warnings == []
+    assert data.scan_basis(None, root=root).warnings == []
+
+
+def test_scan_basis_warns_on_mismatch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    root = _scan_repo(tmp_path, "abcdef0123456789", "1111111122222222")
+    b = data.scan_basis("CVE-0000-0001", root=root)
+    assert b.text == "스캔 기준: Android 99 (android99-fake-release@11111111)"   # 선택한 CVE 의 candidates.json 값
+    assert len(b.warnings) == 2
+    assert "candidates.json 끼리 aosp_revision 이 다름" in b.warnings[0]
+    assert "dataset/aosp_target.md 커밋(abcdef01) 과 다름" in b.warnings[1]
+
+
+def test_patch_title(tmp_path: Path) -> None:
+    root = _inventory_with_advisory(tmp_path, "CVE-2023-40105", {"affected_versions": ["98", "99"]})
+    entry = {e.cve_id: e for e in data.load_cve_list(root=root)}["CVE-2023-40105"]
+    assert data.patch_title(entry, {"committed_at": "2001-02-03T04:05:06+00:00"}) == "원래 패치 (2001-02, 영향 버전 98, 99)"
+    assert data.patch_title(entry, None) == "원래 패치 (–, 영향 버전 98, 99)"

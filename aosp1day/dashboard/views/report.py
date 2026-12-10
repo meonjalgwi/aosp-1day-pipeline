@@ -16,8 +16,8 @@ import streamlit as st
 
 from aosp1day.dashboard import data, ui
 
-TAB_HEIGHT = 560
-PREVIEW_HEIGHT = 470   # report.md 미리보기 칸. 넘치면 칸 안에서만 스크롤
+TAB_HEIGHT = 540   # 위에 스캔 기준 줄이 있어 560 → 540 (1440×900 한 화면)
+PREVIEW_HEIGHT = 450   # report.md 미리보기 칸. 넘치면 칸 안에서만 스크롤
 EVAL_PENDING = "평가 전 (M11)"
 REPORT_PENDING = "보고서 생성 전 (M9)"
 
@@ -42,6 +42,20 @@ def _eval_section() -> None:
         rows = [{k: c.get(k) for k in data.EVAL_PER_CVE} for c in per_cve]
         st.dataframe(pd.DataFrame(rows, columns=list(data.EVAL_PER_CVE)), hide_index=True, height=260,
                      placeholder="–")
+
+
+def _latest_section() -> None:
+    """대표 CVE 의 최신 Android 패치 반영 (latest_check.json). 미반영 의심은 확인 위치를 비움 (L5)."""
+    checks = ui.latest_checks()
+    target = ui.scan_target()
+    name = target.name if target else "최신 Android"
+    st.markdown(f"**{name} 패치 반영 (대표 {len(checks)}건)**", help=data.LATEST_METHOD_HELP)
+    if not checks:
+        st.caption("latest_check.json 없음 (scripts/check_latest_patch.py 실행 전)")
+        return
+    rows = [{"CVE": cve, "판정": c.get("verdict", "–"), "확인 위치": data.checked_in_text(c),
+             "원래 위치 재탐지": c.get("rule_hits_at_original")} for cve, c in checks.items()]
+    st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
 
 
 def _reason_table(items: list[data.ReasonCount], with_notes: bool) -> None:
@@ -70,6 +84,7 @@ def _eval_tab() -> None:
     left, right = st.columns([1, 1], gap="medium")
     with left:
         _eval_section()
+        _latest_section()
     with right:
         _scope_section()
 
@@ -96,6 +111,7 @@ def _download_tab() -> None:
                                icon=":material/download:", key=f"dl_report_{name}")
 
 
+ui.scan_basis_line(None)
 eval_tab, preview_tab, download_tab = st.tabs(["평가 결과", "보고서 미리보기", "다운로드"], height=TAB_HEIGHT)
 with eval_tab:
     _eval_tab()
