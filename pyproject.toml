@@ -1,7 +1,7 @@
 [project]
 name = "aosp1day"
 version = "0.0.1"
-description = "AOSP Framework/system_server 1-Day 패치 기반 재현·원인 분석 자동화 파이프라인"
+description = "공개 AOSP 보안 패치로 탐지 규칙을 만들고 차분 검증한 뒤 같은 결함이 남은 후보를 찾는 도구"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
