@@ -1347,17 +1347,17 @@
       "review_status": "unreviewed"
     },
     {
-      "id": "CVE-2023-40094:db336d75cea1",
+      "id": "CVE-2023-40094:masked-1",
       "cve_id": "CVE-2023-40094",
       "rule_id": "CVE-2023-40094-perm_guard",
       "template_id": "perm_guard",
-      "file": "services/core/java/com/android/server/wm/WindowManagerService.java",
-      "cls": "WindowManagerService",
-      "method": "syncInputTransactions(boolean)",
-      "line": 10046,
-      "api": "forAllDisplays",
-      "receiver": "mRoot",
-      "snippet": "mRoot.forAllDisplays(displayContent -> displayContent.getInputMonitor().updateInputWindowsImmediately(t))",
+      "file": "(비공개: L5)",
+      "cls": "(비공개: L5)",
+      "method": "(비공개: L5)",
+      "line": null,
+      "api": "(비공개: L5)",
+      "receiver": "(비공개: L5)",
+      "snippet": "(비공개: L5)",
       "missing_check": {
         "kind": "guard",
         "guard_types": [
@@ -1386,29 +1386,28 @@
         ]
       },
       "reason": "missing_guard_before_sink",
-      "review_status": "unreviewed"
+      "review_status": "unreviewed",
+      "masked": true
     },
     {
-      "id": "CVE-2023-40109:4de53ad0de43",
+      "id": "CVE-2023-40109:masked-2",
       "cve_id": "CVE-2023-40109",
       "rule_id": "CVE-2023-40109-api_usage",
       "template_id": "api_usage",
-      "file": "core/java/android/hardware/usb/UsbInterface.java",
-      "cls": "UsbInterface.UsbInterface.new Creator#0",
-      "method": "createFromParcel(Parcel)",
-      "line": 175,
-      "api": "readParcelableArray",
-      "receiver": "in",
-      "snippet": "in.readParcelableArray(UsbEndpoint.class.getClassLoader())",
+      "file": "(비공개: L5)",
+      "cls": "(비공개: L5)",
+      "method": "(비공개: L5)",
+      "line": null,
+      "api": "(비공개: L5)",
+      "receiver": "(비공개: L5)",
+      "snippet": "(비공개: L5)",
       "missing_check": {
         "kind": "safe_api",
         "unsafe": [
           {
             "name": "readParcelableArray",
             "argc": 1,
-            "arg_types": [
-              ""
-            ],
+            "arg_types": [],
             "overloads": null,
             "params": null
           }
@@ -1417,17 +1416,15 @@
           {
             "name": "readParcelableArray",
             "argc": 2,
-            "arg_types": [
-              "",
-              "Class"
-            ],
+            "arg_types": [],
             "overloads": null,
             "params": null
           }
         ]
       },
       "reason": "unsafe_api_usage",
-      "review_status": "unreviewed"
+      "review_status": "unreviewed",
+      "masked": true
     },
     {
       "id": "CVE-2023-40111:fbd3f78cc924",

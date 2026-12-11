@@ -48,7 +48,7 @@ python -m aosp1day scan-rules CVE-2023-40109 --workers 4 --out output/candidates
 | CVE-2023-40105 | perm_guard | 2 / 3,833 | 0 |
 | CVE-2024-0037 | perm_guard | 11 / 3,833 | 2 |
 | CVE-2023-40111 | api_guard | 583 / 3,833 | 1 (`MediaSessionService.dispatchMediaKeyEventLocked`) |
-| CVE-2023-40109 | api_usage | 32 / 7,724 | 1 (`UsbInterface.CREATOR.createFromParcel` 의 1인자 `readParcelableArray`) |
+| CVE-2023-40109 | api_usage | 32 / 7,724 | 1 (위치 비공개: L5) |
 | CVE-2023-40094 | perm_guard | 14 / 3,833 | 31 (`forAllDisplays` 가 흔한 내부 호출이라 대부분 오탐) |
 
 - 최신 AOSP 의 CVE-2023-40111 수정 위치는 `if (...) { if (compat) throw; else return; }` 처럼 조기 종료가 한 단계 안쪽에 있어, 처음에는 수정된 자리도 후보로 잡혔습니다. if/else 두 갈래가 모두 종료하면 조기 종료로 보도록 고쳐 해결했습니다.
