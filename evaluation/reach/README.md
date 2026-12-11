@@ -10,7 +10,8 @@
   - 검사의 동작 방식(#58 `GuardDictionary.behavior`, #65 2차 리뷰): 예외를 던지는 검사는 Sink 앞에서 실행되면 인정, 결과를 돌려주는 검사는 거부일 때 return/throw 하거나 허용일 때만 Sink 를 실행하는 조건일 때 인정 (반환값 버림·반대 방향·방향 불명은 불인정), 정제 검사는 값이 Sink 와 연결될 때 인정, 동작 불명은 불인정
   - 이름 근사(`enforce*`, `check*`)·유형 불일치·분기 밖 검사는 `other_checks` 에 기록만 함
 - 판정
-  - `resolved`: 보호 없이 Binder 진입점까지 가는 길이 1개 이상
+  - `resolved`: 보호 없이 Binder 진입점까지 가는 길이 1개 이상 (진입점의 호출자 제한도 없음)
+  - `restricted`: 필요한 종류의 검사는 없지만, 진입점이 호출자를 제한함 (`@EnforcePermission`·`enforceCalling*`·`checkCallerIsSystem*` 등이 분기 없이 먼저 실행). 권한 보호 수준은 보지 않으므로 제거하지 않고 우선순위만 낮춤
   - `guarded`: 확인된 길이 모두 보호됨. 진입점까지 확인한 길(`entry_guarded_paths`)과 진입점 전에 보호 검사를 만나 멈춘 길(`guard_stopped_paths`)을 따로 기록
   - `none`: 진입점까지 가는 길이 없음 (dump/shell 진입은 제외)
   - `unknown`: Handler/콜백/메서드 참조/체인 호출 등으로 호출자를 확정하지 못함, 또는 탐색 상한 초과

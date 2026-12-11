@@ -11,6 +11,10 @@
 
 판정 (Candidate.reachability):
 - ``resolved``  Guard 없는 진입점 경로가 하나 이상
+- ``restricted`` Guard 없는 진입점 경로는 있지만, 그 진입점이 모두 호출자를 제한함
+                (``@EnforcePermission``·``enforceCalling*``·``checkCallerIsSystem*`` 등이 다음 호출 앞에서 무조건 실행).
+                후보가 빠뜨린 검사와 종류가 달라도 일반 앱은 그 경로로 들어올 수 없거나 권한이 필요하다.
+                권한 보호 수준은 보지 않으므로 떨어뜨리지 않고 우선순위만 낮춘다
 - ``guarded``   찾은 진입점 경로가 모두 Guard 를 지남 (그리고 따라가지 못한 호출이 없음)
 - ``none``      호출자를 끝까지 따라갔지만 진입점이 없음 (시스템 내부 전용)
 - ``unknown``   한도 초과·해석 못 한 호출 때문에 판단 보류 (필터에서 떨어뜨리지 않음)
@@ -36,6 +40,11 @@ _AIDL_METHOD = re.compile(r"^\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:oneway\s+)?[\w.<
 _STUB = re.compile(r"\b(?:[\w.]*\.)?(I\w+)\.Stub\b")
 _ENFORCE_ANN = re.compile(r"@(?:android\.annotation\.)?EnforcePermission\b")
 _METHOD_REF = r"::\s*{name}\b"
+# 진입점의 호출자 제한 헬퍼 이름 근사 (사전에 없는 경우). 결과를 버리는 문장일 때만 인정
+_RESTRICT_NAME = re.compile(r"^(?:enforce\w*(?:Permission|Caller|Uid|System|Shell|Privileged|Access)\w*"
+                            r"|assert\w*(?:Caller|Calling|Permission|System|Uid)\w*"
+                            r"|checkCaller\w*|checkCalling\w*(?:Permission|Uid|System)\w*"
+                            r"|check\w*Permission\w*)$")
 # 사전에 없는 검사 헬퍼(예: enforceCallingHasAtLeastOnePermission, enforceTaskPermission) 이름 근사
 _GUARD_NAME = re.compile(r"^(?:enforce|check)\w*(?:Permission|Permissions|Caller|CallingUid|CallingPackage|Access|SystemUid|System)\w*$")
 # Binder·프레임워크가 직접 부르는 콜백: 호출자가 코드에 없음 → 진입점도 아니고 내부 전용도 아님
@@ -63,24 +72,28 @@ class Hop:
 
 @dataclass
 class Reach:
-    status: str                                   # resolved | guarded | none | unknown
+    status: str                                   # resolved | restricted | guarded | none | unknown
     paths: list[list[Hop]] = field(default_factory=list)   # 진입점 → 후보 순
     open_paths: int = 0              # Binder 진입점까지 갔고 보호 검사 없음
     entry_guarded_paths: int = 0     # Binder 진입점까지 갔고 중간에 보호 검사 있음
     guard_stopped_paths: int = 0     # 진입점에 닿기 전에 보호 검사를 만나 탐색을 멈춤 (진입점 미확인)
+    restricted_paths: int = 0        # Guard 는 없지만 진입점이 호출자를 제한함
+    entry_restrictions: list[str] = field(default_factory=list)
     unresolved: list[str] = field(default_factory=list)
     visited: int = 0
     note: str = ""
+    _restricted: list = field(default_factory=list, repr=False)
 
     def to_dict(self) -> dict:
         def hop(h: Hop) -> dict:
             return {"file": h.file, "cls": h.cls, "method": h.method, "line": h.line, "guards": h.guards,
                     "other_checks": h.other_checks}
-        open_ = [p for p in self.paths if not any(h.guards for h in p)]
+        open_ = [p for p in self.paths if not any(h.guards for h in p) and p not in self._restricted]
         best = (open_ or self.paths or [[]])[0]
         return {"status": self.status, "call_path": [hop(h) for h in best],
                 "present_guards": sorted({g for p in self.paths for h in p for g in h.guards}),
-                "entry_paths": self.open_paths + self.entry_guarded_paths,
+                "entry_paths": self.open_paths + self.entry_guarded_paths + self.restricted_paths,
+                "restricted_paths": self.restricted_paths, "entry_restrictions": sorted(set(self.entry_restrictions))[:5],
                 "open_paths": self.open_paths, "entry_guarded_paths": self.entry_guarded_paths,
                 "guard_stopped_paths": self.guard_stopped_paths, "unresolved": self.unresolved[:10],
                 "visited": self.visited, "note": self.note}
@@ -336,6 +349,32 @@ class ReachAnalyzer:
             ok.append(tag)
         return ok, other
 
+    def entry_restriction(self, m: Method, line: int) -> list[str]:
+        """진입점 m 이 호출자를 제한하는 근거. line(다음 hop·Sink 호출) 앞에서 분기 없이 실행되는 것만.
+
+        - ``@EnforcePermission``
+        - Guard 사전의 PERMISSION·CALLER_UID 유형 중 실패 시 예외(throws)인 호출
+        - 이름이 ``enforce*``·``assert*Caller*``·``checkCaller*``·``checkCalling*``·``check*Permission*`` 이고
+          결과를 버리는 문장 (실패 시 예외로 보는 관례. android17 은 ``assertCallerIsSystemOrSystemUiOrShell`` 처럼 바뀜)
+        """
+        why = []
+        if _ENFORCE_ANN.search(_modifiers(m)):
+            why.append("@EnforcePermission")
+        nodes = _invocations(m)
+        for c in m.calls():
+            if c.line >= line or c.in_condition or c.used_as != "statement":
+                continue
+            node = next((n for n in nodes if n[0] == c.name and n[1] == c.line), None)
+            ctx = _guard_ctx(node[2], line, m.source) if node is not None else None
+            if ctx is None or ctx["cond"]:
+                continue
+            types = {t for t in self.guards.match(c) if not self.guards.is_identity_only(t)}
+            if types & {"PERMISSION", "CALLER_UID"} and self.guards.behavior(c).get("effect") == "throws":
+                why.append(f"{c.name}@{c.line}")
+            elif not types and _RESTRICT_NAME.match(c.name):
+                why.append(f"{c.name}:이름근사@{c.line}")
+        return why
+
     # ---- 호출자 ----
     def _receiver_ok(self, recv_type: str, target_cls: str) -> bool:
         if not recv_type:
@@ -417,7 +456,13 @@ class ReachAnalyzer:
                 if any(h.guards for h in route):
                     res.entry_guarded_paths += 1
                 else:
-                    res.open_paths += 1
+                    why_r = self.entry_restriction(m, path[-1].line)
+                    if why_r:
+                        res.restricted_paths += 1
+                        res.entry_restrictions.extend(why_r)
+                        res._restricted.append(route)
+                    else:
+                        res.open_paths += 1
                 continue
             if m.name in SHELL_DUMP:
                 continue                                    # 셸·dump 전용 경로는 앱 진입점이 아님
@@ -467,6 +512,8 @@ class ReachAnalyzer:
             res.status = "resolved"
         elif res.unresolved or dead_end_unknown:
             res.status = "unknown"
+        elif res.restricted_paths:
+            res.status = "restricted"
         elif res.entry_guarded_paths or res.guard_stopped_paths:
             res.status = "guarded"
         else:
@@ -618,7 +665,7 @@ def annotate(candidates: list[dict], analyzer: "ReachAnalyzer", *, drop: bool = 
     drop=True 면 앱 진입점까지 가는 길이 없거나(none) 모든 길에 권한 검사가 있는(guarded) 후보를 뺀다.
     판단 못 한 후보(unknown)는 남긴다 (미탐을 만들지 않기 위해).
     """
-    kept, stats = [], {"resolved": 0, "guarded": 0, "none": 0, "unknown": 0, "dropped": 0}
+    kept, stats = [], {"resolved": 0, "restricted": 0, "guarded": 0, "none": 0, "unknown": 0, "dropped": 0}
     for c in candidates:
         r = analyzer.analyze(c["file"], c.get("method", ""), int(c.get("line") or 0),
                              required=required_guards(c)).to_dict()
@@ -628,7 +675,8 @@ def annotate(candidates: list[dict], analyzer: "ReachAnalyzer", *, drop: bool = 
         c["present_guards"] = r["present_guards"]
         c.setdefault("filters", {})
         c["filters"] = dict(c["filters"], reach={k: r[k] for k in (
-            "entry_paths", "open_paths", "entry_guarded_paths", "guard_stopped_paths", "unresolved", "visited", "note")})
+            "entry_paths", "open_paths", "restricted_paths", "entry_restrictions", "entry_guarded_paths",
+            "guard_stopped_paths", "unresolved", "visited", "note")})
         stats[r["status"]] = stats.get(r["status"], 0) + 1
         if log:
             log(f"[reach] {c.get('cve_id', '')} {c.get('cls', '')}.{c.get('method', '')} -> {r['status']}")

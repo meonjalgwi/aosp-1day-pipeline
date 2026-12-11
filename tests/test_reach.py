@@ -23,6 +23,9 @@ interface IFoo {
     void allowThen(int x);
     void sanRaw(int userId);
     void sanAlias(int userId);
+    void sysOnly(int x);
+    void sysCond(boolean b);
+    void sysAssert(int x);
     void twoSites(int x);
     void notWrapped(int x);
     void aliasReassign(int userId);
@@ -79,6 +82,20 @@ public class FooService {
         @Override public void sanRaw(int userId) {
             int safeUser = mAm.handleIncomingUser(pid, uid, userId, false, ALLOW_NON_FULL, "s", null);
             sinkSanRaw(userId);
+        }
+        @Override public void sysOnly(int x) {
+            checkCallerIsSystemOrSystemUiOrShell("sysOnly");
+            sinkSys(x);
+        }
+        @Override public void sysAssert(int x) {
+            assertCallerIsSystemOrSystemUiOrShell();
+            sinkAssert(x);
+        }
+        @Override public void sysCond(boolean b) {
+            if (b) {
+                checkCallerIsSystemOrSystemUiOrShell("sysCond");
+            }
+            sinkSysCond();
         }
         @Override public void twoSites(int x) {
             if (x > 0) {
@@ -211,10 +228,14 @@ def test_overload_with_other_arity_is_not_entry(tree: Path, ra: ReachAnalyzer):
 def test_unrelated_guard_type_is_not_protection(tree: Path, ra: ReachAnalyzer):
     # Cross-user 검사가 필요한 후보 앞에 권한 검사만 있음 → 보호 아님
     r = ra.analyze(F, "otherPerm", _line(tree, "sinkUser(userId);"), {"CROSS_USER"})
-    assert r.status == "resolved"
+    # 보호(guarded)는 아니지만 진입점이 권한을 요구하므로 일반 앱 경로는 아님 → restricted
+    assert r.status == "restricted"
     assert any("유형 불일치" in x for x in r.paths[0][0].other_checks)
-    # 사전 조건·API 교체 후보(required=빈 집합)는 어떤 Guard 도 보호로 보지 않음
-    assert ra.analyze(F, "helper2", _line(tree, "sink2(x);"), set()).status == "resolved"
+    assert r.to_dict()["entry_restrictions"]
+    # 사전 조건·API 교체 후보(required=빈 집합)는 어떤 Guard 도 보호(guarded)로 보지 않음.
+    # 다만 진입점이 권한을 요구하면 restricted
+    r2 = ra.analyze(F, "helper2", _line(tree, "sink2(x);"), set())
+    assert r2.status == "restricted" and not any(h.guards for p in r2.paths for h in p)
 
 
 def test_guard_in_other_branch_is_not_protection(tree: Path, ra: ReachAnalyzer):
@@ -285,11 +306,29 @@ def test_sanitizer_result_alias_is_protection(tree: Path, ra: ReachAnalyzer):
     assert ra.analyze(F, "sanAlias", _line(tree, "sinkSanAlias(u);"), {"CROSS_USER"}).status == "guarded"
 
 
+def test_entry_caller_restriction_is_restricted(tree: Path, ra: ReachAnalyzer):
+    # 사전에 없는 checkCallerIsSystem* 이 진입점 첫머리에 있으면 restricted (일반 앱 진입 불가)
+    r = ra.analyze(F, "sysOnly", _line(tree, "sinkSys(x);"), {"URI_PERMISSION"}).to_dict()
+    assert r["status"] == "restricted" and r["restricted_paths"] == 1 and r["open_paths"] == 0
+    assert any("checkCallerIsSystemOrSystemUiOrShell" in w for w in r["entry_restrictions"])
+
+
+def test_conditional_caller_check_is_not_restriction(tree: Path, ra: ReachAnalyzer):
+    # 분기 안에서만 실행되는 제한은 인정하지 않음
+    assert ra.analyze(F, "sysCond", _line(tree, "sinkSysCond();"), {"URI_PERMISSION"}).status == "resolved"
+
+
 def test_same_caller_guarded_and_open_sites(tree: Path, ra: ReachAnalyzer):
     # 한 호출자 안에 보호된 호출과 열린 호출이 함께 있으면 열린 경로를 놓치지 않음 (#65 4차 리뷰)
     r = ra.analyze(F, "sameHelper", _line(tree, "sinkSame(x);"), PERM).to_dict()
     assert r["status"] == "resolved"
     assert r["open_paths"] == 1 and r["entry_guarded_paths"] == 1
+
+
+def test_assert_style_caller_restriction(tree: Path, ra: ReachAnalyzer):
+    # android17 은 checkCallerIs* 가 assertCallerIs* 로 바뀜
+    r = ra.analyze(F, "sysAssert", _line(tree, "sinkAssert(x);"), {"URI_PERMISSION"}).to_dict()
+    assert r["status"] == "restricted"
 
 
 def test_negated_allow_comparison_is_not_protection(tree: Path, ra: ReachAnalyzer):

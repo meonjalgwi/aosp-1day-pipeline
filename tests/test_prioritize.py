@@ -39,6 +39,15 @@ def test_rule_only_when_no_llm(root: Path, tmp_path: Path):
     assert r["llm_used"] == 0
 
 
+def test_restricted_scores_below_resolved_above_guarded(root: Path, tmp_path: Path):
+    # restricted 는 제거하지 않고 우선순위만 낮춤: resolved(2) > restricted(1) > guarded(0) (#78 서진 리뷰)
+    assert prioritize.REACH_SCORE["restricted"] == 1
+    cands = [_c("a", 4, "a()"), _c("b", 7, "b()"), _c("c", 7, "b()")]
+    rows = {"CVE-1:a": {"status": "guarded"}, "CVE-1:b": {"status": "restricted"}, "CVE-1:c": {"status": "resolved"}}
+    r = prioritize.rank(cands, root=root, client=None, patterns_dir=tmp_path, reach_rows=rows)
+    assert [x["id"] for x in r["candidates"]] == ["CVE-1:c", "CVE-1:b", "CVE-1:a"]
+
+
 def test_manual_answers_and_prompt_has_no_label(root: Path, tmp_path: Path):
     work = tmp_path / "llm"
     (work / "answers").mkdir(parents=True)

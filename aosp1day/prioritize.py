@@ -28,7 +28,8 @@ QUESTION_SCHEMA = {
         "priority": {"enum": [1, 2, 3, 4, 5]},
     },
 }
-REACH_SCORE = {"resolved": 2, "unknown": 1, "guarded": 0, "none": 0, None: 1}
+# restricted(#78): 진입점이 호출자를 제한(권한·UID·enforce*/assert* 등) → 제거하지 않고 unknown 과 같은 1점으로 우선순위만 낮춤
+REACH_SCORE = {"resolved": 2, "unknown": 1, "restricted": 1, "guarded": 0, "none": 0, None: 1}
 YES = {"yes": 2, "unknown": 1, "no": 0}
 IMPACT = {"high": 2, "medium": 1, "unknown": 1, "low": 0, "none": 0}
 
