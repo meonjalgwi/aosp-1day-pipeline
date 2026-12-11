@@ -31,7 +31,7 @@
 | L5 | 미패치 결함 발견 시 절차 없음 | 책임 있는 공개 절차 | §17 |
 | L6 | 네이티브·커널·비공개 수정·리소스 전용 패치·다중 브랜치 커밋 | `dataset` 이 범위 밖 사유별 개수 집계, M1 이 Change-Id 로 같은 수정 묶음 | §3 |
 | L7 | 제안서의 베이스라인 비교가 일정에 없음 | Vanir 를 베이스라인으로 실행해 비교 (직접 구현 안 함) | §11 |
-| L8 | 시험 기간과 5주 작업 증가 | 팀 일정 반영 재배분, 줄이는 순서 고정 | §14, §16 |
+| L8 | 시험 기간과 1주차(구 5주) 작업 증가 | 팀 일정 반영 재배분, 줄이는 순서 고정 | §14, §16 |
 
 ### v2.5 (11/28) - 4주 계획 재편·공통 형식 반영
 
@@ -867,8 +867,8 @@ STANDALONE = (Evaluator, Harness, Verifier)    # Harness·Verifier 는 후속 �
 | 주차 | 내용 | 담당 |
 | --- | --- | --- |
 | 1주차 (11/24\~11/30) | **기준선 E2E**: `패치 수집 → 패턴 추출 → 규칙 생성 → 차분 검증` 한 번 연결. 필수 CVE-2023-40105, 추가 CVE-2024-0037·템플릿 3종 | A 서진: CVE 데이터 정제·전·후 소스 (`cve_inventory.json`, `sources/<CVE>/`) · B 나연: 정답·추출기·Guard 사전 (`ground_truth.json`, `patterns/<CVE>.json`) · C 현아: 템플릿 3종(`perm_guard`·`api_guard`·`api_usage`)·차분 검증기·E2E (`validation_result.json`) |
-| 2주차 (12/1~12/7) | 스캔·선별 (잠정): 스캔 스냅샷 고정, PASS 규칙 전체 스캔, M7 필터·점수, M3·M4(트랙 A), 대시보드 1차, Precision 측정 시작 | 미정 |
-| 3주차 (12/8~12/14) | 검토·평가 (잠정): M7 LLM 검토, 대시보드 후보·보고서 탭, M9, M11 (채택률·Precision·회고 검증·Vanir) | 미정 |
+| 2주차 (12/1~12/7) | 스캔·선별: 스캔 스냅샷 고정, PASS 규칙 전체 스캔, M7 필터·점수, M3·M4(트랙 A), 대시보드 1차, Precision 측정 시작 | 미정 |
+| 3주차 (12/8~12/14) | 검토·평가 (개발 마감 12/14): M7 LLM 검토, 대시보드 후보·보고서 탭, M9, M11 (채택률·Precision·회고 검증·Vanir) | 미정 |
 | 4주차 (12/15~12/21) | 통합·평가·발표 | 전원 |
 
 **1주차 마일스톤 (11/30 최소 완료선).** A: 후보 10건 상태 분류, 기준선 2건 전·후 코드 확보 · B: 기준선 2건 수동 정답, CVE-2023-40105 패턴 JSON · C: `perm_guard` 템플릿, CVE-2023-40105 차분 검증 · 공동: 유형 커버리지 표, 제외 사례 표, 기준선 1건 E2E 데모. (v2.1 의 "5주차 수직 관통"을 대체. M3·M4 는 1주차 E2E 에서 빼고 `ground_truth.json` 의 S·G·S 로 대신한다.)
@@ -880,11 +880,11 @@ STANDALONE = (Evaluator, Harness, Verifier)    # Harness·Verifier 는 후속 �
 
 | 주차 | 나연 | 현아 | 서진 |
 | --- | --- | --- | --- |
-| 4주 (11/16\~11/23) | `schemas` v0.4·`storage`·`config` 추가분, M1 완성(OSV·Gitiles), `dataset` | `analysis/javaast`·`security_apis`·`sinks`, M2 `find_added_guards`·`find_sink_candidates` | 기준선 CVE 3\~5건 선정, `baselines/` 정답 작성, `ruleengine/spec`·템플릿 2종 |
-| 5주 (11/24~11/30) | `llm.py` 구현체·`call_structured`, Pipeline·CLI 변경 | `analysis/aidl`·`callgraph`(파일 모드), M3, M4 | `ruleengine/matcher`(파일 모드), M5 `seed_params`·`self_check`·`adopt_rule` |
-| 6주 (12/1\~12/7) | 대시보드 탭 1\~3, `analysis/index` | M5 `draft_params` 프롬프트, M7 필터 | `matcher`(인덱스 모드), M6 |
-| 7주 (12/8\~12/14) | 대시보드 탭 4\~5·라벨, M9 | M7 `review`·`ground_review`·점수 | M11 회고 검증·지표 |
-| 8주 (12/15~12/21) | 통합·발표 | 후보 수동 검토 | 평가 정리 |
+| 이전 (11/16\~11/23) | `schemas` v0.4·`storage`·`config` 추가분, M1 완성(OSV·Gitiles), `dataset` | `analysis/javaast`·`security_apis`·`sinks`, M2 `find_added_guards`·`find_sink_candidates` | 기준선 CVE 3\~5건 선정, `baselines/` 정답 작성, `ruleengine/spec`·템플릿 2종 |
+| 1주차 (11/24~11/30) | `llm.py` 구현체·`call_structured`, Pipeline·CLI 변경 | `analysis/aidl`·`callgraph`(파일 모드), M3, M4 | `ruleengine/matcher`(파일 모드), M5 `seed_params`·`self_check`·`adopt_rule` |
+| 2주차 (12/1\~12/7) | 대시보드 탭 1\~3, `analysis/index` | M5 `draft_params` 프롬프트, M7 필터 | `matcher`(인덱스 모드), M6 |
+| 3주차 (12/8\~12/14) | 대시보드 탭 4\~5·라벨, M9 | M7 `review`·`ground_review`·점수 | M11 회고 검증·지표 |
+| 4주차 (12/15~12/21) | 통합·발표 | 후보 수동 검토 | 평가 정리 |
 
 </details>
 

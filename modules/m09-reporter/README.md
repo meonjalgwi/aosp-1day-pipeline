@@ -1,7 +1,7 @@
 # M9. Reporter — 보고서 생성
 
-- 주차: 8주
-- 담당: TBD
+- 주차: 3주차 (#70)
+- 담당: 나연 ([@zv9uvr](https://github.com/zv9uvr))
 - 기능명세: [docs/feature-spec.md](../../docs/feature-spec.md) F-901~F-904
 
 ## 입력 / 출력

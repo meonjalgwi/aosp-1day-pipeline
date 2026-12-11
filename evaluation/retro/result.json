@@ -1,0 +1,81 @@
+{
+  "summary": {
+    "old_revision": "b0cbbbc8fd3195679e860de886f662df550b36f5",
+    "rules": [
+      "CVE-2023-40105",
+      "CVE-2023-40094",
+      "CVE-2023-40111",
+      "CVE-2023-40109",
+      "CVE-2024-0037"
+    ],
+    "llm": false,
+    "later_cases": 41,
+    "later_status": {
+      "bug_present": 27,
+      "diverged": 11,
+      "out_of_scope": 3
+    },
+    "candidates": 24,
+    "candidates_by_rule": {
+      "CVE-2023-40094": 17,
+      "CVE-2023-40105": 1,
+      "CVE-2023-40109": 1,
+      "CVE-2023-40111": 1,
+      "CVE-2024-0037": 4
+    },
+    "method_matches": 0,
+    "file_matches": 1,
+    "matches": [
+      {
+        "rule_cve": "CVE-2023-40094",
+        "later_cve": "CVE-2024-0036",
+        "level": "file",
+        "later_status": "bug_present"
+      }
+    ]
+  },
+  "later_status": {
+    "CVE-2023-20971": "bug_present",
+    "CVE-2023-21351": "diverged",
+    "CVE-2024-0022": "diverged",
+    "CVE-2024-0024": "diverged",
+    "CVE-2024-0025": "bug_present",
+    "CVE-2024-0029": "diverged",
+    "CVE-2024-0036": "bug_present",
+    "CVE-2024-0038": "bug_present",
+    "CVE-2024-0046": "diverged",
+    "CVE-2024-0048": "bug_present",
+    "CVE-2024-0053": "bug_present",
+    "CVE-2024-23705": "diverged",
+    "CVE-2024-23708": "diverged",
+    "CVE-2024-23710": "bug_present",
+    "CVE-2024-23712": "bug_present",
+    "CVE-2024-23713": "bug_present",
+    "CVE-2024-31310": "bug_present",
+    "CVE-2024-31314": "diverged",
+    "CVE-2024-31316": "bug_present",
+    "CVE-2024-31317": "bug_present",
+    "CVE-2024-31319": "bug_present",
+    "CVE-2024-31322": "bug_present",
+    "CVE-2024-31324": "bug_present",
+    "CVE-2024-31325": "out_of_scope",
+    "CVE-2024-31331": "diverged",
+    "CVE-2024-34723": "bug_present",
+    "CVE-2024-34737": "bug_present",
+    "CVE-2024-34738": "bug_present",
+    "CVE-2024-34741": "bug_present",
+    "CVE-2024-34742": "bug_present",
+    "CVE-2024-40662": "bug_present",
+    "CVE-2024-40675": "bug_present",
+    "CVE-2024-40676": "bug_present",
+    "CVE-2024-43081": "diverged",
+    "CVE-2024-43082": "out_of_scope",
+    "CVE-2024-43084": "diverged",
+    "CVE-2024-43085": "bug_present",
+    "CVE-2024-43086": "bug_present",
+    "CVE-2024-43762": "bug_present",
+    "CVE-2024-43764": "out_of_scope",
+    "CVE-2024-43769": "bug_present"
+  },
+  "rows_file": "output/retro/rows.json (커밋 안 함, L5)"
+}

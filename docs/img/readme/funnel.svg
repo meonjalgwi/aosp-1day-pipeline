@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="330" viewBox="0 0 1000 330" font-family="'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">
+  <rect width="1000" height="330" rx="16" fill="#0f1c2e"/>
+  <text x="40" y="50" fill="#ffffff" font-size="22" font-weight="800">검토할 위치가 얼마나 줄었나</text>
+  <text x="40" y="78" fill="#8fa5bd" font-size="15">대표 CVE 5건 규칙 · android17-qpr2-release@008444ab · 막대 길이는 로그 비율</text>
+
+  <g font-size="16">
+    <text x="40" y="128" fill="#b8c7d9">단순 이름 검색 (grep)</text>
+    <rect x="260" y="108" width="600" height="30" rx="6" fill="#5b6b80"/>
+    <text x="874" y="129" fill="#ffffff" font-weight="800" font-size="20">735</text>
+
+    <text x="40" y="178" fill="#b8c7d9">규칙 스캔 (M6)</text>
+    <rect x="260" y="158" width="324" height="30" rx="6" fill="#2bb3c0"/>
+    <text x="598" y="179" fill="#ffffff" font-weight="800" font-size="20">35</text>
+
+    <text x="40" y="228" fill="#b8c7d9">도달성 필터 후 (M3)</text>
+    <rect x="260" y="208" width="312" height="30" rx="6" fill="#3ddc84"/>
+    <text x="586" y="229" fill="#ffffff" font-weight="800" font-size="20">31</text>
+    <text x="640" y="229" fill="#3ddc84" font-size="16" font-weight="700">grep 대비 95.8% 감소</text>
+
+    <text x="40" y="278" fill="#b8c7d9">LLM 우선순위 상위 5 (M7)</text>
+    <rect x="260" y="258" width="151" height="30" rx="6" fill="#3ddc84" fill-opacity="0.45"/>
+    <rect x="260" y="258" width="60" height="30" rx="6" fill="#ffd166"/>
+    <text x="425" y="279" fill="#ffffff" font-weight="800" font-size="20">5</text>
+    <text x="460" y="279" fill="#ffd166" font-size="16" font-weight="700">tp·hold 2건이 모두 상위 5 안 (1위·4위)</text>
+  </g>
+</svg>

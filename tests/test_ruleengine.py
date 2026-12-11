@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+pytest.importorskip("tree_sitter_java")  # analysis 선택 의존성 (pip install -e ".[analysis]")
+
 from aosp1day.analysis import extract_to_file
 from aosp1day.cli import main as cli_main
 from aosp1day.ruleengine import validate_cve

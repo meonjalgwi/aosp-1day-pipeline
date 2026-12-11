@@ -1,7 +1,22 @@
-"""단계 레지스트리.
+"""단계 레지스트리 (설계 흔적 - 실행 경로 아님).
 
-파이프라인 실행 순서(M1 -> M9)와 CLI 서브커맨드 이름을 한 곳에서 관리한다.
-M10(대시보드)은 Streamlit 앱(산출물 JSON만 읽음), M11(평가)은 여러 CVE를 모아 돌리므로 선형 순서에서 분리한다.
+**주의 (2026-12-11):** 이 패키지의 Stage 클래스들은 11월 설계 때 만든 뼈대이며 ``run()`` 이
+``NotImplementedError`` 를 낸다. ``aosp1day run`` 과 단계 이름 서브커맨드(collect·analyze 등)도 그래서 동작하지 않는다.
+실제 동작하는 구현과 명령은 아래와 같다 (#80 지적 7).
+
+| 모듈 | 실제 구현 | 명령 |
+|---|---|---|
+| M1 | ``scripts/add_cve.py`` | ``python scripts/add_cve.py`` |
+| M2 | ``analysis/extractor.py`` 외 | ``aosp1day extract`` |
+| M3 | ``analysis/reach.py`` | ``aosp1day reach`` |
+| M5 | ``ruleengine/`` (templates·validator) | ``aosp1day validate-rule`` |
+| M6 | ``ruleengine/scanner.py`` | ``aosp1day scan-rules`` |
+| M7 | ``prioritize.py`` | ``aosp1day rank-candidates`` |
+| M9 | ``reporting.py`` | ``aosp1day report-candidates`` |
+| M10 | ``dashboard/`` | ``aosp1day dashboard`` |
+| M11 | ``scripts/eval_*.py``·``baseline_grep.py`` | 각 스크립트 |
+
+M4(LLM 원인 분석)·M8(자동 검증)은 구현하지 않았다. 원래 설계(M1 -> M9 선형 실행 순서)는 기록으로 남긴다.
 """
 
 from __future__ import annotations

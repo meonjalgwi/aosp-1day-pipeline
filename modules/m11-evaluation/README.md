@@ -1,7 +1,7 @@
 # M11. Evaluation — 평가
 
-- 주차: 8주
-- 담당: TBD
+- 주차: 2\~4주차 (#63, #71, #73, #81, #83, #85)
+- 담당: 전원
 - 기능명세: [docs/feature-spec.md](../../docs/feature-spec.md) F-1101~F-1104
 
 ## 입력 / 출력

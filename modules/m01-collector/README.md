@@ -1,6 +1,6 @@
 # M1. Collector — CVE/패치 수집
 
-- 주차: 2주
+- 주차: 설계 11/2\~11/8 · 1주차 A 기준선 전·후 소스 (#37)
 - 담당: 나연 ([@zv9uvr](https://github.com/zv9uvr))
 - 기능명세: [docs/feature-spec.md](../../docs/feature-spec.md) F-101~F-106
 

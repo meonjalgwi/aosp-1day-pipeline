@@ -122,3 +122,12 @@ def test_shape_without_declarations_uses_hierarchy(hier):
     assert call_shape_matches(["Loose"], argc=1, arg_types=["Base"], hier=hier)
     assert call_shape_matches(["Other"], argc=1, arg_types=["Base"])   # 지도 없으면 남김
     assert call_shape_matches(["Mid"], argc=1, arg_types=["T"], hier=hier)  # 타입 변수
+
+
+def test_comment_between_args_is_not_an_argument(tmp_path):
+    # `applyAnimationLocked(TRANSIT_EXIT, false /* isEntrance */)` 를 3인자로 세던 버그 (CVE-2024-31324 오분류)
+    f = tmp_path / "A.java"
+    f.write_text("class A { void m() { a.f(X, false /* isEntrance */); a.g(Y, // c\n 1); } }")
+    cs = {c.name: c for m in parse_methods(f) for c in m.calls()}
+    assert cs["f"].args == ["X", "false"] and len(cs["f"].arg_types) == 2
+    assert cs["g"].args == ["Y", "1"]

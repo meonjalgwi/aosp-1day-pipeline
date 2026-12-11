@@ -292,7 +292,7 @@ class Candidate:
     call_path: list = field(default_factory=list)       # Binder 진입점 → 후보 메서드
     present_guards: list = field(default_factory=list)  # 경로 위에서 찾은 Guard
     filters: dict = field(default_factory=dict)         # 필터명 → pass | unknown | 탈락 사유
-    reachability: str = "unknown"                       # resolved | partial | unknown | none
+    reachability: str = "unknown"                       # resolved | restricted | guarded | none | unknown (M3, #65·#78)
     review: dict = field(default_factory=dict)          # M7 LLM 검토 (inferred)
     retro: dict = field(default_factory=dict)           # M11 회고 검증
     status: str = ""

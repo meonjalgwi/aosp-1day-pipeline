@@ -138,3 +138,18 @@ def test_scan_rules_stops_on_unpinned_tree(tmp_path, capsys):
     assert "중단" in capsys.readouterr().err
     assert main(["scan-rules", "CVE-2023-40109", "--aosp-root", str(root), "--output-root", str(tmp_path / "o"),
                  "--allow-revision-mismatch"]) == 0
+
+
+def test_tree_noise_budget_excludes_noisy_rule(tmp_path):
+    # 스캔 범위 노이즈 예산 (#80): 예산을 넘은 규칙은 NOISY_TREE 로 제외, allow_noisy 면 후보를 남기고 표시만
+    root = _tree(tmp_path)
+    paths = {"api_usage": ["core/**/*.java"]}
+    kw = dict(aosp_root=root, paths_for=lambda t: paths.get(t, ["core/**/*.java"]), expected_revision="",
+              patterns_dir=ROOT / "patterns", sources_dir=ROOT / "sources", max_other_hits=0)
+    r = scanner.scan(["CVE-2023-40109"], output_root=tmp_path / "a", max_tree_hits=0, **kw)
+    assert r.candidates == [] and r.rules == []
+    assert r.excluded[0]["reason"] == "NOISY_TREE"
+    r = scanner.scan(["CVE-2023-40109"], output_root=tmp_path / "b", max_tree_hits=0, allow_noisy=True, **kw)
+    assert len(r.candidates) == 1 and r.rules[0]["noisy"] is True and r.rules[0]["tree_hits"] == 1
+    r = scanner.scan(["CVE-2023-40109"], output_root=tmp_path / "c", max_tree_hits=50, **kw)
+    assert len(r.candidates) == 1 and r.rules[0]["noisy"] is False

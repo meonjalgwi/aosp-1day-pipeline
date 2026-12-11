@@ -60,3 +60,11 @@ python -m aosp1day scan-rules CVE-2023-40109 --workers 4 --out output/candidates
 - [ ] 고정 revision(android17-qpr2-release)으로 다시 스캔
 - [ ] Stage(`aosp1day/stages/m06_scanner.py`)·`schemas.Candidate` 와 연결
 - [ ] 후보 검토(TP·FP·Unknown) - 3주차
+
+## 스캔 범위 노이즈 예산 (`--max-tree-hits`, #80)
+
+- 차분 검증의 `max_other_hits` 는 패치가 바꾼 파일 안만 셉니다. 스캔 단계에서 한 규칙의 후보 수가 `--max-tree-hits`(기본 50)를 넘으면 그 규칙을 `NOISY_TREE` 로 제외합니다. `--allow-noisy` 면 후보를 남기고 `noisy` 만 표시합니다. `-1` 이면 끕니다.
+- 범위·단계: `tree_hits` 는 설정된 스캔 경로(`scan_paths`) 안의 후보 수(= `candidates`)이고 트리 전체가 아닙니다. 차분 검증(`validate-rule`) 결과는 그대로 PASS 이고, 스캔 단계에서만 제외됩니다. #80 의 "차분 오라클에 트리 전체 노이즈 예산" 과는 다르며, 지적 2는 아래 한계로 남깁니다.
+- 기본 50 은 대표 CVE 5건 규칙의 최대 후보 수(CVE-2023-40094, android17 31건, hold 1건 포함)보다 위로 잡았습니다. 이 값에서 현재 결과는 바뀌지 않습니다.
+- 확인한 점 (2026-12-09, android16 예비 스캔): 넓은 규칙의 예였던 CVE-2024-34738(패치 파일 안 다른 위치 96)은 `--max-other-hits 5` 의 차분 검증 단계에서 이미 걸러집니다.
+- 한계: hold-out 1 의 오탐 규칙(예: 31건)과 hold 가 나온 CVE-2023-40094 규칙(31건)은 후보 수가 같아, 고정된 후보 수만으로는 구분할 수 없습니다. 예산은 극단적으로 넓은 규칙을 막는 안전장치이고, 정밀도 문제를 직접 풀지는 못합니다.

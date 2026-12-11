@@ -35,12 +35,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 단계별 서브커맨드 (M1~M9, M11)
     for stage_cls in (*PIPELINE, *STANDALONE):
-        sp = sub.add_parser(stage_cls.name, help=f"{stage_cls.module} 실행")
+        sp = sub.add_parser(stage_cls.name, help=f"{stage_cls.module} (설계 뼈대, 미구현 - stages/__init__.py 참고)")
         sp.add_argument("cve_id")
         _add_stage_args(stage_cls.name, sp)
 
     # 전체 실행
-    run = sub.add_parser("run", help="M1~M9 전체 실행")
+    run = sub.add_parser("run", help="M1~M9 전체 실행 (설계 뼈대, 미구현 - 실제 순서는 docs/run-guide.md)")
     run.add_argument("cve_id")
     run.add_argument("--start", help="이 단계부터 재실행")
     run.add_argument("--source", help="CVE ID 대신 커밋 URL/해시")
@@ -84,8 +84,22 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--max-other-hits", type=int, default=0, help="차분 검증 WARN 기준 (기본 0: 엄격)")
     sc.add_argument("--allow-warn", action="store_true", help="WARN 규칙도 스캔에 사용")
     sc.add_argument("--workers", type=int, default=1, help="병렬 프로세스 수")
+    sc.add_argument("--max-tree-hits", type=int, default=50,
+                    help="스캔 범위 노이즈 예산: 한 규칙의 스캔 경로 안 후보가 이보다 많으면 NOISY_TREE 로 제외 (기본 50, -1 이면 끔)")
+    sc.add_argument("--allow-noisy", action="store_true", help="노이즈 예산을 넘은 규칙의 후보도 남김 (rules 에 noisy 표시)")
     sc.add_argument("--allow-revision-mismatch", action="store_true",
                     help="고정 revision 이 아니거나 로컬 수정이 있어도 스캔 (예비 결과. revision_matches=false 로 기록)")
+
+    # M3 도달성 필터 (scan-rules 결과에 덧붙임)
+    rc = sub.add_parser("reach", help="M3 후보에서 호출자를 거슬러 올라가 Binder 진입점·권한 검사 확인 -> candidates.json 갱신")
+    rc.add_argument("--candidates", help="입력 후보 파일 (기본: <output-root>/candidates.json)")
+    rc.add_argument("--aosp-root", help="frameworks/base 루트 (기본: config.aosp_root)")
+    rc.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
+    rc.add_argument("--out", help="출력 파일 (기본: 입력 파일 덮어쓰기)")
+    rc.add_argument("--drop", action="store_true",
+                    help="(실험적) none(진입점 없음)·guarded(모든 길에 필요한 Guard) 후보 제거. 기본은 주석만 추가")
+    rc.add_argument("--max-depth", type=int, default=8)
+    rc.add_argument("--time-budget", type=float, default=40.0, help="후보 1건당 탐색 시간 상한(초)")
 
     # M7 후보 우선순위 (규칙 점수 + LLM 질문 분해)
     rk = sub.add_parser("rank-candidates", help="M7 후보 우선순위: 도달성 점수 + LLM(claude CLI) 질문 분해 -> ranked_candidates.json")
@@ -211,6 +225,37 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0 if result.status in {"PASS", "WARN"} else 1
 
+    if args.command == "reach":
+        import json as _json
+        from pathlib import Path
+        from .analysis.reach import ReachAnalyzer, annotate
+        aosp_root = Path(args.aosp_root) if args.aosp_root else config.aosp_root
+        output_root = Path(args.output_root) if args.output_root else config.output_root
+        src = Path(args.candidates) if args.candidates else output_root / "candidates.json"
+        if not aosp_root.is_dir() or not src.is_file():
+            print(f"입력이 없습니다: aosp_root={aosp_root} candidates={src}", file=sys.stderr)
+            return 2
+        doc = _json.loads(src.read_text(encoding="utf-8"))
+        cands = doc["candidates"] if isinstance(doc, dict) else doc
+        globs = sorted({g for t in ("perm_guard", "api_guard", "api_usage", "default")
+                        for g in config.scan.paths_for(t)})
+        ra = ReachAnalyzer(aosp_root, scan_globs=globs, aidl_globs=config.scan.aidl_paths,
+                           max_depth=args.max_depth, time_budget=args.time_budget)
+        if args.drop:
+            print("[reach] 주의: --drop 은 실험적입니다. 제어 흐름·인자 연결은 근사 판정이라 미탐이 생길 수 있습니다.",
+                  file=sys.stderr)
+        kept, stats = annotate(cands, ra, drop=args.drop, log=print)
+        if isinstance(doc, dict):
+            doc["candidates"] = kept
+            doc.setdefault("meta", {})["reach"] = dict(stats, drop=args.drop)
+        else:
+            doc = kept
+        out = Path(args.out) if args.out else src
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[reach] {stats} -> {out}")
+        return 0
+
     if args.command == "rank-candidates":
         import json as _json
         from dataclasses import replace
@@ -319,6 +364,7 @@ def main(argv: list[str] | None = None) -> int:
             expected_revision=config.scan.aosp_revision, patterns_dir=Path("patterns"),
             sources_dir=Path("sources"), output_root=output_root, max_other_hits=args.max_other_hits,
             allow_warn=args.allow_warn, workers=args.workers, inventory=inventory or None,
+            max_tree_hits=None if args.max_tree_hits < 0 else args.max_tree_hits, allow_noisy=args.allow_noisy,
         )
         out = scanner.write(result, Path(args.out) if args.out else output_root / scanner.ScanResult.ARTIFACT)
         scanner.write_per_cve(result, output_root)   # CVE 별 candidates.json (대시보드·M7 입력)

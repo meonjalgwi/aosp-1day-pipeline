@@ -2,7 +2,11 @@
 import json
 from pathlib import Path
 
-from aosp1day import reporting
+import pytest
+
+pytest.importorskip("tree_sitter_java")  # analysis 선택 의존성 (pip install -e ".[analysis]")
+
+from aosp1day import reporting  # noqa: E402
 
 DOC = {
     "aosp_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451", "revision_matches": True,
@@ -70,3 +74,21 @@ def test_revision_mismatch_is_reported():
     assert reporting.revision_check(DOC, dict(REACH, summary={"aosp_revision": DOC["aosp_revision"]}))["match"]
     rep = reporting.build(DOC, labels_doc=LABELS, reach_doc=reach)
     assert "revision 이 다릅니다" in reporting.render_markdown(rep)
+
+
+def test_restricted_inapplicable_rule_and_paths():
+    doc = json.loads(json.dumps(DOC))
+    doc["rules"].append({"cve": "CVE-2024-0002", "rule_id": "r2", "template_id": "api_guard", "validation": "PASS",
+                         "files_parsed": 0, "files_in_scope": 9, "candidates": 0})
+    c = doc["candidates"][2]
+    c["file"] = "services\\x\\Win.java"
+    c["reachability"] = "restricted"
+    c["filters"] = {"reach": {"entry_restrictions": ["checkCallerIsSystemOrShell:이름근사@3"], "unresolved": []}}
+    rep = reporting.build(doc, labels_doc=LABELS, reach_doc=REACH)
+    md = reporting.render_markdown(rep)
+    assert "적용 불가" in md                                   # 파싱 파일 0 인 규칙
+    assert "services/x/Win.java" in md and "\\" not in md.split("## 후보")[1].split("Win.java")[0][-30:]
+    assert "진입점의 호출자 제한: checkCallerIsSystemOrShell" in md
+    assert rep["summary"]["app_reachable"] == 1                # resolved 1 (restricted·none 제외)
+    pub = reporting.render_markdown(reporting.build(doc, labels_doc=LABELS, reach_doc=REACH, public=True))
+    assert "checkCallerIsSystemOrShell" not in pub             # 비공개 후보의 제한 근거도 가림

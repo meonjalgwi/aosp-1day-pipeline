@@ -19,12 +19,15 @@ from .ruleengine.scanner import missing_text
 
 LABEL_KO = {"tp": "정탐(tp)", "hold": "판단 보류(hold)", "fp": "오탐(fp)", None: "미검토"}
 REACH_KO = {
-    "resolved": "앱에서 권한 검사 없이 도달 가능",
+    "resolved": "Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음)",
+    "restricted": "필요한 검사는 없지만 진입점이 호출자를 제한함 (권한·시스템 전용) - 일반 앱 경로 아님",
     "guarded": "확인한 경로가 모두 필요한 검사로 막힘",
     "none": "Binder 진입점까지 가는 경로 없음",
     "unknown": "판단 못 함 (콜백·Handler·탐색 상한 등)",
 }
-LOCATION_KEYS = ("file", "cls", "method", "line", "snippet", "receiver", "call_path", "present_guards", "note")
+LOCATION_KEYS = ("file", "cls", "method", "line", "snippet", "receiver", "call_path", "present_guards",
+                 "entry_restrictions", "note")
+FILTERED = ("none", "guarded")   # 도달성 필터에서 떨어지는 상태 (목록에는 남김)
 MASK = "(비공개: L5)"
 
 
@@ -58,12 +61,13 @@ def reach_of(c: dict, reach_rows: dict[str, dict]) -> dict:
     if "reachability" in c or fr is not None:
         return {"status": c.get("reachability"), "call_path": c.get("call_path") or [],
                 "present_guards": c.get("present_guards") or [], "unresolved": (fr or {}).get("unresolved", []),
-                "source": "candidate"}
+                "entry_restrictions": (fr or {}).get("entry_restrictions", []), "source": "candidate"}
     row = reach_rows.get(c["id"])
     if row:
         return {"status": row.get("status"), "call_path": [], "present_guards": [], "unresolved": [],
-                "source": "eval_reach"}
-    return {"status": None, "call_path": [], "present_guards": [], "unresolved": [], "source": None}
+                "entry_restrictions": [], "source": "eval_reach"}
+    return {"status": None, "call_path": [], "present_guards": [], "unresolved": [], "entry_restrictions": [],
+            "source": None}
 
 
 def revision_check(candidates_doc: dict, reach_doc: dict | None) -> dict:
@@ -88,13 +92,13 @@ def build(candidates_doc: dict, *, labels_doc: dict | None = None, reach_doc: di
         r = reach_of(c, reach_rows)
         item = {
             "id": c["id"], "cve_id": cve, "rule_id": c.get("rule_id"), "template_id": c.get("template_id"),
-            "file": c.get("file"), "cls": c.get("cls"), "method": c.get("method"), "line": c.get("line"),
+            "file": str(c.get("file") or "").replace("\\", "/"), "cls": c.get("cls"), "method": c.get("method"), "line": c.get("line"),
             "api": c.get("api"), "receiver": c.get("receiver"), "snippet": c.get("snippet"),
             "missing": missing_text(c.get("missing_check") or {}) if c.get("missing_check") else "",
             "reason": c.get("reason", ""),
             "label": lab.get("label"), "fp_reason": lab.get("fp_reason"), "note": lab.get("note", ""),
             "reachability": r["status"], "call_path": r["call_path"], "present_guards": r["present_guards"],
-            "unresolved": r["unresolved"],
+            "unresolved": r["unresolved"], "entry_restrictions": r.get("entry_restrictions", []),
         }
         item["masked"] = public and item["label"] != "fp"
         if item["masked"]:
@@ -114,7 +118,8 @@ def build(candidates_doc: dict, *, labels_doc: dict | None = None, reach_doc: di
         "labels": dict(Counter(LABEL_KO[i["label"]] if i["label"] in LABEL_KO else i["label"] for i in items)),
         "fp_reasons": dict(Counter(i["fp_reason"] for i in items if i["fp_reason"])),
         "reachability": dict(Counter(i["reachability"] or "미측정" for i in items)),
-        "after_reach_filter": sum(i["reachability"] not in ("none", "guarded") for i in items),
+        "after_reach_filter": sum(i["reachability"] not in FILTERED for i in items),
+        "app_reachable": sum(i["reachability"] in ("resolved", "unknown") for i in items),
         "public": public,
     }
     return {"summary": summary, "rules": rules, "excluded": candidates_doc.get("excluded", []),
@@ -129,7 +134,8 @@ def render_markdown(rep: dict) -> str:
     s = rep["summary"]
     out = ["# 변종 후보 보고서" + (" (공개용)" if s["public"] else ""), ""]
     out += [f"- 스캔 대상: `{s['aosp_revision'][:12]}`" + ("" if s["revision_matches"] else " (고정 revision 과 다름: 예비 결과)"),
-            f"- 후보: {s['candidates']}건, 도달성 필터 후 {s['after_reach_filter']}건",
+            f"- 후보: {s['candidates']}건, 도달성 필터 후 {s['after_reach_filter']}건 "
+            f"(none·guarded 제외. 목록에는 모두 표시), 일반 앱 경로 후보(resolved·unknown) {s.get('app_reachable', '-')}건",
             "- 판정: " + ", ".join(f"{k} {v}" for k, v in sorted(s["labels"].items())),
             "- 도달성: " + ", ".join(f"{k} {v}" for k, v in sorted(s["reachability"].items()))]
     rc = s.get("revision_check") or {}
@@ -142,7 +148,10 @@ def render_markdown(rep: dict) -> str:
 
     out += ["", "## 규칙", "", "| CVE | 템플릿 | 검증 | 파싱 파일 | 후보 |", "|---|---|---|---|---|"]
     for r in rep["rules"]:
-        out.append(f"| {r['cve']} | {r['template_id']} | {r.get('validation', '')} | "
+        val = r.get("validation", "")
+        if r.get("files_parsed") == 0:
+            val = f"{val} · 적용 불가(스캔 대상에 규칙의 API 가 없음)"
+        out.append(f"| {r['cve']} | {r['template_id']} | {val} | "
                    f"{r.get('files_parsed', '')}/{r.get('files_in_scope', '')} | {r.get('candidates', '')} |")
     for e in rep["excluded"]:
         out.append(f"- 제외: {e['cve']} {e['reason']} {e.get('detail', '')}")
@@ -172,7 +181,9 @@ def render_markdown(rep: dict) -> str:
             path = " → ".join(f"{h['cls'].split('.')[-1]}.{h['method'].split('(')[0]}" for h in c["call_path"])
             out.append(f"  - 호출 경로: {path}")
         if c["present_guards"]:
-            out.append(f"  - 경로의 검사: {', '.join(c['present_guards'])}")
+            out.append(f"  - 필요한 검사로 인정한 것: {', '.join(c['present_guards'])}")
+        if c.get("entry_restrictions"):
+            out.append(f"  - 진입점의 호출자 제한: {', '.join(c['entry_restrictions'])}")
         if c["unresolved"]:
             out.append(f"  - 판단 못 한 이유: {'; '.join(c['unresolved'][:3])}")
         if c["label"] == "fp":

@@ -1,0 +1,148 @@
+{
+  "summary": {
+    "grep_hits": 735,
+    "scan_candidates": 35,
+    "after_reach": 31,
+    "tp": 1,
+    "hold": 1,
+    "fp": 33,
+    "tp_after_reach": 1,
+    "tp_hold_after_reach": 2,
+    "reach_used": true,
+    "metrics": {
+      "grep": {
+        "known_tp_hold_rate": 0.0027,
+        "note": "grep 결과 대부분이 미검토라 Precision 은 정할 수 없음 (미검토에 tp 가 있으면 더 높아짐)"
+      },
+      "scan": {
+        "confirmed_tp_precision": 0.0286,
+        "tp_hold_upper_bound": 0.0571
+      },
+      "reach": {
+        "confirmed_tp_precision": 0.0323,
+        "tp_hold_upper_bound": 0.0645
+      }
+    },
+    "review_reduction": {
+      "scan_vs_grep": 0.9524,
+      "reach_vs_grep": 0.9578
+    },
+    "aosp_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+    "revisions": {
+      "candidates": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+      "reach": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+      "aosp_root": "",
+      "grep_from": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451"
+    },
+    "reach_measured_at": "2026-12-11"
+  },
+  "rules": [
+    {
+      "cve": "CVE-2023-40105",
+      "template_id": "perm_guard",
+      "key_names": [
+        "agentConnectedForUser"
+      ],
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "rule_hash": "a7813b8dad72136f",
+      "files_in_scope": 3833,
+      "grep_hits": 2,
+      "grep_files": 2,
+      "scan_candidates": 0,
+      "after_reach": 0,
+      "tp": 0,
+      "hold": 0,
+      "fp": 0,
+      "tp_after_reach": 0,
+      "tp_hold_after_reach": 0
+    },
+    {
+      "cve": "CVE-2024-0037",
+      "template_id": "perm_guard",
+      "key_names": [
+        "reapply",
+        "renderSuggestion"
+      ],
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "rule_hash": "2aa1eeb5c18c5bbb",
+      "files_in_scope": 3833,
+      "grep_hits": 7,
+      "grep_files": 4,
+      "scan_candidates": 2,
+      "after_reach": 2,
+      "tp": 0,
+      "hold": 0,
+      "fp": 2,
+      "tp_after_reach": 0,
+      "tp_hold_after_reach": 0
+    },
+    {
+      "cve": "CVE-2023-40111",
+      "template_id": "api_guard",
+      "key_names": [
+        "create"
+      ],
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "rule_hash": "9017d48198efac85",
+      "files_in_scope": 3833,
+      "grep_hits": 642,
+      "grep_files": 275,
+      "scan_candidates": 1,
+      "after_reach": 1,
+      "tp": 0,
+      "hold": 0,
+      "fp": 1,
+      "tp_after_reach": 0,
+      "tp_hold_after_reach": 0
+    },
+    {
+      "cve": "CVE-2023-40109",
+      "template_id": "api_usage",
+      "key_names": [
+        "readParcelableArray"
+      ],
+      "scan_paths": [
+        "core/java/android/**/*.java",
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "rule_hash": "fdd2c0915c919e64",
+      "files_in_scope": 7724,
+      "grep_hits": 51,
+      "grep_files": 32,
+      "scan_candidates": 1,
+      "after_reach": 1,
+      "tp": 1,
+      "hold": 0,
+      "fp": 0,
+      "tp_after_reach": 1,
+      "tp_hold_after_reach": 1
+    },
+    {
+      "cve": "CVE-2023-40094",
+      "template_id": "perm_guard",
+      "key_names": [
+        "forAllDisplays"
+      ],
+      "scan_paths": [
+        "services/*/java/com/android/server/**/*.java"
+      ],
+      "rule_hash": "d731012abb4148a6",
+      "files_in_scope": 3833,
+      "grep_hits": 33,
+      "grep_files": 14,
+      "scan_candidates": 31,
+      "after_reach": 27,
+      "tp": 0,
+      "hold": 1,
+      "fp": 30,
+      "tp_after_reach": 0,
+      "tp_hold_after_reach": 1
+    }
+  ]
+}
