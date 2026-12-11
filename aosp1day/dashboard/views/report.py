@@ -25,7 +25,7 @@ REPORT_PENDING = "보고서 생성 전 (M9)"
 entry = ui.current_cve()
 
 
-EVAL_INNER_HEIGHT = 300   # evaluation.json 세부 탭 높이. 넘치면 이 탭 안에서만 스크롤
+EVAL_INNER_HEIGHT = 370   # evaluation.json 세부 탭 높이. 넘치면 이 탭 안에서만 스크롤
 
 
 def _evaluation(ev: dict) -> None:
@@ -45,8 +45,9 @@ def _evaluation(ev: dict) -> None:
     # 첫 탭: 최신 Android 패치 반영 (예전에는 평가 아래 따로 있던 표. 탭 안 스크롤을 없애려고 옮김)
     target = ui.scan_target()
     latest_label = f"{target.name if target else '최신 Android'} 반영"
-    latest_tab, rule_tab, scan_tab, acc_tab, fp_tab = st.tabs(
-        [latest_label, "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"], height=EVAL_INNER_HEIGHT)
+    latest_tab, rule_tab, scan_tab, acc_tab, fp_tab, retro_tab, reach_tab, grep_tab = st.tabs(
+        [latest_label, "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유", "회고 검증", "도달성", "grep 비교"],
+        height=EVAL_INNER_HEIGHT)
     with latest_tab:
         _latest_section(compact=True)
     with rule_tab:
@@ -66,6 +67,71 @@ def _evaluation(ev: dict) -> None:
         st.dataframe(pd.DataFrame(data.accuracy_rows(ev)), hide_index=True, height="auto", placeholder="–")
     with fp_tab:
         st.dataframe(pd.DataFrame(data.fp_reason_rows(ev)), hide_index=True, height="auto", placeholder="–")
+    with retro_tab:
+        _retro_tab()
+    with reach_tab:
+        _reach_tab()
+    with grep_tab:
+        _baseline_tab()
+
+
+def _source_line(name: str, extra: str = "", help_extra: str = "") -> None:
+    """탭 첫 줄: 출처 파일 · PR (ⓘ). extra 는 같은 줄에 붙는 짧은 값."""
+    path, pr = data.RESULT_SOURCES[name]
+    st.caption(f":material/description: {path} · {pr}" + (f" · {extra}" if extra else ""),
+               help=f"출처: `{path}` ({pr}). 집계만 커밋, 후보별 결과(rows.json)는 L5 로 커밋하지 않음."
+                    + (f"\n\n{help_extra}" if help_extra else ""))
+
+
+def _revision_check(revision: str, what: str) -> None:
+    warning = data.revision_warning(revision, ui.scan_target(), what)
+    if warning:
+        st.caption(f":orange[:material/warning: {warning}]")
+
+
+def _table(rows: list[dict]) -> None:
+    if rows:
+        st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
+    else:
+        st.caption("–")
+
+
+def _retro_tab() -> None:
+    retro = ui.retro()
+    if retro is None:
+        ui.empty_state(data.RETRO_NONE)
+        return
+    _source_line("retro")
+    _table(data.retro_summary_rows(retro))
+    st.caption("일치 (matches)")
+    _table(data.retro_match_rows(retro))
+
+
+def _reach_tab() -> None:
+    reach = ui.reach_summary()
+    if reach is None:
+        ui.empty_state(data.REACH_NONE)
+        return
+    s = reach.get("summary") or {}
+    _source_line("reach", help_extra=f"code: {s['code']}" if s.get("code") else "")
+    _revision_check(str(s.get("aosp_revision", "") or ""), "도달성 결과")
+    _table(data.reach_summary_rows(reach))
+
+
+def _baseline_tab() -> None:
+    baseline = ui.baseline()
+    if baseline is None:
+        ui.empty_state(data.BASELINE_NONE)
+        return
+    s = baseline.get("summary") or {}
+    metric_rows, notes = data.baseline_metric_rows(baseline)
+    _source_line("baseline", help_extra=notes)
+    _revision_check(str(s.get("aosp_revision", "") or ""), "grep 비교 결과")
+    _table(data.baseline_summary_rows(baseline))
+    st.caption("metrics (grep · scan · reach)", help=notes or None)
+    _table(metric_rows)
+    st.caption("규칙별 (rules)")
+    _table(data.baseline_rule_rows(baseline))
 
 
 def _eval_section() -> bool:

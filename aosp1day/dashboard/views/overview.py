@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 from aosp1day.dashboard import data, ui
@@ -156,8 +157,16 @@ with right:
         height=TAB_HEIGHT + 46,
         key="retro_summary",
     ):
-        if ui.eval_result() is None:
-            ui.empty_state("회고 검증 결과 없음 (#81 병합 후 연결)")
+        retro = ui.retro()   # #81 evaluation/retro/result.json (집계만)
+        if retro is None:
+            ui.empty_state(data.RETRO_NONE)
         else:
-            # eval.json 형식은 M11 에서 확정 전. 값을 추측해 표시하지 않는다.
-            ui.empty_state("화면 준비 중", "eval.json 형식 확정 후 연결합니다.")
+            s = retro.get("summary") or {}
+            path, pr = data.RESULT_SOURCES["retro"]
+            st.caption(f"일치 method {s.get('method_matches', '–')} · file {s.get('file_matches', '–')} "
+                       f"(규칙 {len(s.get('rules') or [])}개 전체)", help=f"출처: `{path}` ({pr})")
+            rows = data.retro_match_rows(retro, entry.cve_id if entry else None)
+            if rows:
+                st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto")
+            else:
+                st.caption(f"{entry.cve_id if entry else '–'} 규칙의 일치 없음")

@@ -1024,6 +1024,126 @@ def label_counts(candidates: list[dict] | None, labels_doc: dict | None) -> dict
     return out
 
 
+# --------------------------------------------------------------------------- 팀원 PR 평가 결과 (#81 · #65 · #71)
+# 저장소 루트 evaluation/<retro|reach|baseline>/result.json (집계만 커밋, 후보별 rows.json 은 L5 로 커밋 안 함).
+# 파일이 없으면 None → 화면은 '… 결과 없음 (#NN 병합 후 연결)'. 값은 파일 그대로 (비율은 % 표기만).
+
+EVAL_RESULTS_DIR = Path("evaluation")
+RETRO_NONE = "회고 검증 결과 없음 (#81 병합 후 연결)"
+BASELINE_NONE = "grep 비교 결과 없음 (#71 병합 후 연결)"
+RESULT_SOURCES = {   # 이름 → (출처 파일, PR)
+    "retro": ("evaluation/retro/result.json", "#81"),
+    "reach": ("evaluation/reach/result.json", "#65"),
+    "baseline": ("evaluation/baseline/result.json", "#71"),
+}
+
+
+def _load_eval_result(name: str, root: Path | None) -> dict | None:
+    value = _read_json(_root(root) / EVAL_RESULTS_DIR / name / "result.json")
+    return value if isinstance(value, dict) else None
+
+
+def load_retro(root: Path | None = None) -> dict | None:
+    """#81 회고 검증 집계 (evaluation/retro/result.json)."""
+    return _load_eval_result("retro", root)
+
+
+def load_reach_summary(root: Path | None = None) -> dict | None:
+    """#65 도달성 집계 (evaluation/reach/result.json)."""
+    return _load_eval_result("reach", root)
+
+
+def load_baseline(root: Path | None = None) -> dict | None:
+    """#71 grep 비교 집계 (evaluation/baseline/result.json)."""
+    return _load_eval_result("baseline", root)
+
+
+def revision_warning(revision: str, target: "ScanTarget | None", what: str) -> str | None:
+    """결과 파일의 aosp_revision 이 스캔 기준(aosp_target.md 커밋)과 다르면 경고 문구."""
+    if not revision or not target or not target.commit or _same_revision(revision, target.commit):
+        return None
+    return f"{what} aosp_revision({revision[:8]}) 이 스캔 기준({target.commit[:8]}) 과 다름"
+
+
+def _counts_text(d: Any) -> str:
+    return " · ".join(f"{k} {v}" for k, v in d.items()) if isinstance(d, dict) and d else "–"
+
+
+def _v(x: Any) -> str:
+    return "–" if x is None or x == "" else str(x)
+
+
+def retro_summary_rows(retro: dict) -> list[dict]:
+    s = retro.get("summary") or {}
+    return [{"항목": k, "값": v} for k, v in (
+        ("규칙 시점 revision", _v(str(s.get("old_revision", "") or "")[:12])),
+        ("LLM 사용", _v(s.get("llm"))),
+        ("이후 공지 CVE 수", _v(s.get("later_cases"))),
+        ("이후 공지 상태별", _counts_text(s.get("later_status"))),
+        ("후보 수", _v(s.get("candidates"))),
+        ("규칙별 후보 수", _counts_text(s.get("candidates_by_rule"))),
+        ("일치 (method)", _v(s.get("method_matches"))),
+        ("일치 (file)", _v(s.get("file_matches"))),
+    )]
+
+
+def retro_match_rows(retro: dict, rule_cve: str | None = None) -> list[dict]:
+    """matches 표: 규칙 CVE · 이후 CVE · 수준 · 상태. rule_cve 를 주면 그 규칙 CVE 행만."""
+    rows = [m for m in (retro.get("summary") or {}).get("matches", []) or [] if isinstance(m, dict)]
+    if rule_cve is not None:
+        rows = [m for m in rows if m.get("rule_cve") == rule_cve]
+    return [{"규칙 CVE": m.get("rule_cve"), "이후 CVE": m.get("later_cve"), "수준": m.get("level"),
+             "상태": m.get("later_status")} for m in rows]
+
+
+def reach_summary_rows(reach: dict) -> list[dict]:
+    s = reach.get("summary") or {}
+    return [{"항목": k, "값": v} for k, v in (
+        ("분석 / 전체 후보", f"{_v(s.get('analyzed'))} / {_v(s.get('candidates'))}"),
+        ("status 분포", _counts_text(s.get("status"))),
+        ("fp 분석 · 제외", f"{_v(s.get('fp_analyzed'))} · {_v(s.get('fp_dropped'))}"),
+        ("tp·hold 분석 · 제외", f"{_v(s.get('tp_hold_analyzed'))} · {_v(s.get('tp_hold_dropped'))}"),
+        ("fp 제외 사유별", _counts_text(s.get("fp_dropped_by_reason"))),
+        ("measured_at", _v(s.get("measured_at"))),
+        ("aosp_revision", _v(str(s.get("aosp_revision", "") or "")[:12])),
+    )]
+
+
+def baseline_summary_rows(baseline: dict) -> list[dict]:
+    s = baseline.get("summary") or {}
+    red = s.get("review_reduction") or {}
+    return [{"항목": k, "값": v} for k, v in (
+        ("grep 결과", _v(s.get("grep_hits"))),
+        ("스캔 후보", _v(s.get("scan_candidates"))),
+        ("도달성 뒤", _v(s.get("after_reach"))),
+        ("tp · hold · fp", f"{_v(s.get('tp'))} · {_v(s.get('hold'))} · {_v(s.get('fp'))}"),
+        ("도달성 뒤 tp · tp+hold", f"{_v(s.get('tp_after_reach'))} · {_v(s.get('tp_hold_after_reach'))}"),
+        ("검토량 감소 (스캔 / grep)", pct(red.get("scan_vs_grep"))),
+        ("검토량 감소 (도달성 뒤 / grep)", pct(red.get("reach_vs_grep"))),
+    )]
+
+
+def baseline_metric_rows(baseline: dict) -> tuple[list[dict], str]:
+    """metrics(grep·scan·reach) 표와 설명 문구(note, ⓘ 용). 비율은 % 표기만."""
+    metrics = (baseline.get("summary") or {}).get("metrics") or {}
+    rows, notes = [], []
+    for name, m in metrics.items():
+        if not isinstance(m, dict):
+            continue
+        for key, value in m.items():
+            if key == "note":
+                notes.append(f"- **{name}**: {value}")
+            else:
+                rows.append({"구분": name, "지표": key, "값": pct(value)})
+    return rows, "\n".join(notes)
+
+
+def baseline_rule_rows(baseline: dict) -> list[dict]:
+    keys = ("grep_hits", "grep_files", "scan_candidates", "after_reach", "tp", "hold", "fp")
+    return [{"CVE": r.get("cve"), "템플릿": r.get("template_id"), "key_names": ", ".join(r.get("key_names") or []),
+             **{k: r.get(k) for k in keys}} for r in baseline.get("rules", []) or [] if isinstance(r, dict)]
+
+
 def candidate_list(data: Any) -> list[dict] | None:
     """CandidateSet / RankedCandidates(schemas.py) 의 ``candidates`` 목록. 파일이 없으면 None (= 스캔 전)."""
     if data is None:

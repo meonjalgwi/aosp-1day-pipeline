@@ -88,6 +88,21 @@ def eval_result() -> dict | None:
 
 
 @st.cache_data(show_spinner=False)
+def retro() -> dict | None:
+    return data.load_retro()
+
+
+@st.cache_data(show_spinner=False)
+def reach_summary() -> dict | None:
+    return data.load_reach_summary()
+
+
+@st.cache_data(show_spinner=False)
+def baseline() -> dict | None:
+    return data.load_baseline()
+
+
+@st.cache_data(show_spinner=False)
 def public_report() -> data.PublicReport:
     return data.load_public_report()
 
