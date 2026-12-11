@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "PyYAML>=6.0",           # config.yaml
-    "streamlit>=1.40",       # M10 대시보드
+    "streamlit>=1.68",       # M10 대시보드 (1.68.0 에서 동작 확인, #54)
 ]
 
 [project.optional-dependencies]
