@@ -83,6 +83,15 @@ def _simple_type(t: str) -> str:
     return t.rsplit(".", 1)[-1]
 
 
+# 타입만으로는 뜻이 없는 범용 컨테이너. 이 타입이 receiver 면 변수 이름도 같이 본다 (기존 동작).
+_GENERIC_CONTAINERS = {
+    "Object", "String", "CharSequence", "Collection", "Iterable", "List", "ArrayList", "LinkedList",
+    "Set", "HashSet", "LinkedHashSet", "TreeSet", "ArraySet", "Map", "HashMap", "LinkedHashMap",
+    "TreeMap", "ArrayMap", "SparseArray", "SparseIntArray", "SparseBooleanArray", "SparseLongArray",
+    "Queue", "Deque", "ArrayDeque", "Optional", "AtomicReference", "CopyOnWriteArrayList",
+    "ConcurrentHashMap", "WeakHashMap", "Iterator", "StringBuilder",
+}
+
 _FAMILY_SUFFIX = re.compile(r"(?:Internal|Impl|Service|Stub|Proxy|Wrapper|Native)$")
 
 
@@ -199,6 +208,11 @@ def _call_like_target(
         # 원본은 외부 입력이 위험 호출에 닿는 모양이었다. 입력과 무관한 같은 호출은 거른다.
         return False
     typed = _receiver_type_ok(call, target.receiver_type, method)
+    if typed is False:
+        return False
+    if _simple_type(target.receiver_type) in _GENERIC_CONTAINERS:
+        # 범용 컨테이너는 타입이 맞아도 무관한 호출이 너무 많다 → 기존처럼 이름도 비교
+        return _receiver_matches(call.receiver, target.receiver) if name_fallback else True
     if typed is not None:
         return typed
     if target.receiver_type:

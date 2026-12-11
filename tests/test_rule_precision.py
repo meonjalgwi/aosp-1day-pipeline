@@ -108,3 +108,29 @@ def test_type_family_keeps_service_layers() -> None:
     assert _type_family("IActivityManager") == _type_family("ActivityManagerService")
     assert _type_family("Ops") != _type_family("Calendar")
     assert _type_family("IContentProvider") != _type_family("ContentProviderClient")
+
+
+def test_generic_container_receiver_also_needs_name(tmp_path: Path) -> None:
+    common = """
+        void same(Intent i) { ArrayList<Intent> intentsList = make(); intentsList.add(i); }
+        void other(String n) { ArrayList<String> names = make(); names.add(n); }
+    """
+    src = _sources(
+        tmp_path,
+        "class Example { void run(Intent i) { ArrayList<Intent> intentsList = make(); intentsList.add(i); }" + common + "}",
+        "class Example { void run(Intent i) { ArrayList<Intent> intentsList = make();\n if (!ok(i)) return;\n intentsList.add(i); }"
+        + common + "}",
+    )
+    pattern = _write_json(tmp_path / "p.json", {
+        "patch": {"cve": "CVE-TEST"},
+        "vuln_pattern": {
+            "pattern_type": "PRECONDITION_ADDITION",
+            "precondition": [{"file": "Example.java", "method": "run(Intent)", "text": "!ok(i)"}],
+            "target_api": [{"file": "Example.java", "method": "run(Intent)", "call": "add", "receiver": "intentsList",
+                            "receiver_type": "ArrayList", "snippet": "intentsList.add(i)"}],
+        },
+        "analysis": {"suggested_template": "api_guard"},
+    })
+    result = validate_cve("CVE-TEST", pattern_path=pattern, sources_root=src, output_root=tmp_path / "out")
+    assert result.before.target_hits == 1 and result.after.target_hits == 0
+    assert _other_methods(result) == {"same"}
