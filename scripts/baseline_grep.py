@@ -3,10 +3,14 @@
 규칙마다 Sink API 이름(key_names)을 같은 스캔 범위에서 `이름(` 로 검색한 결과와
 도구의 스캔 후보·도달성 필터 후 후보를 비교한다.
 
-  python scripts/baseline_grep.py --aosp-root <frameworks/base> [--reach evaluation/reach/result.json]
+  python scripts/baseline_grep.py --aosp-root <frameworks/base> [--reach output/reach/rows.json]
+
+--reach 에는 scripts/eval_reach.py 의 rows 파일(--rows-out, 후보별 행)을 준다. 집계만 있는
+evaluation/reach/result.json 은 쓸 수 없다 (L5, #65).
 
 라벨은 도구 후보에만 붙어 있으므로, 검색 결과 중 도구가 고르지 않은 곳은 '미검토'로 센다.
-검색 결과의 Precision 상한 = (알려진 tp+hold) / 검색 결과 수 (미검토에 다른 tp 가 없다고 볼 때).
+지표 (#71 리뷰): grep 은 '확인된 tp·hold 비율'만 낸다 (미검토가 많아 Precision 을 정할 수 없음).
+스캔·도달성 후는 확정 tp Precision 과 hold 를 포함한 상한을 따로 낸다.
 L5: tp/hold 위치는 출력하지 않는다.
 """
 import argparse
@@ -79,8 +83,8 @@ def main() -> int:
     ap.add_argument("--grep-from", help="이전 결과 JSON 의 grep 수를 다시 씀 (AOSP 소스 없이 도달성 결과만 바꿔 재계산)")
     ap.add_argument("--candidates", default=str(ROOT / "examples/output/candidates.json"))
     ap.add_argument("--labels", default=str(ROOT / "examples/output/labels.json"))
-    ap.add_argument("--reach", default=str(ROOT / "evaluation/reach/result.json"),
-                    help="scripts/eval_reach.py 결과 (없으면 도달성 단계 생략)")
+    ap.add_argument("--reach", default=str(ROOT / "output/reach/rows.json"),
+                    help="scripts/eval_reach.py 의 rows 파일 (--rows-out). 파일이 없으면 도달성 단계 생략")
     ap.add_argument("--out", default=str(ROOT / "evaluation/baseline/result.json"))
     a = ap.parse_args()
     if not a.aosp_root and not a.grep_from:
@@ -90,6 +94,13 @@ def main() -> int:
     labels = json.loads(Path(a.labels).read_text(encoding="utf-8"))["labels"]
     reach_p = Path(a.reach)
     reach_doc = json.loads(reach_p.read_text(encoding="utf-8")) if reach_p.is_file() else None
+    if reach_doc is None:
+        print(f"참고: {reach_p} 가 없어 도달성 단계를 생략합니다", file=sys.stderr)
+    elif "rows" not in reach_doc:
+        print(f"중단: {reach_p} 에 후보별 rows 가 없습니다. evaluation/reach/result.json 은 집계만 담습니다 (L5).\n"
+              "  scripts/eval_reach.py 의 --rows-out 파일(기본 output/reach/rows.json)을 --reach 에 주세요.",
+              file=sys.stderr)
+        return 2
     reach = {r["id"]: r["status"] for r in reach_doc["rows"]} if reach_doc else {}
     prev = {r["cve"]: r for r in json.loads(Path(a.grep_from).read_text(encoding="utf-8"))["rules"]} \
         if a.grep_from else {}
