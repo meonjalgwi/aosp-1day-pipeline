@@ -17,8 +17,8 @@
       "INTERNAL_ONLY": 3,
       "INTERPROCEDURAL_GUARD": 1
     },
-    "measured_at": "2026-12-09",
-    "code": "#65 4차 리뷰 반영(호출 지점 단위 방문) 후"
+    "measured_at": "2026-12-11",
+    "code": "#65 6차 리뷰 반영(부정 괄호 안 논리 연산·정제 변수 대입/증감) 후, main e4cf37b 이후"
   },
   "rows_file": "output/reach/rows.json (커밋 안 함, L5)"
 }

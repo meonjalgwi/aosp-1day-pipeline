@@ -34,7 +34,7 @@
       "aosp_root": "",
       "grep_from": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451"
     },
-    "reach_note": "2026-12-09 도달성 재측정(#65 4차 리뷰 반영, fp 4건 제거)으로 갱신. 이전 6건 제거는 모두 CVE-2023-40094 였고 4차 리뷰는 none 을 unknown 으로만 바꾸므로 제거 4건도 40094. PC 에서 --grep-from 으로 rows 파일과 대조 확인 예정"
+    "reach_measured_at": "2026-12-11"
   },
   "rules": [
     {
