@@ -1,0 +1,42 @@
+case_id,type,confidence,reason
+B01,PRECONDITION_ADDITION,high,Instant 앱 설치 시 시스템 앱 또는 업데이트된 시스템 앱이면 설치 거부
+B02,OTHER,high,애니메이션 적용 성공 여부에 따라 창 숨김 처리 시점을 변경
+B03,OTHER,high,onNullBinding 콜백을 추가해 서비스 바인딩 해제 처리
+B04,OTHER,medium,비동적 권한 수정 거부 분기에서 return을 추가해 후속 실행 중단
+B05,PRECONDITION_ADDITION,high,반환된 Bundle의 Intent 유효성을 검사하고 유효하지 않으면 응답 거부
+B06,OTHER,high,시스템 Toast의 표시 시간과 큐 삽입 우선순위를 변경
+B07,GUARD_ADDITION,high,NotificationListenerService 호출자의 URI 읽기 권한을 확인하는 검사 추가
+B08,GUARD_ADDITION,high,Picture URI의 사용자 ID가 현재 사용자와 일치하는지 확인
+B09,OTHER,high,Activity 실행 옵션에 setAvoidMoveToFront를 적용하고 예외 처리를 변경
+B10,PRECONDITION_ADDITION,high,사용자 이름과 계정 정보 및 Bundle 내부 문자열의 길이 제한 검사 추가
+B11,PRECONDITION_ADDITION,high,기기가 잠금 상태이면 클립보드 오버레이 표시를 차단
+B12,OTHER,high,MIME 그룹 변경 후 패키지 변경 브로드캐스트를 전송하도록 처리
+B13,PRECONDITION_ADDITION,high,Parcelable 목록에 포함된 객체가 지정된 클래스와 호환되는지 검사
+B14,OTHER,high,사용자 이름과 계정 문자열을 최대 500자로 잘라 저장하도록 변경
+B15,PRECONDITION_ADDITION,high,Intent의 URI scheme이 content이면 유효하지 않은 Intent로 처리
+B16,PRECONDITION_ADDITION,high,입력 인자와 API 예외 목록에서 NULL 문자를 포함한 문자열을 거부
+B17,PRECONDITION_ADDITION,high,URI 파싱 중 종료 구분자가 없으면 예외를 발생시키도록 변경
+B18,GUARD_ADDITION,high,프린터 아이콘 URI의 사용자 ID를 확인하고 허용된 사용자 그룹이 아니면 반환 차단
+B19,OTHER,high,URI scheme 설정 시 :// 구분자를 제거하도록 문자열 처리 변경
+B20,OTHER,high,AccountManager 세션에 타임아웃을 추가하고 시간 초과 시 세션 종료
+B21,OTHER,high,Notification 내부 Person과 Message 등에 포함된 URI를 재귀적으로 수집하도록 변경
+B22,PRECONDITION_ADDITION,high,패키지 UID가 INVALID_UID인 경우 마이그레이션 대상에 추가하지 않도록 검사
+B23,OTHER,high,단일 사용자 상태 변수 대신 사용자별 화면 캡처 제한 집합을 사용하도록 자료구조 변경
+B24,OTHER,high,USB 액세서리 모드 종료 시 별도 종료 처리 함수를 호출하도록 로직 변경
+B25,GUARD_ADDITION,high,입력 이벤트 주입 전에 신뢰된 UID와 연결 상태를 확인하고 INJECT_EVENTS 권한 검사 추가
+B26,OTHER,high,기존 공유 사용자 권한 검사 조건에 isLeavingSharedUser 조건을 추가
+B27,OTHER,high,서비스 바인딩 플래그에 Activity 시작 제한 옵션을 추가
+B28,GUARD_ADDITION,high,알림 접근 API 호출 시 지정된 사용자 ID와 호출 패키지의 권한 및 소유 관계 확인
+B29,PRECONDITION_ADDITION,high,Instant 앱 설치 시 기기 관리자 패키지와 보호 대상 패키지인지 확인하여 설치 거부
+B30,OTHER,high,브로드캐스트 전송 시 allowlistToken을 전달하지 않도록 변경하고 관련 사용 기록 추가
+B31,GUARD_ADDITION,high,제한된 AppOps 조회 시 허용된 권한 보유 여부를 검사하는 권한 확인 추가
+B32,OTHER,high,설치되지 않은 접근성 서비스를 활성화 목록과 터치 탐색 권한 목록에서 제거
+B33,OTHER,medium,기기 관리자 역할 보유 여부와 관리 사용자 상태에 따라 패키지 보호 판단 로직 변경
+B34,OTHER,high,device_owners2.xml의 저장 조건을 항상 true로 변경
+B35,OTHER,medium,인증자 UID가 기존에 등록된 UID와 다르면 관련 계정 메타데이터 삭제
+B36,PRECONDITION_ADDITION,high,Picture-in-Picture 종횡비 변경 요청 횟수를 제한하고 초과 시 예외 발생
+B37,PRECONDITION_ADDITION,high,Autofill 서비스 등록 시 필수 Intent 필터 선언 여부를 검사하고 없으면 거부
+B38,PRECONDITION_ADDITION,high,프록시 attribution tag의 유효성과 패키지별 attribution 개수 제한을 검사
+B39,OTHER,high,알림 이미지 URI 해석에 해당 알림의 사용자 컨텍스트를 사용하도록 변경
+B40,OTHER,high,바로가기 사용 기록 전송 횟수를 시간 기준으로 제한하는 처리 추가
+B41,OTHER,high,윈도우 유형 판별에 전체 속성값 대신 기본 유형을 사용하도록 조건식 변경

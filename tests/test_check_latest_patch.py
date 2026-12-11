@@ -206,3 +206,29 @@ def test_git_object_read_and_main(tmp_path: Path) -> None:
     (root / "examples/output" / CVE / "latest_check.json").unlink()
     assert clp.main(["--root", str(root), "--aosp-root", str(aosp), "--revision", "1234567", "--cve", CVE]) == 2
     assert not (root / "examples/output" / CVE / "latest_check.json").exists()
+
+
+def _set_candidate_revision(root: Path, revision: str) -> None:
+    path = root / "examples/output" / CVE / "candidates.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["aosp_revision"] = revision
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def test_candidate_revision_mismatch_is_not_patched(tmp_path: Path) -> None:
+    """#59 리뷰: 후보가 다른 revision 을 스캔한 것이면 후보 0건이어도 '반영됨' 이 아님 (C 판단 불가)."""
+    root, aosp = _repo(tmp_path, _guard_pattern(), PATCHED_SRC)      # 추가 코드 있음, 원래 위치 후보 0건
+    _set_candidate_revision(root, "other0000000000")
+    r = clp.check_cve(CVE, root, aosp, "rev")
+    assert r["verdict"] != "반영됨" and r["verdict"] == "확인 불가"
+    assert r["rule_hits_at_original"] is None
+    assert any("후보 수를 판정에 쓰지 않음" in n and "other0000000" in n for n in r["notes"])
+
+
+def test_candidate_revision_same_keeps_result(tmp_path: Path) -> None:
+    """같은 revision 이면 revision 을 비워 둔 기존 결과와 같다."""
+    root, aosp = _repo(tmp_path, _guard_pattern(), PATCHED_SRC)
+    before = clp.check_cve(CVE, root, aosp, "rev")
+    _set_candidate_revision(root, "rev")
+    after = clp.check_cve(CVE, root, aosp, "rev")
+    assert after == before and after["verdict"] == "반영됨" and after["rule_hits_at_original"] == 0

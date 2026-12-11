@@ -1,0 +1,42 @@
+case_id,type,confidence,reason
+B01,PRECONDITION_ADDITION,high,시스템 앱의 인스턴트 앱 설치·업데이트를 차단하는 사전 조건 검사 추가
+B02,OTHER,high,기존 애니메이션 여부 확인 조건식을 applyAnimationLocked 반환값 검사로 수정
+B03,OTHER,high,서비스 바인딩 해제 처리를 위한 onNullBinding 콜백 오버라이드 추가
+B04,OTHER,medium,기존 비동적 권한 경고 분기에 return을 추가해 권한 제거 실행 차단
+B05,GUARD_ADDITION,high,Binder.getCallingUid() 기반 checkKeyIntent 호출자 인텐트 검증 추가
+B06,OTHER,high,시스템 토스트를 큐 앞쪽에 우선 배치하도록 삽입 로직 및 표시 시간 변경
+B07,GUARD_ADDITION,high,호출자 UID의 알림 채널 사운드 URI 접근 권한(checkGrantUriPermission) 검사 추가
+B08,GUARD_ADDITION,high,pictureUri의 사용자 ID가 현재 사용자와 일치하는지 URI 사용자 경계 검사 추가
+B09,OTHER,high,ActivityOptions에 setAvoidMoveToFront 옵션 설정 및 try-finally 정리 추가
+B10,PRECONDITION_ADDITION,high,사용자 이름 및 계정 옵션 문자열 길이 상한 검사 조건을 추가해 초과 시 생성 중단
+B11,OTHER,high,기존 클립보드 표시 차단 if 조건식에 기기 잠금 상태(isDeviceLocked) 조건 추가
+B12,OTHER,high,mimeGroup 변경 시 ACTION_PACKAGE_CHANGED 브로드캐스트 발송 로직 추가
+B13,PRECONDITION_ADDITION,high,Parcelable 역직렬화 요소의 클래스 타입 일치 여부를 검증해 불일치 시 리스트 추가 생략
+B14,OTHER,high,사용자 이름 및 시드 계정 문자열을 500자로 자르는(truncateString) 처리 추가
+B15,PRECONDITION_ADDITION,high,인텐트 스킴이 content인 경우 거부하는 입력값 유효성 검사 추가
+B16,PRECONDITION_ADDITION,high,Zygote 인자 및 API 면제 목록의 개행·널 문자 포함 여부를 검사해 차단하는 조건 추가
+B17,PRECONDITION_ADDITION,high,URI 파싱 시 종료 세미콜론(;) 누락 여부를 검사해 URISyntaxException을 발생시키는 조건 추가
+B18,GUARD_ADDITION,high,프린터 아이콘 URI의 사용자 경계 및 호출자 사용자 권한(resolveCallingUserEnforcingPermissions) 검사 추가
+B19,OTHER,high,Uri.Builder의 scheme 문자열에서 '://' 구분자를 제거하도록 정제 로직 변경
+B20,OTHER,high,AccountManagerService 세션에 15분 타임아웃 만료 타이머 스케줄링 추가
+B21,OTHER,medium,Person·Message·RemoteViews에 중첩 URI 순회를 위한 visitUris 메서드 추가 및 호출 변경
+B22,PRECONDITION_ADDITION,high,유효하지 않은 패키지 UID(INVALID_UID)인지 검사해 필터 등록 호출을 생략하는 조건 추가
+B23,OTHER,high,화면 캡처 차단 사용자 상태를 단일 int에서 Set로 변경해 다중 사용자 지원
+B24,OTHER,medium,USB 액세서리 모드일 때 잠금 해제 기본 기능 대신 notifyAccessoryModeExit을 호출하도록 분기 추가
+B25,GUARD_ADDITION,high,INJECT_EVENTS 권한 확인(enforceCallingPermission) 및 신뢰 UID 검사 추가
+B26,OTHER,high,기존 특권 앱 검증 if 조건식에 isLeavingSharedUser 여부 조건 추가
+B27,OTHER,high,서비스 바인딩 플래그에 BIND_DENY_ACTIVITY_STARTS_PRE_34 플래그 추가
+B28,GUARD_ADDITION,medium,requestNotificationAccess에서 대상 userId에 대한 호출자 권한 검사(enforceCallerIsSystemOr) 추가
+B29,OTHER,high,기존 인스턴트 앱 차단 if 조건식에 기기 관리자 및 보호 패키지 조건 추가
+B30,OTHER,high,target.send 호출 시 allowlistToken 인자를 null로 변경하고 사용 감지 로그 추가
+B31,GUARD_ADDITION,high,제한된 AppOps 조회 시 호출자의 GET_APP_OPS_STATS 권한 검사 추가
+B32,OTHER,high,미설치된 접근성 서비스를 활성 및 터치 탐색 허용 목록에서 제거하고 설정 갱신
+B33,OTHER,high,DMRH 패키지의 기기 관리자 판별 조건에 조직 관리 사용자 여부(isUserOrganizationManaged) 추가
+B34,OTHER,high,OwnersData.shouldWrite 조건식을 항상 true를 반환하도록 변경
+B35,OTHER,high,비활성화되거나 UID가 변경된 인증자 메타데이터를 DB에서 삭제하는 분기 추가
+B36,PRECONDITION_ADDITION,high,PiP 화면비 변경 요청 빈도 제한(CountQuotaTracker) 조건을 추가해 초과 시 예외 발생
+B37,PRECONDITION_ADDITION,high,자동완성 서비스 컴포넌트의 AutofillService 인텐트 필터 선언 여부를 검사해 미선언 시 예외 발생
+B38,OTHER,medium,유효하지 않은 proxyAttributionTag를 null로 초기화하고 최대 attribution 상한 상수를 1000으로 축소
+B39,OTHER,high,알림 인라인 이미지 리졸버가 애플리케이션 컨텍스트 대신 알림 사용자 컨텍스트를 사용하도록 변경
+B40,PRECONDITION_ADDITION,high,단축키 사용 보고 빈도를 제한하는 스로틀 조건을 추가해 초과 시 조기 return 처리
+B41,OTHER,high,기존 오버레이 창 강제 숨김 조건식에서 창 타입 검사를 mAttrs.type 대신 getBaseType()으로 수정

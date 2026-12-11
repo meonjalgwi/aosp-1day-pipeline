@@ -17,6 +17,7 @@ LLM 은 쓰지 않는다. 파일 내용과 java_ast 파싱 결과만 본다.
         API_REPLACEMENT       safe_api[].name 호출 + 인자 수(argc)
         항목이 여러 개면 모두 있어야 통과
     C 원래 수정 메서드 후보 0건 : candidates.json 에서 같은 파일·같은 메서드 이름에 걸린 후보 수가 0
+        candidates.json 이 없거나 그 aosp_revision 이 확인하는 revision 과 다르면 C 를 판단할 수 없음 → 확인 불가
     → A·B·C 모두: 반영됨 / A 있고 B 없음: 미반영 의심 / A 없음: 확인 불가 / B 있는데 C 아님: 불일치
 
 Android 17 파일 읽기
@@ -244,11 +245,15 @@ def check_cve(cve: str, root: Path, aosp_root: Path, revision: str) -> dict:
     else:
         cand_rev = str(cands.get("aosp_revision", "") or "")
         if cand_rev and not (revision.startswith(cand_rev) or cand_rev.startswith(revision)):
-            notes.append(f"candidates.json aosp_revision({cands['aosp_revision'][:12]}) 이 확인한 revision 과 다름")
-        original = {(c["file"], c.get("signature", "").split("(")[0]) for c in changes}
-        hits = sum(1 for x in cands.get("candidates", [])
-                   if (x.get("location", {}).get("file"), str(x.get("location", {}).get("method", "")).split("(")[0])
-                   in original)
+            # 다른 revision 을 스캔한 후보 수로는 '원래 위치 재탐지 0건'(C)을 말할 수 없다 (#59 리뷰)
+            hits = None
+            notes.append(f"candidates.json aosp_revision({cand_rev[:12]}) 이 확인한 revision({revision[:12]}) 과 달라 "
+                         "후보 수를 판정에 쓰지 않음: C 를 판단할 수 없음")
+        else:
+            original = {(c["file"], c.get("signature", "").split("(")[0]) for c in changes}
+            hits = sum(1 for x in cands.get("candidates", [])
+                       if (x.get("location", {}).get("file"), str(x.get("location", {}).get("method", "")).split("(")[0])
+                       in original)
 
     a = bool(checks) and all(ch["method_found"] for ch in checks)
     b = bool(items) and all(ch["added_code"]["found"] is not None for ch in checks if ch["added_code"])
