@@ -94,6 +94,24 @@ class Method:
         return named[-1] if named else ""
 
     @property
+    def superclass(self) -> str:
+        """가장 안쪽 클래스의 부모 타입 (단순 이름). 익명 클래스는 생성한 타입. 모르면 ""."""
+        cur = self.node.parent
+        while cur is not None:
+            if cur.type == "class_declaration":
+                sup = cur.child_by_field_name("superclass")
+                if sup is None:
+                    return ""
+                types = [c for c in sup.children if c.type not in ("extends",)]
+                return _simple_type(_txt(self.source, types[0])) if types else ""
+            if cur.type == "object_creation_expression" and any(c.type == "class_body" for c in cur.children):
+                return _simple_type(_txt(self.source, cur.child_by_field_name("type")))
+            if cur.type in ("interface_declaration", "enum_declaration", "record_declaration"):
+                return ""
+            cur = cur.parent
+        return ""
+
+    @property
     def text(self) -> str:
         return self.source[self.node.start_byte:self.node.end_byte].decode("utf-8", "replace")
 

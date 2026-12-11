@@ -24,6 +24,10 @@ class MatchTarget:
     api: str
     receiver: str = ""
     argc: int | None = None
+    # 원본 호출 receiver 의 정적 타입 (M2 receiver_type). 다른 위치에서 같은 이름의 무관한 호출을 거른다.
+    receiver_type: str = ""
+    # 원본 호출의 인자가 메서드 입력(파라미터·호출자 신원)에서 왔는지. True 면 다른 위치도 그럴 때만 후보.
+    input_arg: bool = False
     # M2 호출 형태 (patterns 의 arg_types·overloads·params). 없으면 argc 만 비교한다.
     arg_types: list[str] = field(default_factory=list)
     overloads: list[list[str]] | None = None
@@ -42,6 +46,7 @@ class ApiShape:
     arg_types: list[str] = field(default_factory=list)
     overloads: list[list[str]] | None = None
     params: list[str] | None = None
+    receiver_type: str = ""
 
 
 @dataclass

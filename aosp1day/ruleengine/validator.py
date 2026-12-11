@@ -105,6 +105,45 @@ def _status(rule: RuleSpec, before: RuleRun, after: RuleRun) -> tuple[str, str]:
     return "PASS", ""
 
 
+def _fill_super_receiver_types(rule: RuleSpec, pairs: list[SourcePair]) -> None:
+    """``super.x()`` 타깃의 receiver 타입을 패치 전 소스의 부모 클래스로 채운다 (위치 조건).
+
+    M2 패턴만으로는 부모 클래스를 모르므로, 원본 소스를 읽는 검증 단계에서 채운다.
+    """
+
+    from ..analysis.java_ast import parse_methods
+    from .matcher import _call_matches_target_shape, _method_matches, _norm_path, arg_from_input
+
+    # 값 출처 조건: 원본 타깃 호출의 인자가 메서드 입력에서 왔는지 (perm_guard·api_guard 만)
+    if rule.template_id in ("perm_guard", "api_guard"):
+        for target in rule.targets:
+            for pair in pairs:
+                if _norm_path(pair.logical_file) != _norm_path(target.file) or not Path(pair.before).is_file():
+                    continue
+                for method in parse_methods(Path(pair.before), pair.logical_file):
+                    if not _method_matches(method, target.method):
+                        continue
+                    calls = list(method.calls()) + list(method.creations())
+                    if any(_call_matches_target_shape(c, target) and arg_from_input(c, method) for c in calls):
+                        target.input_arg = True
+
+    for target in rule.targets:
+        if target.receiver != "super" or target.receiver_type:
+            continue
+        for pair in pairs:
+            if _norm_path(pair.logical_file) != _norm_path(target.file):
+                continue
+            path = getattr(pair, "before", None)
+            if path is None or not Path(path).is_file():
+                continue
+            for method in parse_methods(Path(path), pair.logical_file):
+                if _method_matches(method, target.method) and method.superclass:
+                    target.receiver_type = method.superclass
+                    break
+            if target.receiver_type:
+                break
+
+
 def validate_rule(
     rule: RuleSpec,
     *,
@@ -117,6 +156,7 @@ def validate_rule(
     pairs, skipped, metadata = load_source_pairs(
         sources_root, expected_cve=rule.cve_id
     )
+    _fill_super_receiver_types(rule, pairs)
     rule_path, query_path = rule.write(
         rule_output_dir, template_path(rule.template_id)
     )

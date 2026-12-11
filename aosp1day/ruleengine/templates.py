@@ -92,7 +92,19 @@ def _shape_fields(item: dict[str, Any]) -> dict[str, Any]:
     arg_types = item.get("arg_types")
     overloads = item.get("overloads")
     params = item.get("params")
+    receiver_type = str(item.get("receiver_type") or "")
+    api = str(item.get("name") or item.get("call") or "")
+    snippet = str(item.get("snippet") or "")
+    receiver = str(item.get("receiver") or "") or (_receiver(snippet, _leaf_name(api)) if api else "")
+    implicit = bool(api) and bool(snippet) and not receiver and re.search(
+        rf"(?<![\w$.]){re.escape(_leaf_name(api))}\s*\(", snippet) is not None
+    if not receiver_type and implicit and item.get("file"):
+        # receiver 없는 호출(암묵적 this)은 그 파일의 클래스가 receiver 다.
+        receiver_type = Path(str(item["file"])).stem
+    if receiver in ("super", "this"):
+        receiver_type = ""   # 부모·자기 클래스는 이름으로 비교할 수 없다 (위치 조건으로 다룸)
     return {
+        "receiver_type": receiver_type,
         "arg_types": [str(t) for t in arg_types] if isinstance(arg_types, list) else [],
         "overloads": [list(map(str, o)) for o in overloads] if isinstance(overloads, list) and overloads else None,
         "params": [str(t) for t in params] if isinstance(params, list) else None,

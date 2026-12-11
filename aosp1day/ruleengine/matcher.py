@@ -78,16 +78,114 @@ def _same_overload(call: Call, shape: ApiShape | MatchTarget) -> bool:
     )
 
 
-def _call_matches_shape(call: Call, shape: ApiShape) -> bool:
-    return call.name == _leaf(shape.name) and _same_overload(call, shape)
+def _simple_type(t: str) -> str:
+    t = re.sub(r"<.*>", "", t or "").replace("[]", "").strip()
+    return t.rsplit(".", 1)[-1]
+
+
+def _actual_receiver_type(call: Call, method: Method | None) -> str:
+    """호출 receiver 의 정적 타입. receiver 가 없으면(암묵적 this) 그 메서드의 클래스."""
+
+    if call.receiver == "super" and method is not None:
+        # super.x() 는 감싸는 클래스의 부모 타입에 대한 호출이다 (생명주기 메서드 규칙의 위치 조건).
+        return _simple_type(method.superclass)
+    if call.receiver_type:
+        return _simple_type(call.receiver_type)
+    if not call.receiver and method is not None and not call.name.startswith("new "):
+        return _simple_type(method.cls.rsplit("$", 1)[-1].rsplit(".", 1)[-1])
+    return ""
+
+
+def _receiver_type_ok(call: Call, expected: str, method: Method | None = None) -> bool | None:
+    """True: 같은 타입이거나 하위 타입. False: 다른 타입으로 확인됨. None: 타입을 모름.
+
+    같은 이름 API 의 무관한 호출(``today.get(Calendar.YEAR)`` 과 ``pkgOps.get(uid)``)을
+    구분하기 위한 것. 모르면 None 으로 돌려 호출한 쪽이 놓침 없이 판단하게 한다.
+    """
+
+    if not expected:
+        return None
+    actual = _actual_receiver_type(call, method)
+    if not actual:
+        return None
+    want = _simple_type(expected)
+    if actual == want:
+        return True
+    if _HIERARCHY is not None:
+        sub, _ = _HIERARCHY.is_subtype(actual, want)
+        if sub:
+            return True
+    return False
+
+
+def _call_matches_shape(call: Call, shape: ApiShape, method: Method | None = None) -> bool:
+    return (
+        call.name == _leaf(shape.name)
+        and _same_overload(call, shape)
+        and _receiver_type_ok(call, shape.receiver_type, method) is not False
+    )
 
 
 def _call_matches_target_shape(call: Call, target: MatchTarget) -> bool:
+    """원본 수정 지점 판정용: receiver 이름까지 같아야 한다."""
+
     return (
         call.name == _leaf(target.api)
         and _receiver_matches(call.receiver, target.receiver)
         and _same_overload(call, target)
     )
+
+
+_CALLER_ID = re.compile(r"\bgetCalling(?:Uid|Pid|Package|UserId|AttributionSource)\s*\(|\bgetCallingUserHandle\s*\(")
+_ASSIGN = re.compile(r"(?:^|[;{}(\s])([A-Za-z_$][\w$]*)\s*=(?!=)\s*([^;]+);")
+
+
+def _input_names(method: Method) -> set[str]:
+    """메서드 입력에서 온 이름: 파라미터 + 그걸(또는 호출자 신원을) 대입받은 지역 변수 (2단계까지)."""
+
+    names = {name for _, name in method.params if name}
+    body = method.body_text()
+    assigns = _ASSIGN.findall(body)
+    for _ in range(2):
+        for lhs, rhs in assigns:
+            if lhs not in names and (_tokens(rhs) & names or _CALLER_ID.search(rhs)):
+                names.add(lhs)
+    return names
+
+
+def arg_from_input(call: Call, method: Method) -> bool:
+    """호출 인자 중 하나라도 메서드 입력(파라미터·호출자 신원)에서 왔는가."""
+
+    if not call.args:
+        return False
+    names = _input_names(method)
+    for arg in call.args:
+        if _CALLER_ID.search(arg) or _tokens(arg) & names:
+            return True
+    return False
+
+
+def _call_like_target(
+    call: Call, target: MatchTarget, method: Method | None = None, *, name_fallback: bool = True
+) -> bool:
+    """다른 위치의 후보 판정용: 이름·오버로드가 같고, receiver 는 타입으로 비교한다.
+
+    타입을 알면 타입으로만 비교한다 (변수 이름이 달라도 같은 객체면 잡고, 이름이 같아도 다른
+    타입이면 거른다). 타입을 모르면 기존처럼 receiver 이름으로 비교한다.
+    """
+
+    if call.name != _leaf(target.api) or not _same_overload(call, target):
+        return False
+    if target.input_arg and method is not None and not arg_from_input(call, method):
+        # 원본은 외부 입력이 위험 호출에 닿는 모양이었다. 입력과 무관한 같은 호출은 거른다.
+        return False
+    typed = _receiver_type_ok(call, target.receiver_type, method)
+    if typed is not None:
+        return typed
+    if target.receiver_type:
+        return True   # 원본 타입은 아는데 이 호출의 타입을 모름 → 놓치지 않게 남긴다
+    # 원본 타입도 모름 → 기존 동작 (api_guard 는 receiver 이름 비교, perm_guard 는 비교 안 함)
+    return _receiver_matches(call.receiver, target.receiver) if name_fallback else True
 
 
 def _target_for_call(
@@ -155,6 +253,12 @@ def _match_perm_guard(
         if call.name not in sink_names:
             continue
         target = _target_for_call(rule, logical_file, method, call)
+        # 원본 지점이 아니면 원본과 같은 오버로드·같은 receiver 타입일 때만 sink 로 본다.
+        # (이전에는 이름만 봐서 인자 수가 다른 오버로드·무관한 ``get`` 까지 잡았다)
+        if target is None and not any(
+            _call_like_target(call, candidate, method, name_fallback=False) for candidate in rule.targets
+        ):
+            continue
         guarded = any(
             (
                 earlier.name in guard_names
@@ -200,12 +304,12 @@ def _match_api_guard(
     for call in calls:
         # ``create``처럼 흔한 이름은 선언 타입/receiver까지 규칙의 일부로 본다.
         # 지역 변수명인 경우에도 seed 규칙의 대조군 과탐을 줄이는 데 유효하다.
-        if not any(
-            _call_matches_target_shape(call, candidate)
+        target = _target_for_call(rule, logical_file, method, call)
+        if target is None and not any(
+            _call_like_target(call, candidate, method)
             for candidate in rule.targets
         ):
             continue
-        target = _target_for_call(rule, logical_file, method, call)
         required = {
             _leaf(api)
             for api in (target.predicate_apis if target else rule.predicate_apis)
@@ -234,7 +338,7 @@ def _match_api_usage(
 ) -> list[RuleHit]:
     hits: list[RuleHit] = []
     for call in calls:
-        if not any(_call_matches_shape(call, shape) for shape in rule.unsafe_apis):
+        if not any(_call_matches_shape(call, shape, method) for shape in rule.unsafe_apis):
             continue
         target = _target_for_call(rule, logical_file, method, call)
         hits.append(
