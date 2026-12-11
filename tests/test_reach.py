@@ -29,6 +29,10 @@ interface IFoo {
     void twoSites(int x);
     void notWrapped(int x);
     void aliasReassign(int userId);
+    void negOr(int x);
+    void aliasIf(int userId);
+    void aliasPlus(int userId);
+    void aliasMulti(int userId);
 }
 """
 
@@ -116,6 +120,28 @@ public class FooService {
             u = userId;
             sinkAliasReassign(u);
         }
+        @Override public void negOr(int x) {
+            if (!(mContext.checkCallingOrSelfPermission("android.permission.Y") == PackageManager.PERMISSION_GRANTED
+                    || mContext.checkCallingPermission("android.permission.X") == PackageManager.PERMISSION_GRANTED)) {
+                sinkNegOr(x);
+            }
+        }
+        @Override public void aliasIf(int userId) {
+            int u = mAm.handleIncomingUser(pid, uid, userId, false, ALLOW_NON_FULL, "s", null);
+            if (flag) u = userId;
+            sinkAliasIf(u);
+        }
+        @Override public void aliasPlus(int userId) {
+            int u = mAm.handleIncomingUser(pid, uid, userId, false, ALLOW_NON_FULL, "s", null);
+            u += off;
+            sinkAliasPlus(u);
+        }
+        @Override public void aliasMulti(int userId) {
+            int u = mAm.handleIncomingUser(pid, uid, userId, false, ALLOW_NON_FULL, "s", null);
+            u =
+                userId;
+            sinkAliasMulti(u);
+        }
         @Override public void allowThen(int x) {
             if (mContext.checkCallingPermission("android.permission.X") == PackageManager.PERMISSION_GRANTED) {
                 sinkAllow(x);
@@ -147,6 +173,10 @@ public class FooService {
     void sinkSanAlias(int u) {}
     void sinkNotWrapped(int x) {}
     void sinkAliasReassign(int u) {}
+    void sinkNegOr(int x) {}
+    void sinkAliasIf(int u) {}
+    void sinkAliasPlus(int u) {}
+    void sinkAliasMulti(int u) {}
 }
 """
 
@@ -312,3 +342,17 @@ def test_reassigned_sanitizer_alias_is_not_protection(tree: Path, ra: ReachAnaly
     # 정제 결과를 받은 변수에 원래 입력을 다시 넣으면 보호 아님 (#65 5차 리뷰)
     r = ra.analyze(F, "aliasReassign", _line(tree, "sinkAliasReassign(u);"), {"CROSS_USER"})
     assert r.status == "resolved"
+
+
+def test_negated_or_condition_is_not_protection(tree: Path, ra: ReachAnalyzer):
+    # !(A==G || B==G): 둘 다 없을 때 Sink 실행 → 방향 불명으로 보호 아님 (#65 6차 리뷰)
+    r = ra.analyze(F, "negOr", _line(tree, "sinkNegOr(x);"), PERM)
+    assert r.status == "resolved"
+    assert any("조건 방향 불명" in x for x in r.paths[0][0].other_checks)
+
+
+@pytest.mark.parametrize("method,sink", [("aliasIf", "sinkAliasIf(u);"), ("aliasPlus", "sinkAliasPlus(u);"),
+                                         ("aliasMulti", "sinkAliasMulti(u);")])
+def test_modified_sanitizer_result_is_not_protection(tree: Path, ra: ReachAnalyzer, method: str, sink: str):
+    # if 안 재대입·복합 대입·여러 줄 대입 → 정제 결과로 보지 않음 (#65 6차 리뷰)
+    assert ra.analyze(F, method, _line(tree, sink), {"CROSS_USER"}).status == "resolved"
