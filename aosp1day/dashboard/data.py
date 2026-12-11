@@ -1043,6 +1043,17 @@ def _load_eval_result(name: str, root: Path | None) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
+LABEL_AGREEMENT_FILE = EVAL_RESULTS_DIR / "candidate-labeling" / "README.md"   # #83 (문서 그대로 표시)
+LABEL_AGREEMENT_NONE = "라벨 일치도 결과 없음 (#83 병합 후 연결)"
+LABEL_AGREEMENT_HELP = ("- 후보 식별자·위치는 문서에 없음 (L5)\n"
+                        "- Precision 범위(53건)가 evaluation.json(35건)과 다름")
+
+
+def load_label_agreement(root: Path | None = None) -> str | None:
+    """#83 독립 라벨 일치도 문서 (evaluation/candidate-labeling/README.md) 원문. 숫자를 따로 뽑지 않는다."""
+    return _read_text(_root(root) / LABEL_AGREEMENT_FILE)
+
+
 def load_retro(root: Path | None = None) -> dict | None:
     """#81 회고 검증 집계 (evaluation/retro/result.json)."""
     return _load_eval_result("retro", root)

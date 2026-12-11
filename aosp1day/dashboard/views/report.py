@@ -40,13 +40,14 @@ def _evaluation(ev: dict) -> None:
     labelers = ev.get("labelers") or {}
     st.caption(f"주 지표 Track A+B · Precision {data.pct(ab.get('precision'))} · 오탐률 {data.pct(ab.get('fp_rate'))} "
                f"· 후보 {ab.get('candidates', '–')} (tp {ab.get('tp', '–')} · fp {ab.get('fp', '–')} · "
-               f"hold {ab.get('hold', '–')}) · κ {'– (#83)' if kappa is None else kappa}",
+               f"hold {ab.get('hold', '–')}) · κ{_kappa_text(kappa)}",
                help="κ: 라벨러 두 명의 일치도. " + " · ".join(f"라벨러 {k}: {v}" for k, v in labelers.items()))
     # 첫 탭: 최신 Android 패치 반영 (예전에는 평가 아래 따로 있던 표. 탭 안 스크롤을 없애려고 옮김)
     target = ui.scan_target()
     latest_label = f"{target.name if target else '최신 Android'} 반영"
-    latest_tab, rule_tab, scan_tab, acc_tab, fp_tab, retro_tab, reach_tab, grep_tab = st.tabs(
-        [latest_label, "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유", "회고 검증", "도달성", "grep 비교"],
+    latest_tab, rule_tab, scan_tab, acc_tab, fp_tab, retro_tab, reach_tab, grep_tab, agree_tab = st.tabs(
+        [latest_label, "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유", "회고 검증", "도달성", "grep 비교",
+         "라벨 일치도"],
         height=EVAL_INNER_HEIGHT)
     with latest_tab:
         _latest_section(compact=True)
@@ -73,6 +74,25 @@ def _evaluation(ev: dict) -> None:
         _reach_tab()
     with grep_tab:
         _baseline_tab()
+    with agree_tab:
+        _label_agreement_tab()
+
+
+def _kappa_text(kappa) -> str:
+    """주 지표 줄의 κ: evaluation.json 값이 있으면 그 값, 없으면 #83 문서가 있을 때 탭 안내, 그것도 없으면 '– (#83)'."""
+    if kappa is not None:
+        return f" {kappa}"
+    return ": 라벨 일치도 탭 (#83)" if ui.label_agreement() is not None else " – (#83)"
+
+
+def _label_agreement_tab() -> None:
+    """#83 문서를 그대로 markdown 으로 (숫자를 따로 뽑아 표로 만들지 않음). 넘치면 이 탭 안에서만 스크롤."""
+    doc = ui.label_agreement()
+    if doc is None:
+        ui.empty_state(data.LABEL_AGREEMENT_NONE)
+        return
+    st.caption(f":material/description: {data.LABEL_AGREEMENT_FILE.as_posix()} · #83", help=data.LABEL_AGREEMENT_HELP)
+    st.markdown(doc)
 
 
 def _source_line(name: str, extra: str = "", help_extra: str = "") -> None:

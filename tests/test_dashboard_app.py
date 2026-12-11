@@ -1013,7 +1013,7 @@ def test_report_evaluation_real() -> None:
     assert ("κ – (#83)" in line) is (ev["kappa"] is None)
     inner = [t.label for t in at.tabs if t.label not in ("평가 결과", "보고서 미리보기", "다운로드")]
     assert inner == [f"{data.load_scan_target().name} 반영", "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유",
-                     "회고 검증", "도달성", "grep 비교"]
+                     "회고 검증", "도달성", "grep 비교", "라벨 일치도"]
     # Android 17 표는 첫 안쪽 탭 안에만 (평가 아래 예전 자리에는 굵은 제목이 없음)
     assert not any(m.value.endswith("패치 반영 (대표 5건)**") for m in at.markdown)
     assert any(c.value.endswith("패치 반영 (대표 5건)") for c in at.caption)
@@ -1364,3 +1364,55 @@ def test_no_private_leak_with_pr_results(tmp_repo: Path) -> None:
     assert data.RETRO_NONE not in shown and data.BASELINE_NONE not in shown   # 세 파일이 실제로 화면에 연결된 상태
     result = check_no_private_leak(tmp_repo)
     assert result["leaked"] == 0
+
+
+# ----------------------------------------------------------------- #83 라벨 일치도 문서 (evaluation/candidate-labeling/README.md)
+
+LABEL_AGREEMENT_REF = ("origin/codex/m11-label-agreement-summary", "evaluation/candidate-labeling/README.md")
+
+
+def _copy_label_agreement(root: Path) -> str:
+    ref, path = LABEL_AGREEMENT_REF
+    res = subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:{path}"], capture_output=True)
+    if res.returncode != 0:
+        pytest.skip(f"{ref}:{path} 를 읽을 수 없음 (fetch 필요)")
+    (root / path).parent.mkdir(parents=True, exist_ok=True)
+    (root / path).write_bytes(res.stdout)
+    return res.stdout.decode("utf-8")
+
+
+def _kappa_line(at: AppTest) -> str:
+    return next(c.value for c in at.caption if c.value.startswith("주 지표 Track A+B"))
+
+
+def test_label_agreement_missing(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)
+    assert data.load_label_agreement(tmp_repo) is None
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert f":gray[:material/hourglass_empty: **{data.LABEL_AGREEMENT_NONE}**]" in [m.value for m in at.markdown]
+    ev = json.loads((tmp_repo / "examples/output/evaluation/evaluation.json").read_text(encoding="utf-8"))
+    if ev.get("kappa") is None:
+        assert _kappa_line(at).endswith("κ – (#83)")
+
+
+def test_label_agreement_shown_as_is(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)
+    doc = _copy_label_agreement(tmp_repo)
+    assert data.load_label_agreement(tmp_repo) == doc
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert not at.exception, [e.value for e in at.exception]
+    cap = next(c for c in at.caption if c.value == ":material/description: evaluation/candidate-labeling/README.md · #83")
+    assert cap.help == data.LABEL_AGREEMENT_HELP
+    assert doc.strip() in [m.value.strip() for m in at.markdown]          # 문서 그대로 (표로 다시 만들지 않음)
+    assert data.LABEL_AGREEMENT_NONE not in " ".join(m.value for m in at.markdown)
+    ev = json.loads((tmp_repo / "examples/output/evaluation/evaluation.json").read_text(encoding="utf-8"))
+    if ev.get("kappa") is None:
+        assert _kappa_line(at).endswith("κ: 라벨 일치도 탭 (#83)")
+
+
+def test_no_private_leak_with_label_agreement(tmp_repo: Path) -> None:
+    """#83 문서가 있어도 check_no_private_leak 통과."""
+    _with_real_outputs(tmp_repo)
+    doc = _copy_label_agreement(tmp_repo)
+    assert doc.strip() in _screen_text(_run("views/report.py", "CVE-2023-40094"))
+    assert check_no_private_leak(tmp_repo)["leaked"] == 0
