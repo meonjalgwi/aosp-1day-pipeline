@@ -5,8 +5,9 @@
   AIDL 을 못 찾은 Stub 은 ``@Override`` 메서드를 진입점으로 보되 ``entry_confidence=partial``.
 - 호출 관계: 이름 기반. ``name(`` 이 나오는 파일만 파싱하고, 인자 수·receiver 타입(아는 경우)으로 좁힌다.
   메서드 참조(``Foo::name``)·리플렉션 등 따라갈 수 없는 사용은 ``unresolved`` 로 남긴다.
-- Guard: 경로 위 메서드에서 다음 호출보다 **앞줄**에 Guard 사전 API 호출(identity_only 유형 제외)이 있거나,
-  진입점에 ``@EnforcePermission`` 이 있으면 그 경로는 guarded.
+- Guard: 경로 위 메서드에서 다음 호출보다 앞줄의 Guard 사전 API 호출(identity_only 유형 제외) 중
+  후보에 필요한 유형·제어 흐름·동작 방식이 맞는 것만 보호로 인정한다 (``guards_before`` 참고).
+  진입점의 ``@EnforcePermission`` 도 인정. 이름 근사(enforce*/check*)는 ``other_checks`` 에 기록만 한다.
 
 판정 (Candidate.reachability):
 - ``resolved``  Guard 없는 진입점 경로가 하나 이상
@@ -534,6 +535,11 @@ def _direction(cond: str, name: str) -> str:
     if len(parts) != 1:
         return ""
     seg = re.sub(r"\s+", " ", parts[0].strip().strip("()").strip())
+    outer = re.match(r"^!\s*\((.*)$", seg)
+    if outer and re.search(r"(==|!=|<|>)", outer.group(1)):
+        # !(비교식) 은 비교식의 방향을 뒤집는다 (#65 5차 리뷰)
+        d = _direction(outer.group(1), name)
+        return {"deny": "allow", "allow": "deny"}.get(d, "")
     if _DENY.search(seg):
         return "deny"
     if _ALLOW.search(seg):
@@ -550,7 +556,7 @@ def _direction(cond: str, name: str) -> str:
 
 
 def _assigned_aliases(m: Method, c, line: int) -> set[str]:
-    """`x = guard(...)` 로 받은 변수 x 와, line 전까지 `y = x;` 로 만든 단순 별칭들."""
+    """`x = guard(...)` 로 받은 변수 x 와, line 전까지 `y = x;` 로 만든 단순 별칭들. 다른 값으로 재대입된 이름은 뺀다."""
     src = m.source.decode("utf-8", "replace").splitlines()      # m.source = 파일 전체
     first = 1
     text = src[c.line - first] if 0 <= c.line - first < len(src) else ""
@@ -560,9 +566,13 @@ def _assigned_aliases(m: Method, c, line: int) -> set[str]:
     names = {mm.group(1)}
     for i in range(c.line + 1, line):
         t = src[i - first] if 0 <= i - first < len(src) else ""
-        a = re.match(r"\s*(?:final\s+)?(?:[\w.<>\[\]]+\s+)?([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)\s*;", t)
-        if a and a.group(2) in names:
+        a = re.match(r"\s*(?:final\s+)?(?:[\w.<>\[\]]+\s+)?([A-Za-z_]\w*)\s*=(?!=)\s*([^;]*);", t)
+        if not a:
+            continue
+        if a.group(2).strip() in names:
             names.add(a.group(1))
+        else:
+            names.discard(a.group(1))                # 다른 값으로 재대입하면 정제 결과가 아님 (#65 5차 리뷰)
     return names
 
 
