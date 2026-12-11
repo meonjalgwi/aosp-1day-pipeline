@@ -43,6 +43,7 @@
 ## LineageOS 적용 (lineage-24.0 @ 2b6dce09, Android 17 기반)
 - frameworks_base 포크: 후보 129건. 원본 Android 17 과 같은 위치 112, 포크에만 7. 포크에만 있는 7건은 모두 원본에도 있는 메서드로 Lineage 가 기반한 Android 17 빌드와의 버전 차이 (Lineage 고유 코드 아님), 유형은 원본에서 fp 로 본 것과 같음
 - lineage-sdk(Lineage 고유 코드 전체): 24.0 최신 0건 (수정 전 규칙으로는 노이즈 95건). 지원이 끝난 옛 브랜치 결과는 비공개 문서에만 둠 (L5)
+- GrapheneOS 17-qpr2 @ db7d7a29 (Android 17 기반): 후보 137건. 원본과 같은 위치 125, 포크에만 2 (GrapheneOS 가 직접 바꾼 앱 프로세스 쪽 코드, sendIntent 규칙 2개가 같은 줄을 잡음, fp 유형). 원본에만 있는 후보 0
 - CVE-2024-0038 원 패치 위치는 Android 17·Lineage 모두 @EnforcePermission 으로 바뀌어 오탐 → 5번 조건으로 제거
 
 ## 남은 한계
