@@ -387,7 +387,8 @@ class Extractor:
                         if not types.get(sub.type):   # 헬퍼 경로가 있으면 근거로 남긴다
                             types[sub.type] = [call.name] + (sub.via or [sub.api])
                             helper_of[sub.type] = (h, sub.effect)
-            for t in self.gd.apply_suppression(set(types)):
+            kept = self.gd.apply_suppression(set(types))
+            for t in (t for t in types if t in kept):   # set 순회 대신 발견 순서로 고정 (실행마다 순서가 바뀌던 문제)
                 beh = _helper_behavior(call, *helper_of[t]) if types[t] else self.gd.behavior(call)
                 hits.append(GuardHit(type=t, api=call.name, line=call.line, snippet=call.text,
                                      via=types[t], receiver=call.receiver, args=list(call.args),
