@@ -114,6 +114,8 @@ def build_parser() -> argparse.ArgumentParser:
     rk.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
     rk.add_argument("--out", help="출력 (기본: <output-root>/ranked_candidates.json)")
     rk.add_argument("--limit", type=int, default=0, help="앞에서 N건만 (시험용)")
+    rk.add_argument("--prompt-version", choices=("v1", "v2"), default="v2",
+                    help="M7 프롬프트 (v2 기본: 클래스 선언·Binder 진입점·경로별 검사·진입점 코드 추가, v1: 이전 결과 재현)")
     rk.add_argument("--send-to-llm", action="store_true",
                     help="후보 위치·코드를 외부 LLM(claude-cli)로 보내는 데 동의. 없으면 규칙 점수만 (manual 은 로컬 파일만 씀)")
     rk.add_argument("--include-private", action="store_true",
@@ -319,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
         reach = {r["id"]: r for r in reach_doc["rows"]} if reach_doc and "rows" in reach_doc else {}
         ranked = prioritize.rank(cands, root=aosp_root, client=client, patterns_dir=Path(args.patterns),
                                  reach_rows=reach, log=print, skip_llm_ids=private,
-                                 follow_name=args.allow_revision_mismatch)
+                                 follow_name=args.allow_revision_mismatch, prompt_version=args.prompt_version)
         ranked["revision_check"] = rc
         ranked["private_skipped"] = sorted(private & {c["id"] for c in cands})
         ranked["provider"] = llm_cfg.provider or "none"
