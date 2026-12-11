@@ -595,12 +595,15 @@ def test_candidates_keep_public_and_map_columns(tmp_path: Path) -> None:
     cands = data.load_candidates("CVE-X", root=tmp_path, local_output=False)
     assert [c["public"] for c in cands] == [False, True]          # public 을 버리지 않음
     assert cands[0] == FAKE_CANDIDATE                              # 원래 dict 그대로
-    rows = [data.candidate_row(c) for c in cands]
+    fp_labels = {"labels": {"c0ffee000001": {"label": "fp", "fp_reason": "INTERNAL_ONLY"}}}
+    rows = [data.candidate_row(c, fp_labels) for c in cands]
     assert list(rows[0]) == list(data.CANDIDATE_COLUMNS)
     assert rows[0] == {"서비스": "", "메서드": "doX(int)", "Sink": "services/X.java:12",
-                       "누락 Guard": "UID_PACKAGE_BINDING", "점수": 0.7, "검토": "likely", "라벨": "unreviewed",
-                       "회고": "CVE-0000-0002 · guard"}
-    assert len(data.CANDIDATE_COLUMNS) == 8
+                       "누락 Guard": "UID_PACKAGE_BINDING", "점수": 0.7, "검토": "likely", "라벨": "fp",
+                       "fp 사유": "INTERNAL_ONLY", "회고": "CVE-0000-0002 · guard"}
+    # 두 번째 후보는 labels 에 없음 → 라벨은 candidates.json 값, 위치는 비공개
+    assert rows[1]["라벨"] == "unreviewed" and rows[1]["메서드"] == data.PRIVATE_TEXT
+    assert len(data.CANDIDATE_COLUMNS) == 9
     assert "도달성" not in data.CANDIDATE_COLUMNS and "상태" not in data.CANDIDATE_COLUMNS
     assert rows[1]["검토"] == "" and rows[1]["회고"] == ""
 
@@ -929,3 +932,89 @@ def test_patch_title(tmp_path: Path) -> None:
     entry = {e.cve_id: e for e in data.load_cve_list(root=root)}["CVE-2023-40105"]
     assert data.patch_title(entry, {"committed_at": "2001-02-03T04:05:06+00:00"}) == "원래 패치 (2001-02, 영향 버전 98, 99)"
     assert data.patch_title(entry, None) == "원래 패치 (–, 영향 버전 98, 99)"
+
+
+# ----------------------------------------------------------------- 라벨 · 비공개 후보 (L5, PR #79 형식)
+
+LABELS_DOC = {
+    "labelers": {"A": "가짜 1차 라벨러", "B": "미정"},
+    "fp_reasons": {"FAKE_FP": "가짜 fp 사유 설명"},
+    "disclosure": "가짜 공개 기준 문구",
+    "labels": {
+        "CVE-0:fp1": {"label": "fp", "fp_reason": "FAKE_FP", "note": "fp 근거", "labeler": "A", "verified": "v"},
+        "CVE-0:tp1": {"label": "tp", "fp_reason": None, "note": "tp 근거", "labeler": "A", "verified": "v"},
+        "CVE-0:hold1": {"label": "hold", "fp_reason": None, "note": "hold 근거", "labeler": "A", "verified": "v"},
+        # PR #79 마스킹 후 모양: 키는 masked id, 위치성 값은 "(비공개: L5)"
+        "CVE-0:masked-1": {"label": "tp", "fp_reason": None, "note": "(비공개: L5)", "labeler": "A",
+                           "verified": "(비공개: L5)", "legacy_id": "(비공개: L5)"},
+    },
+}
+
+
+def _cand_l5(cid: str, file: str = "svc/Fake.java", masked: bool = False) -> dict:
+    ref = {"file": file, "start_line": None if masked else 7, "method": "(비공개: L5)" if masked else "doFake(int)",
+           "snippet": "(비공개: L5)" if masked else "fake()"}
+    c = {"id": cid, "cve_id": "CVE-0", "location": dict(ref), "matched": {"sink": dict(ref)},
+         "missing_guard": "PERMISSION", "score": 0.0, "label": "unreviewed"}
+    if masked:
+        c["masked"] = True
+    return c
+
+
+@pytest.mark.parametrize("cid, label, private", [
+    ("CVE-0:fp1", "fp", False),
+    ("CVE-0:tp1", "tp", True),
+    ("CVE-0:hold1", "hold", True),
+    ("CVE-0:nolabel", "unreviewed", True),     # labels 에 없음 → candidates.json label, 비공개
+])
+def test_candidate_row_l5_before_pr79(cid: str, label: str, private: bool) -> None:
+    """#79 병합 전 모양(원본 위치 그대로)."""
+    c = _cand_l5(cid)
+    row = data.candidate_row(c, LABELS_DOC)
+    assert data.is_private(c, LABELS_DOC) is private
+    assert row["라벨"] == label
+    assert row["fp 사유"] == ("FAKE_FP" if label == "fp" else "")
+    if private:
+        assert (row["서비스"], row["메서드"], row["Sink"]) == (data.PRIVATE_TEXT,) * 3
+        assert "Fake" not in json.dumps(row, ensure_ascii=False)
+        assert data.label_detail(c, LABELS_DOC) is None             # note·verified 도 비공개
+        assert row["누락 Guard"] == "PERMISSION"                     # 위치가 아닌 값은 보임
+    else:
+        assert (row["메서드"], row["Sink"]) == ("doFake(int)", "svc/Fake.java:7")
+        assert data.label_detail(c, LABELS_DOC) == {"note": "fp 근거", "verified": "v", "labeler": "A"}
+
+
+def test_candidate_row_l5_after_pr79() -> None:
+    """#79 병합 후 모양: id 는 masked-N, labels 키도 masked id 로 그대로 대응, 값은 '(비공개: L5)'."""
+    c = _cand_l5("CVE-0:masked-1", file="(비공개: L5)", masked=True)
+    row = data.candidate_row(c, LABELS_DOC)
+    assert row["라벨"] == "tp"                                      # masked id 로 labels 를 찾음
+    assert (row["서비스"], row["메서드"], row["Sink"]) == (data.PRIVATE_TEXT,) * 3
+    assert "(비공개: L5)" not in json.dumps(row, ensure_ascii=False)   # 화면 표기는 PRIVATE_TEXT 하나로
+    assert data.label_detail(c, LABELS_DOC) is None
+    # 라벨이 fp 로 잘못 붙어 있어도 이미 마스킹된 후보는 비공개
+    assert data.is_private(c, {"labels": {"CVE-0:masked-1": {"label": "fp"}}})
+
+
+def test_labels_notes_and_help() -> None:
+    assert data.labels_note(LABELS_DOC) == "- 공개 기준: 가짜 공개 기준 문구\n- 라벨러 A: 가짜 1차 라벨러 · B: 미정"
+    assert data.fp_reason_help(LABELS_DOC) == "- **FAKE_FP**: 가짜 fp 사유 설명"
+
+
+def test_load_labels(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    assert data.load_labels(root=tmp_path) is None
+    (tmp_path / "examples/output").mkdir(parents=True)
+    (tmp_path / "examples/output/labels.json").write_text(json.dumps(LABELS_DOC), encoding="utf-8")
+    assert data.load_labels(root=tmp_path)["disclosure"] == "가짜 공개 기준 문구"
+
+
+def test_real_labels_match_candidate_ids() -> None:
+    """실제 파일: 대표 5건 후보 id 가 모두 labels 키에 있고, fp 가 아닌 후보는 비공개 (기대값은 labels.json 에서)."""
+    labels_doc = data.load_labels()
+    for cve in OFFICIAL:
+        for c in data.load_candidates(cve) or []:
+            lab = labels_doc["labels"][c["id"]]["label"]
+            row = data.candidate_row(c, labels_doc)
+            assert row["라벨"] == lab
+            assert (row["메서드"] == data.PRIVATE_TEXT) is (lab != "fp")

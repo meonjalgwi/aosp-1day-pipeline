@@ -72,6 +72,12 @@ def candidates(cve_id: str) -> list[dict] | None:
 
 
 @st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False)
+def labels() -> dict | None:
+    return data.load_labels()
+
+
+@st.cache_data(show_spinner=False)
 def optional(cve_id: str, name: str):
     return data.load_optional(cve_id, name)
 

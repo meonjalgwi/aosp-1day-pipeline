@@ -957,9 +957,75 @@ def load_candidates(
 #   synthesized · exploratory)으로 표시 — 후보 데이터가 생긴 뒤.
 # TODO(design.md §12 candidate_detail): 도달성(reachability)은 후보 상세의 점수 근거에서 표시 — 후보 데이터가 생긴 뒤.
 # public 은 열로 보이지 않지만 load_candidates 가 원래 dict 를 그대로 들고 있다 (#54 본문 6번).
-# TODO(#54): 라벨 파일 — #54 결정은 라벨러별 labels.<라벨러>.json, design.md §2·§12 는 labels.json.
-#            라벨 로더·판정 버튼은 라벨 이름 팀 확인 전이라 만들지 않음.
-CANDIDATE_COLUMNS = ("서비스", "메서드", "Sink", "누락 Guard", "점수", "검토", "라벨", "회고")
+# 라벨: examples/output/labels.json 의 label(없으면 candidates.json label), fp 사유: labels.json fp_reason.
+# TODO(#54): #54 결정은 라벨러별 labels.<라벨러>.json. 지금 파일은 labels.json 하나에 항목마다 labeler.
+#            라벨 저장 버튼은 만들지 않음 (읽기만).
+CANDIDATE_COLUMNS = ("서비스", "메서드", "Sink", "누락 Guard", "점수", "검토", "라벨", "fp 사유", "회고")
+
+# 비공개 후보 (docs/limitations.md L5, PR #79 scripts/mask_l5.py 와 같은 기준):
+# fp 로 확인된 후보만 위치·코드를 보이고, tp·hold·라벨 없음 후보는 위치·코드·note 를 "비공개 (L5)" 로 가린다.
+# #79 병합 전(원본 위치 그대로)과 병합 후(id = <CVE>:masked-N, 값 = "(비공개: L5)", masked: true) 둘 다 처리한다.
+L5_MASK = "(비공개: L5)"          # PR #79 mask_l5.py 가 파일에 쓰는 값
+PRIVATE_TEXT = "비공개 (L5)"       # 화면 표시
+LABELS_FILE = "labels.json"
+
+
+def load_labels(root: Path | None = None, local_output: bool | None = None) -> dict | None:
+    """<산출물 폴더>/labels.json (_artifact_dirs 순서). 없으면 None."""
+    base = _root(root)
+    for d in _artifact_dirs(local_output):
+        value = _read_json(base / d / LABELS_FILE)
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+def label_entry(c: dict, labels_doc: dict | None) -> dict:
+    """후보 id(= labels 키, #79 이후는 masked id) 로 찾은 labels 항목. 없으면 {}."""
+    entry = ((labels_doc or {}).get("labels") or {}).get(c.get("id", ""))
+    return entry if isinstance(entry, dict) else {}
+
+
+def candidate_label(c: dict, labels_doc: dict | None) -> str:
+    """labels.json label, 없으면 candidates.json label."""
+    return str(label_entry(c, labels_doc).get("label") or c.get("label", "") or "")
+
+
+def is_private(c: dict, labels_doc: dict | None) -> bool:
+    """위치를 가려야 하는 후보: labels.json 에서 fp 가 아니거나(tp·hold·라벨 없음), 이미 마스킹된 후보."""
+    if c.get("masked") or ":masked-" in str(c.get("id", "")):
+        return True
+    location = c.get("location") or {}
+    if isinstance(location, dict) and location.get("file") == L5_MASK:
+        return True
+    return label_entry(c, labels_doc).get("label") != "fp"
+
+
+def label_detail(c: dict, labels_doc: dict | None) -> dict | None:
+    """후보 상세(Step 6)용 note·verified·labeler. 비공개 후보는 None (L5)."""
+    if is_private(c, labels_doc):
+        return None
+    e = label_entry(c, labels_doc)
+    return {k: e.get(k) for k in ("note", "verified", "labeler")} if e else None
+
+
+def fp_reason_help(labels_doc: dict | None) -> str:
+    """fp 사유 열 ⓘ: labels.json fp_reasons 의 코드 → 설명."""
+    reasons = (labels_doc or {}).get("fp_reasons") or {}
+    return "\n".join(f"- **{k}**: {v}" for k, v in reasons.items())
+
+
+def labels_note(labels_doc: dict | None) -> str:
+    """변종 후보 ⓘ: disclosure(L5) 문구 + 라벨러 한 줄 (labels.json 값 그대로)."""
+    if not labels_doc:
+        return f"labels.json 없음 · tp·hold·라벨 없음 후보의 위치는 {PRIVATE_TEXT}"
+    lines = []
+    if labels_doc.get("disclosure"):
+        lines.append(f"- 공개 기준: {labels_doc['disclosure']}")
+    labelers = labels_doc.get("labelers") or {}
+    if labelers:
+        lines.append("- 라벨러 " + " · ".join(f"{k}: {v}" for k, v in labelers.items()))
+    return "\n".join(lines)
 
 
 def _code_ref_text(ref: Any) -> str:
@@ -969,19 +1035,24 @@ def _code_ref_text(ref: Any) -> str:
     return f"{file}:{line}" if file and line else file
 
 
-def candidate_row(c: dict) -> dict[str, Any]:
-    """후보 하나 → 표 한 줄 (CANDIDATE_COLUMNS). 값이 없으면 빈 문자열."""
+def candidate_row(c: dict, labels_doc: dict | None = None) -> dict[str, Any]:
+    """후보 하나 → 표 한 줄 (CANDIDATE_COLUMNS). 값이 없으면 빈 문자열.
+
+    비공개 후보(is_private)는 서비스·메서드·Sink 를 PRIVATE_TEXT 로 (라벨·fp 사유·누락 Guard 는 보임).
+    """
     location = c.get("location") or {}
     review = c.get("review") or {}
     retro = c.get("retro") or {}
+    private = is_private(c, labels_doc)
     return {
-        "서비스": "",   # TODO 출처 미정 — M6 PR(현아 님) 때 확인
-        "메서드": location.get("method", "") if isinstance(location, dict) else "",
-        "Sink": _code_ref_text((c.get("matched") or {}).get("sink")),
+        "서비스": PRIVATE_TEXT if private else "",   # TODO 출처 미정 — M6 PR(현아 님) 때 확인
+        "메서드": PRIVATE_TEXT if private else (location.get("method", "") if isinstance(location, dict) else ""),
+        "Sink": PRIVATE_TEXT if private else _code_ref_text((c.get("matched") or {}).get("sink")),
         "누락 Guard": c.get("missing_guard", ""),
         "점수": c.get("score", ""),
         "검토": review.get("verdict", "") if isinstance(review, dict) else "",
-        "라벨": c.get("label", ""),
+        "라벨": candidate_label(c, labels_doc),
+        "fp 사유": str(label_entry(c, labels_doc).get("fp_reason") or ""),
         "회고": " · ".join(str(x) for x in (retro.get("later_cve"), retro.get("level")) if x)
         if isinstance(retro, dict) else "",
     }

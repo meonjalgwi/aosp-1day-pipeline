@@ -552,7 +552,7 @@ def test_patterns_source_card_has_no_line_basis(tmp_repo: Path) -> None:
 
 # ----------------------------------------------------------------- 변종 후보 · 절대 경로
 
-CANDIDATE_HEADERS = ["서비스", "메서드", "Sink", "누락 Guard", "점수", "검토", "라벨", "회고"]
+CANDIDATE_HEADERS = ["서비스", "메서드", "Sink", "누락 Guard", "점수", "검토", "라벨", "fp 사유", "회고"]
 HEADER_ONLY_TABLE = "| " + " | ".join(CANDIDATE_HEADERS) + " |\n|" + " --- |" * len(CANDIDATE_HEADERS)
 
 
@@ -601,11 +601,13 @@ def test_candidates_table_from_fake_file(tmp_repo: Path) -> None:
     at = _run("views/candidates.py", "CVE-2023-40105")
     assert not at.exception, [e.value for e in at.exception]
     assert SCAN_NOTE not in [c.value for c in at.caption]
-    assert "후보 2개" in [c.value for c in at.caption]
+    # labels.json 이 없으면 두 후보 모두 '라벨 없음' → 비공개 (L5)
+    assert "후보 2개 · 위치 비공개 (L5) 2개" in [c.value for c in at.caption]
     df = at.dataframe[0].value
     assert list(df.columns) == CANDIDATE_HEADERS and len(df) == 2
-    assert len(df.columns) == 8 and "도달성" not in df.columns and "상태" not in df.columns
-    assert list(df["메서드"]) == ["doX(int)", "doX(int)"] and list(df["점수"]) == [0.7, 0.4]
+    assert len(df.columns) == 9 and "도달성" not in df.columns and "상태" not in df.columns
+    assert list(df["메서드"]) == ["비공개 (L5)", "비공개 (L5)"] and list(df["점수"]) == [0.7, 0.4]
+    assert "services/X.java" not in df.to_csv()
     assert "public" not in df.columns
 
 
@@ -881,3 +883,58 @@ def test_reason_tables_put_count_second(tmp_repo: Path) -> None:
     at = _run("views/report.py", "CVE-2023-40105")
     tables = [d.value for d in at.dataframe if "사유" in d.value.columns]
     assert [list(t.columns) for t in tables] == [["사유", "기록 수", "설명", "메모"], ["사유", "기록 수", "설명"]]
+
+
+def test_candidates_page_labels_and_l5(tmp_repo: Path) -> None:
+    """가짜 후보 4개(fp·tp·hold·라벨 없음) + 가짜 labels.json: 비공개 후보 위치가 표에 안 나옴, ⓘ 에 공개 기준·라벨러."""
+    out = tmp_repo / "examples/output"
+    (out / "CVE-2023-40105").mkdir(parents=True)
+    ref = lambda name: {"file": f"svc/{name}.java", "start_line": 5, "method": f"{name}(int)"}
+    cands = [{"id": f"X:{n}", "cve_id": "CVE-2023-40105", "location": ref(n), "matched": {"sink": ref(n)},
+              "missing_guard": "PERMISSION", "score": 0.0, "label": "unreviewed"} for n in ("fp1", "tp1", "hold1", "none1")]
+    (out / "CVE-2023-40105/candidates.json").write_text(json.dumps({"candidates": cands}), encoding="utf-8")
+    (out / "labels.json").write_text(json.dumps({
+        "labelers": {"A": "가짜 1차", "B": "미정"}, "fp_reasons": {"FAKE_FP": "가짜 설명"}, "disclosure": "가짜 공개 기준",
+        "labels": {"X:fp1": {"label": "fp", "fp_reason": "FAKE_FP", "note": "n"},
+                   "X:tp1": {"label": "tp", "note": "비밀"}, "X:hold1": {"label": "hold", "note": "비밀"}}},
+        ensure_ascii=False), encoding="utf-8")
+    at = _run("views/candidates.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    cap = next(c for c in at.caption if c.value.startswith("후보 "))
+    assert cap.value == "후보 4개 · 위치 비공개 (L5) 3개"
+    assert cap.help == "- 공개 기준: 가짜 공개 기준\n- 라벨러 A: 가짜 1차 · B: 미정"
+    df = at.dataframe[0].value
+    assert list(df["라벨"]) == ["fp", "tp", "hold", "unreviewed"]
+    assert list(df["fp 사유"]) == ["FAKE_FP", "", "", ""]
+    assert list(df["메서드"]) == ["fp1(int)", "비공개 (L5)", "비공개 (L5)", "비공개 (L5)"]
+    shown = df.to_csv()
+    assert "tp1" not in shown and "hold1" not in shown and "none1" not in shown and "비밀" not in shown
+    assert len(at.button) == 1   # '다시 읽기' 뿐, 라벨 저장 버튼 없음
+
+
+def _guard_items(at: AppTest) -> list[str]:
+    return [m.value for m in at.markdown if m.value.startswith(":gray[mode · effect]")]
+
+
+def test_guard_mode_effect_real() -> None:
+    """실제 patterns: Guard 위치마다 mode · effect 한 줄 (값은 patterns 파일에서)."""
+    for cve in ("CVE-2023-40105", "CVE-2024-0037"):
+        locs = json.loads((ROOT / f"patterns/{cve}.json").read_text(encoding="utf-8"))["vuln_pattern"]["guard"]["locations"]
+        want = [":gray[mode · effect] " + " · ".join(l[k] for k in ("mode", "effect") if l.get(k)) for l in locs
+                if l.get("mode") or l.get("effect")]
+        assert _guard_items(_run("views/patterns.py", cve)) == want
+
+
+def test_guard_mode_effect_missing(tmp_repo: Path) -> None:
+    """mode·effect 가 없는 Guard 위치(가짜 패턴)는 줄을 생략, 한쪽만 있으면 그것만."""
+    (tmp_repo / "patterns").mkdir()
+    pattern = json.loads((ROOT / "patterns/CVE-2023-40105.json").read_text(encoding="utf-8"))
+    loc = pattern["vuln_pattern"]["guard"]["locations"][0]
+    loc.pop("mode", None)
+    loc.pop("effect", None)
+    second = dict(loc, effect="throws")
+    pattern["vuln_pattern"]["guard"]["locations"] = [loc, second]
+    (tmp_repo / "patterns/CVE-2023-40105.json").write_text(json.dumps(pattern), encoding="utf-8")
+    at = _run("views/patterns.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    assert _guard_items(at) == [":gray[mode · effect] throws"]

@@ -18,7 +18,7 @@ CARD_HEIGHT = 480   # 탭 안 카드 높이. 항목이 많으면 카드 안에�
 # 역할 → 카드에 표시할 키 (D-0 에서 확인한 실제 키만)
 ROLE_FIELDS: dict[str, tuple[str, ...]] = {
     "source": ("file", "method", "params"),
-    "guard": ("file", "method", "line", "api", "snippet", "via_helper"),
+    "guard": ("file", "method", "line", "api", "mode_effect", "snippet", "via_helper"),
     "sink": ("file", "method", "line", "call", "snippet", "reason"),
     "unsafe_api": ("file", "method", "line", "name", "argc", "snippet"),
     "safe_api": ("file", "method", "line", "name", "argc", "snippet"),
@@ -26,6 +26,8 @@ ROLE_FIELDS: dict[str, tuple[str, ...]] = {
     "target_api": ("file", "method", "line", "call", "snippet", "reason"),
 }
 CODE_FIELDS = {"snippet", "text"}   # 코드 상자로 보여 줄 키
+# Guard 사전 v0.2(#58) 의 동작 방식. 'caller · throws' 처럼 한 줄. 두 값이 다 없으면 줄 생략 (나연 님 리뷰)
+MODE_EFFECT = "mode_effect"
 
 # 변경 메서드 표에 쓰는 analysis.changes 키
 CHANGE_COLUMNS = ("id", "file", "class", "signature", "status", "pattern_type", "role", "formatting_only")
@@ -52,6 +54,11 @@ def _item(item: dict, fields: tuple[str, ...], index: int, total: int) -> None:
     if total > 1:
         st.caption(f"{index + 1} / {total}")
     for key in fields:
+        if key == MODE_EFFECT:
+            value = " · ".join(str(item[k]) for k in ("mode", "effect") if item.get(k))
+            if value:
+                st.markdown(f":gray[mode · effect] {value}")
+            continue
         value = item.get(key)
         if value in (None, "", []):
             continue
