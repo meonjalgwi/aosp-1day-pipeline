@@ -1117,7 +1117,7 @@ def _private_values(root: Path = ROOT) -> tuple[set[str], list[tuple[str, int]]]
     file 은 공개 후보와 같은 파일이면 'file:줄' 로만 본다 (같은 파일의 공개 fp 후보는 보여야 하므로).
     method·file 이름 하나만으로 된 값이 원래 패치 쪽 공개 파일(patterns/, validation_result, rules/, inventory)에
     글자 그대로 있으면 뺀다 (패치 메서드와 이름이 같은 경우 — 그 이름은 패치 정보로 이미 공개).
-    'file:줄' · snippet · note 는 항상 본다.
+    'file:줄' · snippet · note · 원본 후보 id 는 항상 본다 (마스킹된 값 "(비공개: L5)"·":masked-N" 은 빼고).
     돌려주는 값: (화면에 나오면 안 되는 문자열, 비공개 후보의 (CVE, 표 행 번호)).
     """
     public_patch = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in [
@@ -1142,6 +1142,9 @@ def _private_values(root: Path = ROOT) -> tuple[set[str], list[tuple[str, int]]]
                 privates.append(c)
                 rows.append((folder.name, i))
     for c in privates:
+        # 원본 후보 id (#84 나연 리뷰: 공개용 보고서에 남아 있었음). 이미 마스킹된 id(:masked-N)는 공개해도 되는 값이라 뺌
+        if c.get("id") and ":masked-" not in c["id"]:
+            secret.add(c["id"])
         for ref in (c["location"], (c.get("matched") or {}).get("sink") or {}):
             file, line = ref.get("file"), ref.get("start_line")
             if file and file != "(비공개: L5)":
@@ -1415,4 +1418,91 @@ def test_no_private_leak_with_label_agreement(tmp_repo: Path) -> None:
     _with_real_outputs(tmp_repo)
     doc = _copy_label_agreement(tmp_repo)
     assert doc.strip() in _screen_text(_run("views/report.py", "CVE-2023-40094"))
+    assert check_no_private_leak(tmp_repo)["leaked"] == 0
+
+
+# ----------------------------------------------------------------- 유출 검사가 원본 id 를 실제로 잡는지 (#84 나연 리뷰)
+
+OLD_REPORT_COMMIT = "0275ba7"   # #79 마스킹 전 후보로 만든 공개용 보고서가 들어 있던 커밋
+
+
+def test_leak_check_catches_original_ids_in_old_report(tmp_repo: Path) -> None:
+    """예전 공개용 보고서(원본 tp·hold id 가 남아 있음)와 그때 labels·candidates 로 돌리면 검사가 실패해야 한다.
+    값은 출력하지 않고 개수만 (L5)."""
+    _with_real_outputs(tmp_repo)
+    out = tmp_repo / "examples/output"
+    for path in ("examples/output/labels.json", "examples/output/candidates.json",
+                 "examples/output/CVE-2023-40094/candidates.json", "examples/output/CVE-2023-40109/candidates.json",
+                 "examples/output/report/report_public.json", "examples/output/report/report_public.md"):
+        res = subprocess.run(["git", "-C", str(ROOT), "show", f"{OLD_REPORT_COMMIT}:{path}"], capture_output=True)
+        if res.returncode != 0:
+            pytest.skip(f"{OLD_REPORT_COMMIT}:{path} 를 읽을 수 없음")
+        (tmp_repo / path).write_bytes(res.stdout)
+    labels = json.loads((out / "labels.json").read_text(encoding="utf-8"))["labels"]
+    original = [k for k, v in labels.items() if v.get("label") != "fp" and ":masked-" not in k]
+    assert original                                                     # 예전 데이터에는 원본 id 가 있음
+    report_text = "\n".join((out / "report" / n).read_text(encoding="utf-8")
+                            for n in ("report_public.json", "report_public.md"))
+    assert sum(i in report_text for i in original) == len(original)     # 예전 보고서에 원본 id 가 남아 있음
+    with pytest.raises(pytest.fail.Exception) as e:
+        check_no_private_leak(tmp_repo)
+    assert "비공개 값" in str(e.value) and not any(i in str(e.value) for i in original)   # 메시지에 값 없음
+
+
+LABEL_RESULT_PATH = "evaluation/candidate-labeling/result.json"
+
+
+def _copy_label_result(root: Path) -> dict:
+    ref = LABEL_AGREEMENT_REF[0]
+    res = subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:{LABEL_RESULT_PATH}"], capture_output=True)
+    if res.returncode != 0:
+        pytest.skip(f"{ref}:{LABEL_RESULT_PATH} 를 읽을 수 없음 (fetch 필요)")
+    (root / LABEL_RESULT_PATH).parent.mkdir(parents=True, exist_ok=True)
+    (root / LABEL_RESULT_PATH).write_bytes(res.stdout)
+    return json.loads(res.stdout)
+
+
+def test_label_agreement_result_table(tmp_repo: Path) -> None:
+    """result.json 이 있으면 숫자는 그 파일에서 표로, README 는 '문서 보기' 안에. κ 줄은 result.json 값 (#83)."""
+    _with_real_outputs(tmp_repo)
+    raw = _copy_label_result(tmp_repo)
+    doc = _copy_label_agreement(tmp_repo)
+    assert data.load_label_agreement_result(tmp_repo) == raw
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert not at.exception, [e.value for e in at.exception]
+    three, binary = raw["agreement"]["three_class"], raw["agreement"]["binary_positive_vs_fp"]
+    table = _frame_with(at, "3분류 (tp·hold·fp)").set_index("항목")
+    assert table.loc["독립 라벨 대상 수", "3분류 (tp·hold·fp)"] == str(raw["agreement"]["scope"])
+    assert table.loc["일치 수", "3분류 (tp·hold·fp)"] == str(three["exact_agreement"]["count"])
+    assert table.loc["Pₒ (관측 일치도)", "3분류 (tp·hold·fp)"] == str(three["exact_agreement"]["rate"])
+    assert table.loc["Pₑ (우연 일치도)", "3분류 (tp·hold·fp)"] == str(three["expected_agreement"])
+    assert table.loc["Cohen's κ", "3분류 (tp·hold·fp)"] == str(three["cohen_kappa"])
+    assert table.loc["Cohen's κ", "2분류 (tp·hold vs fp)"] == str(binary["cohen_kappa"])
+    counts = _frame_with(at, "total").set_index("구분")
+    for group, v in raw["counts"].items():
+        assert [counts.loc[group, k] for k in ("tp", "hold", "fp", "total")] == [v["tp"], v["hold"], v["fp"], v["total"]]
+    assert counts.loc["라벨러 B (독립 라벨 대상)", "hold"] == three["B_counts"]["hold"]
+    assert _kappa_line(at).endswith(f"κ {three['cohen_kappa']} (#83)")
+    assert [e.label for e in at.expander] == ["문서 보기 (evaluation/candidate-labeling/README.md)"]
+    assert doc.strip() in [m.value.strip() for m in at.markdown]
+    # aosp_revision 은 '<브랜치>@<해시>' 형식 → @ 뒤 해시로 스캔 기준과 비교
+    rev = raw["snapshot"]["aosp_revision"].rsplit("@", 1)[-1]
+    assert data.label_agreement_revision(raw) == rev
+    same = data.revision_warning(rev, data.load_scan_target(), "라벨 일치도 결과") is None
+    assert (not any("라벨 일치도 결과 aosp_revision" in c.value for c in at.caption)) is same
+
+
+def test_label_agreement_result_revision_warning(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)
+    raw = _copy_label_result(tmp_repo)
+    raw["snapshot"]["aosp_revision"] = "android99-fake@1234567"          # 가짜로 다르게
+    (tmp_repo / LABEL_RESULT_PATH).write_text(json.dumps(raw), encoding="utf-8")
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert any("라벨 일치도 결과 aosp_revision(1234567)" in c.value for c in at.caption)
+
+
+def test_no_private_leak_with_label_result(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)
+    _copy_label_result(tmp_repo)
+    _copy_label_agreement(tmp_repo)
     assert check_no_private_leak(tmp_repo)["leaked"] == 0

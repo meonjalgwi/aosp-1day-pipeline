@@ -1157,16 +1157,20 @@ def test_public_report_real_has_no_private_values() -> None:
     assert rep.status == "ok"
     labels = data.load_labels()["labels"]
     top = json.loads((ROOT / "examples/output/candidates.json").read_text(encoding="utf-8"))["candidates"]
+    mask = "(비공개: L5)"   # #79 마스킹 값: 원본이 아니므로 비교하지 않음
     secret = set()
     for c in top:
         if labels.get(c["id"], {}).get("label") == "fp":
             continue
-        secret.add(f"{c['file']}:{c['line']}")
-        for key in ("snippet",):
-            if c.get(key):
-                secret.add(c[key])
-        if labels.get(c["id"], {}).get("note"):
-            secret.add(labels[c["id"]]["note"])
+        if ":masked-" not in c["id"]:
+            secret.add(c["id"])                                    # 원본 후보 id (#84 나연 리뷰)
+        if c.get("file") and c["file"] != mask:
+            secret.add(f"{c['file']}:{c['line']}")
+        if c.get("snippet") and c["snippet"] != mask:
+            secret.add(c["snippet"])
+        note = labels.get(c["id"], {}).get("note")
+        if note and note != mask:
+            secret.add(note)
     text = "\n".join(b.decode("utf-8") for _, b in rep.files)
     leaked = sum(1 for s in secret if s in text)
     if leaked:

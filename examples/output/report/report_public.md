@@ -33,19 +33,19 @@
 
 ### 1. CVE-2023-40109 정탐(tp)
 
-- ID: `CVE-2023-40109:4de53ad0de43`
+- ID: `CVE-2023-40109:masked-2`
 - 규칙: CVE-2023-40109-api_usage (api_usage)
 - 위치: (비공개: L5)
-- 탐지 API: `readParcelableArray`
+- 탐지 API: `(비공개: L5)`
 - 누락으로 본 검사: 안전 API: readParcelableArray(2)
 - 도달성: 미측정
 
 ### 2. CVE-2023-40094 판단 보류(hold)
 
-- ID: `CVE-2023-40094:db336d75cea1`
+- ID: `CVE-2023-40094:masked-1`
 - 규칙: CVE-2023-40094-perm_guard (perm_guard)
 - 위치: (비공개: L5)
-- 탐지 API: `forAllDisplays`
+- 탐지 API: `(비공개: L5)`
 - 누락으로 본 검사: PERMISSION
 - 도달성: 미측정
 

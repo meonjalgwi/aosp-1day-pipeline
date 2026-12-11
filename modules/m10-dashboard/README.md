@@ -41,7 +41,9 @@
   aosp1day report-candidates --candidates examples/output/candidates.json --public --out-dir examples/output/report
   ```
 
-  (`--public` 이면 `reporting.write()` 가 `report_public.*` 이름으로 씀. 도달성 `--reach` 는 넣지 않음)
+  (`--public` 이면 `reporting.write()` 가 `report_public.*` 이름으로 씀)
+- #79 마스킹 후보(`examples/output/candidates.json`, tp·hold 는 `<CVE>:masked-N`)로 생성. 도달성은 아직 없어서 `--reach` 없이 만들었고,
+  #65 병합 뒤 `--reach` 로 다시 생성. 생성 뒤 `python scripts/mask_l5.py --check` 로 report json 까지 확인.
 - `report_public.json` 의 `summary.public` 이 `true` 일 때만 미리보기·다운로드에 보입니다. 아니면 "공개용 보고서 아님 (L5)".
   `report_public.*` 이 없으면 `report.md`·`report.json` 을 같은 기준으로 찾습니다.
 - 보고서 미리보기: 캡션 "M9 공개용 보고서 · 대표 N건 전체 · report_public.md (선택한 CVE 와 무관)"(N = report json 의 rules 수), 본문은 칸 안에서만 스크롤.
@@ -57,11 +59,12 @@
 | 회고 검증 | `evaluation/retro/result.json` (#81) | 규칙 시점 revision · LLM 사용 · 이후 공지 수와 상태별 수 · 규칙별 후보 수 · 일치 수 + matches 표 |
 | 도달성 | `evaluation/reach/result.json` (#65) | status 분포 · fp/tp·hold 분석·제외 수 · 제외 사유별 수 · measured_at · aosp_revision |
 | grep 비교 | `evaluation/baseline/result.json` (#71) | grep·스캔·도달성 뒤 수 · tp/hold/fp · metrics(설명은 ⓘ) · 검토량 감소율 · 규칙별 표 |
-| 라벨 일치도 | `evaluation/candidate-labeling/README.md` (#83) | 문서를 그대로 markdown 으로 표시 (숫자를 따로 뽑지 않음). ⓘ: 후보 식별자·위치는 문서에 없음 (L5), Precision 범위(53건)가 evaluation.json(35건)과 다름 |
+| 라벨 일치도 | `evaluation/candidate-labeling/result.json` · `README.md` (#83) | 숫자(독립 라벨 대상 수·일치 수·Pₒ·Pₑ·κ, 3분류/2분류, counts)는 result.json 에서 표로, README 는 아래 "문서 보기". result.json 없이 README 만 있으면 문서를 그대로 표시. ⓘ: 후보 식별자·위치는 문서에 없음 (L5), Precision 범위(53건)가 evaluation.json(35건)과 다름 |
 
 - #81·#65·#71·#83 결과는 아직 main 에 없습니다. 각 탭은 "… 결과 없음 (#NN 병합 후 연결)" 을 보여 주고, **병합되면 코드 수정 없이 표시**됩니다 (저장소 루트의 위 경로를 읽음).
 - 각 탭 첫 줄에 출처 파일과 PR 번호(ⓘ). aosp_revision 이 있는 파일(도달성·grep 비교)은 스캔 기준과 다르면 경고 한 줄.
-- 주 지표 줄의 κ: evaluation.json 에 값이 있으면 그 값, 없으면 #83 문서가 있을 때 "κ: 라벨 일치도 탭 (#83)", 없을 때 "κ – (#83)".
+- 주 지표 줄의 κ: evaluation.json 에 값이 있으면 그 값 → 없으면 #83 result.json 의 3분류 κ "(#83)" → README 만 있으면 "κ: 라벨 일치도 탭 (#83)" → 둘 다 없으면 "κ – (#83)".
+- result.json 의 `snapshot.aosp_revision`(`android17-qpr2-release@008444ab`)은 @ 뒤 해시로 스캔 기준과 비교.
 
 ## Android 17 반영 표시 (#80)
 

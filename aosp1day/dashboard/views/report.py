@@ -79,20 +79,37 @@ def _evaluation(ev: dict) -> None:
 
 
 def _kappa_text(kappa) -> str:
-    """주 지표 줄의 κ: evaluation.json 값이 있으면 그 값, 없으면 #83 문서가 있을 때 탭 안내, 그것도 없으면 '– (#83)'."""
+    """주 지표 줄의 κ: evaluation.json 값 → #83 result.json 의 3분류 κ → README 만 있으면 탭 안내 → '– (#83)'."""
     if kappa is not None:
         return f" {kappa}"
+    k83 = data.label_agreement_kappa(ui.label_agreement_result())
+    if k83 is not None:
+        return f" {k83} (#83)"
     return ": 라벨 일치도 탭 (#83)" if ui.label_agreement() is not None else " – (#83)"
 
 
 def _label_agreement_tab() -> None:
     """#83 문서를 그대로 markdown 으로 (숫자를 따로 뽑아 표로 만들지 않음). 넘치면 이 탭 안에서만 스크롤."""
+    result = ui.label_agreement_result()
     doc = ui.label_agreement()
-    if doc is None:
+    if result is None and doc is None:
         ui.empty_state(data.LABEL_AGREEMENT_NONE)
         return
-    st.caption(f":material/description: {data.LABEL_AGREEMENT_FILE.as_posix()} · #83", help=data.LABEL_AGREEMENT_HELP)
-    st.markdown(doc)
+    if result is not None:   # 숫자는 result.json 에서
+        snap = result.get("snapshot") or {}
+        st.caption(f":material/description: {data.LABEL_AGREEMENT_RESULT.as_posix()} · #83",
+                   help=data.LABEL_AGREEMENT_HELP + "\n- snapshot: " + " · ".join(f"{k} {v}" for k, v in snap.items()))
+        _revision_check(data.label_agreement_revision(result), "라벨 일치도 결과")
+        _table(data.label_agreement_rows(result))
+        st.caption("counts")
+        _table(data.label_count_rows(result))
+    if doc is not None:
+        if result is None:
+            st.caption(f":material/description: {data.LABEL_AGREEMENT_FILE.as_posix()} · #83", help=data.LABEL_AGREEMENT_HELP)
+            st.markdown(doc)
+        else:
+            with st.expander(f"문서 보기 ({data.LABEL_AGREEMENT_FILE.as_posix()})"):
+                st.markdown(doc)
 
 
 def _source_line(name: str, extra: str = "", help_extra: str = "") -> None:

@@ -1049,6 +1049,52 @@ LABEL_AGREEMENT_HELP = ("- 후보 식별자·위치는 문서에 없음 (L5)\n"
                         "- Precision 범위(53건)가 evaluation.json(35건)과 다름")
 
 
+LABEL_AGREEMENT_RESULT = EVAL_RESULTS_DIR / "candidate-labeling" / "result.json"   # #83 집계 (숫자는 여기서)
+
+
+def load_label_agreement_result(root: Path | None = None) -> dict | None:
+    """#83 독립 라벨 일치도 집계 (evaluation/candidate-labeling/result.json). 없으면 None."""
+    value = _read_json(_root(root) / LABEL_AGREEMENT_RESULT)
+    return value if isinstance(value, dict) else None
+
+
+def label_agreement_kappa(result: dict | None):
+    """3분류(tp·hold·fp) Cohen's κ (agreement.three_class.cohen_kappa). 없으면 None."""
+    return (((result or {}).get("agreement") or {}).get("three_class") or {}).get("cohen_kappa")
+
+
+def label_agreement_revision(result: dict | None) -> str:
+    """snapshot.aosp_revision ('android17-qpr2-release@008444ab') 의 @ 뒤 해시. 없으면 ''."""
+    rev = str(((result or {}).get("snapshot") or {}).get("aosp_revision", "") or "")
+    return rev.rsplit("@", 1)[-1] if rev else ""
+
+
+def label_agreement_rows(result: dict) -> list[dict]:
+    """일치도 표: 항목 × 3분류(tp·hold·fp) / 2분류(tp·hold vs fp). 값은 파일 그대로."""
+    ag = result.get("agreement") or {}
+    cols = (("3분류 (tp·hold·fp)", ag.get("three_class") or {}), ("2분류 (tp·hold vs fp)", ag.get("binary_positive_vs_fp") or {}))
+    rows = [{"항목": "독립 라벨 대상 수", **{name: _v(ag.get("scope")) for name, _ in cols}}]
+    for label, get in (("일치 수", lambda c: (c.get("exact_agreement") or {}).get("count")),
+                       ("Pₒ (관측 일치도)", lambda c: (c.get("exact_agreement") or {}).get("rate")),
+                       ("Pₑ (우연 일치도)", lambda c: c.get("expected_agreement")),
+                       ("Cohen's κ", lambda c: c.get("cohen_kappa"))):
+        rows.append({"항목": label, **{name: _v(get(c)) for name, c in cols}})
+    return rows
+
+
+def label_count_rows(result: dict) -> list[dict]:
+    """counts: 구분별 tp·hold·fp·total, 그리고 독립 라벨 대상의 라벨러 A·B 3분류 수. 값은 파일 그대로."""
+    rows = [{"구분": k, **{x: v.get(x) for x in ("tp", "hold", "fp", "total")}}
+            for k, v in (result.get("counts") or {}).items() if isinstance(v, dict)]
+    three = (result.get("agreement") or {}).get("three_class") or {}
+    for who in ("A", "B"):
+        c = three.get(f"{who}_counts")
+        if isinstance(c, dict):
+            rows.append({"구분": f"라벨러 {who} (독립 라벨 대상)", **{x: c.get(x) for x in ("tp", "hold", "fp")},
+                         "total": None})
+    return rows
+
+
 def load_label_agreement(root: Path | None = None) -> str | None:
     """#83 독립 라벨 일치도 문서 (evaluation/candidate-labeling/README.md) 원문. 숫자를 따로 뽑지 않는다."""
     return _read_text(_root(root) / LABEL_AGREEMENT_FILE)

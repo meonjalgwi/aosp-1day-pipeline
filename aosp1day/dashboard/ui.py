@@ -88,6 +88,11 @@ def eval_result() -> dict | None:
 
 
 @st.cache_data(show_spinner=False)
+def label_agreement_result() -> dict | None:
+    return data.load_label_agreement_result()
+
+
+@st.cache_data(show_spinner=False)
 def label_agreement() -> str | None:
     return data.load_label_agreement()
 
