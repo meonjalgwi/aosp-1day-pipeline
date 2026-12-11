@@ -208,9 +208,9 @@ tests/           # pytest
 
 | 이름 | GitHub | 역할 |
 |---|---|---|
-| 조서진 | [@seojinn0713](https://github.com/seojinn0713) | A · CVE 데이터·전·후 소스, 웹 대시보드 |
-| 김나연 | [@zv9uvr](https://github.com/zv9uvr) | B · 패치 분석·도달성·우선순위·보고서·평가, 동적 확인 |
-| 김현아 | [@gusdkcjs4](https://github.com/gusdkcjs4) | C · 규칙 템플릿·차분 검증, 독립 라벨, 리뷰 (팀장) |
+| 조서진 | [@seojinn0713](https://github.com/seojinn0713) | A · CVE 데이터·전·후 소스(M1), 스캔 대상 고정, 웹 대시보드(M10) |
+| 김나연 | [@zv9uvr](https://github.com/zv9uvr) | B · 설계, 패치 분석(M2), 규칙 보완(M5), 스캔(M6), 도달성(M3), 우선순위(M7), 보고서(M9), 평가(M11: hold-out 1·2, grep 비교, 회고 검증), AVD 동적 확인(M8), 실행 가이드, 공개용 마스킹 |
+| 김현아 | [@gusdkcjs4](https://github.com/gusdkcjs4) | C · 규칙 템플릿·차분 검증기 초안(M5), 독립 라벨 일치도(M11), 리뷰 (팀장) |
 
 | 기간 | 내용 |
 |---|---|
