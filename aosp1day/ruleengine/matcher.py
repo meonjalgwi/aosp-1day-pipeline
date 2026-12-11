@@ -295,6 +295,11 @@ def _match_perm_guard(
         ):
             continue
         guarded = any(
+            # @EnforcePermission 어노테이션이 생성하는 검사 (예: injectInputEventToInputFilter_enforcePermission()).
+            # 메서드 전체에 대한 검사라 인자 비교 없이 인정한다.
+            earlier.name == f"{method.name}_enforcePermission"
+            for earlier in calls[:index]
+        ) or any(
             (
                 earlier.name in guard_names
                 or (
