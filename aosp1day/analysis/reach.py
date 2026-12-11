@@ -531,6 +531,9 @@ _ALLOW = re.compile(r"==\s*(?:\w+\.)*PERMISSION_GRANTED|!=\s*(?:\w+\.)*PERMISSIO
 
 def _direction(cond: str, name: str) -> str:
     """조건식에서 검사 호출이 든 부분이 '거부일 때 참'(deny)인지 '허용일 때 참'(allow)인지. 모르면 ""."""
+    if re.search(r"!\s*\(", cond) and re.search(r"&&|\|\|", cond):
+        # !( … && … ) / !( … || … ) 처럼 부정 괄호와 논리 연산이 섞이면 나눠 볼 수 없어 방향 불명 (#65 6차 리뷰)
+        return ""
     parts = [x for x in re.split(r"&&|\|\|", cond) if re.search(rf"\b{re.escape(name)}\s*\(", x)]
     if len(parts) != 1:
         return ""
@@ -566,14 +569,22 @@ def _assigned_aliases(m: Method, c, line: int) -> set[str]:
     names = {mm.group(1)}
     for i in range(c.line + 1, line):
         t = src[i - first] if 0 <= i - first < len(src) else ""
-        a = re.match(r"\s*(?:final\s+)?(?:[\w.<>\[\]]+\s+)?([A-Za-z_]\w*)\s*=(?!=)\s*([^;]*);", t)
-        if not a:
-            continue
-        if a.group(2).strip() in names:
-            names.add(a.group(1))
-        else:
-            names.discard(a.group(1))                # 다른 값으로 재대입하면 정제 결과가 아님 (#65 5차 리뷰)
+        a = re.match(r"\s*(?:final\s+)?(?:[\w.<>\[\]]+\s+)?([A-Za-z_]\w*)\s*=(?!=)\s*([A-Za-z_]\w*)\s*;\s*$", t)
+        alias = a.group(1) if a and a.group(2) in names else None
+        # 줄 어디서든 대입·복합 대입·증감이 보이면 정제 결과로 보지 않음 (if 안 대입, 여러 줄 대입, +=, ++ 등, #65 6차 리뷰)
+        for n in list(names):
+            if n != alias and _modified(n, t):
+                names.discard(n)
+        if alias:
+            names.add(alias)
     return names
+
+
+def _modified(name: str, text: str) -> bool:
+    """text 에서 name 에 대입(=, +=, <<= 등)하거나 증감(++, --)하는지. 비교(==)는 제외."""
+    n = re.escape(name)
+    return bool(re.search(rf"(?<![\w.])\b{n}\s*(?:[-+*/%&|^]|<<|>>>?)?=(?!=)", text)
+                or re.search(rf"(?:\+\+|--)\s*{n}\b|(?<![\w.])\b{n}\s*(?:\+\+|--)", text))
 
 
 def _idents(args: list[str]) -> set[str]:
