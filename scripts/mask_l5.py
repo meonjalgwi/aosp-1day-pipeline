@@ -3,7 +3,7 @@
 
     python scripts/mask_l5.py                 # examples/output 를 제자리에서 마스킹
     python scripts/mask_l5.py --check         # 마스킹이 안 된 후보가 있으면 실패 (커밋 전 확인용)
-                                              # evaluation/**/result.json 이 집계만 담는지도 확인
+                                              # evaluation/** JSON 에 후보가 없고 result.json 이 집계만인지도 확인
 
 - 판정은 labels.json 을 따른다. fp 로 확인된 후보만 위치를 남긴다 (reporting --public 과 같은 기준).
 - 원본 ID 는 `<CVE>:masked-<n>` 으로 바꾸고 labels.json 의 키도 같이 바꾼다. 원본 대응표는 저장소 밖에 둔다
@@ -34,6 +34,25 @@ def scrub(o):
     return o
 
 
+def leaked_keys(o, prefix: str = "") -> list[str]:
+    """마스킹돼야 할 위치 값(LOCATION_KEYS)이 원문으로 남은 경로 목록. 마스킹 값은 MASK·None·빈 목록 (#79 리뷰)."""
+    out = []
+    if isinstance(o, dict):
+        for k, v in o.items():
+            path = f"{prefix}.{k}" if prefix else k
+            if k in LOCATION_KEYS:
+                if isinstance(v, dict):
+                    out += leaked_keys(v, path)
+                elif v not in (MASK, None, []):
+                    out.append(path)
+            else:
+                out += leaked_keys(v, path)
+    elif isinstance(o, list):
+        for i, x in enumerate(o):
+            out += leaked_keys(x, f"{prefix}[{i}]")
+    return out
+
+
 def sensitive_ids(labels: dict) -> set[str]:
     return {k for k, v in labels.items() if v.get("label") != "fp"}
 
@@ -61,9 +80,14 @@ def _write_like(path: Path, obj, original: bytes) -> None:
 
 
 def result_violations(eval_dir: Path) -> list[str]:
-    """evaluation/**/result.json 은 집계만 담아야 한다 (L5). 후보별 행·후보 객체·위치 값이 있으면 위반."""
+    """evaluation/** 의 커밋 대상 JSON 확인 (L5, #79 리뷰).
+
+    - 모든 JSON: 마스킹 안 된 후보 객체(id·cve_id 가 있는 dict)나 후보별 rows 가 있으면 위반
+    - result.json: 집계만 담아야 하므로 위치 값(file·call_path·snippet)도 위반
+      (patterns·sources 의 패치 위치는 공개 패치 정보라 검사하지 않음)
+    """
     bad = []
-    for f in sorted(eval_dir.glob("**/result.json")):
+    for f in sorted(eval_dir.glob("**/*.json")):
         try:
             doc = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -71,9 +95,11 @@ def result_violations(eval_dir: Path) -> list[str]:
         rel = f.relative_to(ROOT) if f.is_relative_to(ROOT) else f
         if isinstance(doc, dict) and isinstance(doc.get("rows"), list) and doc["rows"]:
             bad.append(f"{rel}: 후보별 rows {len(doc['rows'])}건 (output/ 로 옮기기)")
-        for c in walk_candidates(doc):
-            if ":masked-" not in str(c.get("id", "")):
-                bad.append(f"{rel}: 후보 {c['id']}")
+        n = sum(1 for c in walk_candidates(doc) if ":masked-" not in str(c.get("id", "")))
+        if n:
+            bad.append(f"{rel}: 마스킹 안 된 후보 {n}건")
+        if f.name != "result.json":
+            continue
         stack = [doc]
         while stack:
             o = stack.pop()
@@ -111,17 +137,25 @@ def main(argv=None) -> int:
         for f in files:
             for c in walk_candidates(json.loads(f.read_text(encoding="utf-8"))):
                 lab = labels.get(c["id"], {}).get("label")
-                loc = c.get("file") or (c.get("location") or {}).get("file")
-                if lab != "fp" and loc and loc != MASK:
-                    bad.append(f"{f.relative_to(ROOT)}: {c['id']} ({lab or '미검토'})")
+                if lab == "fp":
+                    continue
+                rel = f.relative_to(ROOT) if f.is_relative_to(ROOT) else f
+                if ":masked-" not in c["id"]:
+                    bad.append(f"{rel}: {c['id']} ({lab or '미검토'}) 원본 ID")
+                # LOCATION_KEYS 전체를 재귀로 확인 (file 만 지우고 method·snippet·call_path 등이 남는 부분 마스킹 방지)
+                for k in leaked_keys(c):
+                    bad.append(f"{rel}: {c['id']} ({lab or '미검토'}) {k}")
         for k, v in labels.items():
-            if v.get("label") != "fp" and (v.get("legacy_id") or "").count("/"):
-                bad.append(f"labels.json: {k} legacy_id")
+            if v.get("label") != "fp":
+                if ":masked-" not in k:
+                    bad.append(f"labels.json: {k} 원본 ID")
+                for p in leaked_keys(v):
+                    bad.append(f"labels.json: {k} {p}")
         bad += result_violations(Path(a.eval_dir))
         if bad:
             print("[mask_l5] L5 위반 (마스킹 안 된 비공개 후보·집계가 아닌 결과 파일):", *bad, sep="\n  ", file=sys.stderr)
             return 1
-        print(f"[mask_l5] 확인: 비공개 후보 위치 노출 없음 ({len(files)}개 파일), evaluation/**/result.json 은 집계만")
+        print(f"[mask_l5] 확인: 비공개 후보 위치 노출 없음 ({len(files)}개 파일), evaluation/** 에 후보 없음·result.json 은 집계만")
         return 0
 
     if not secret:
