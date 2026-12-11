@@ -19,7 +19,7 @@ python -m aosp1day -h                  # 동작 확인
 
 ## 1. 새 CVE 고르기
 
-조건: **frameworks/base 의 Java/Kotlin 코드를 고친 패치**여야 합니다.
+조건: **frameworks/base 의 Java 코드를 고친 패치**여야 합니다 (Kotlin 은 지원하지 않음).
 
 1. 보안 공지(https://source.android.com/docs/security/bulletin)에서 Framework·System 항목의 AOSP 링크를 엽니다.
 2. 링크가 `platform/frameworks/base/+/<커밋>` 이면 그 커밋 해시를 씁니다.

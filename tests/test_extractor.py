@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+pytest.importorskip("tree_sitter_java")  # analysis 선택 의존성 (pip install -e ".[analysis]")
+
 from aosp1day.analysis import Extractor
 
 ROOT = Path(__file__).resolve().parents[1]

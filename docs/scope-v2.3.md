@@ -1,6 +1,7 @@
 # 범위 확장 v2.3 — 지원 대상에 해당하는 AOSP 공개 보안 패치로
 
 > 2026-11-23 · 김나연 · **팀 리뷰 후 확정** (이 문서는 제안)
+> **구현 상태 (2026-12-11):** 이 문서는 11/23 제안입니다. 실제 구현은 `frameworks/base` 의 Java, 템플릿 규칙(T1)까지이며 Kotlin(P1)·T2 LLM 규칙 합성·T3 는 일정상 구현하지 않았습니다. 현재 범위는 [README](../README.md)·[feature-spec.md](feature-spec.md) 를 따릅니다.
 > 관련: [design.md](design.md) · [walkthrough-cve-2023-40105.md](walkthrough-cve-2023-40105.md) (표본 측정 근거) · [llm-verification.md](llm-verification.md)
 
 ## 0. 결정과 이유
