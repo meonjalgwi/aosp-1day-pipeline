@@ -125,7 +125,8 @@ def main(argv=None) -> int:
     lab_path = d / "labels.json"
     labels_doc = json.loads(lab_path.read_text(encoding="utf-8"))
     labels = labels_doc["labels"]
-    files = sorted(d.glob("candidates.json")) + sorted(d.glob("CVE-*/candidates.json"))
+    files = (sorted(d.glob("candidates.json")) + sorted(d.glob("CVE-*/candidates.json"))
+             + sorted(d.glob("report/*.json")))                     # 공개용 보고서도 후보를 담음 (#84)
 
     # 미검토 후보도 공개하지 않는다: 후보 파일에 있는데 라벨이 없으면 민감으로 본다
     all_ids = {c["id"] for f in files for c in walk_candidates(json.loads(f.read_text(encoding="utf-8")))}
