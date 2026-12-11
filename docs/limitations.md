@@ -35,6 +35,14 @@
 4. **발표:** "N 건을 신고했다" 와 마스킹된 패턴 설명만 공개. 공개 시점은 패치 공개 이후로 한다.
 5. **멘토 공유:** 신고 전 멘토에게 알리고 학교·교육 과정의 규정이 있으면 따른다.
 
+### 저장소에 커밋하는 결과 파일 (2026-12-09 추가)
+
+- 커밋하는 후보 파일(`examples/output/**/candidates.json`, `labels.json`)은 `python scripts/mask_l5.py` 로 fp 가 아닌 후보(tp·hold·미검토)의 위치·코드·원본 ID 를 지운 뒤 올린다. 커밋 전 `python scripts/mask_l5.py --check`.
+- 평가 결과 파일(`evaluation/**/result.json`)은 상태별 건수 등 **집계만** 커밋한다. 후보별 행·호출 경로는 `output/` (커밋 안 함)에 둔다.
+- 원본 ID 대응표(`output/l5_id_map.json`)와 원본 결과는 팀 비공개 보관소에만 둔다. 로컬에서는 `output/private/` (커밋 안 됨)에 두고, 도달성 재측정 등 tp·hold 가 필요한 측정에는 이 원본을 쓴다 (run-guide 5절).
+- `mask_l5.py --check` 는 후보 파일과 함께 `evaluation/**/result.json` 이 집계만 담는지(후보별 rows·후보 객체·위치 값 없음)도 확인한다.
+- 한계: 도구·규칙·고정 revision 이 공개되어 있으면 누구나 같은 스캔을 다시 돌려 후보 목록을 얻을 수 있다. 파일 마스킹은 "결과를 저장소에 직접 남기지 않는" 조치이고, 실제 보호는 저장소 공개 범위와 신고 일정으로 한다.
+
 ## 참고
 
 - [1] Android Authority, "Google will now only release Android source code twice a year," 2026-01-06. https://androidauthority.com/aosp-source-code-schedule-3630018/

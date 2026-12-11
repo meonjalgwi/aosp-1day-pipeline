@@ -67,6 +67,7 @@
 
 - 스캔 대상: GitHub 미러 `android16-release` @ `99b01a65cc4c` (팀 고정 revision `android17-qpr2-release` 는 미러에 없어 클라우드에서 받을 수 없음. 데스크톱에서 같은 규칙으로 다시 돌릴 수 있음)
 - 후보 41건: CVE-2025-26452 31, CVE-2025-48546 9, CVE-2025-48537 1, 나머지 6개 규칙 0
+  - 후보별 위치는 건별 검토 전이라 저장소에 두지 않습니다 (L5, #79). `eval_holdout.py --scan-root` 를 실행하면 `output/holdout/candidates.json` (커밋 안 함)에 생기고, 집계는 `evaluation.json` 의 `scan` 에 있습니다.
 - 이 중 2건은 **원래 수정 위치** (스냅샷이 패치보다 오래돼 아직 고쳐지지 않은 상태): CVE-2025-48546 `SafeActivityOptions.checkPermissions`, CVE-2025-48537 `ZenModeConditions.evaluateRule`. 변종이 아니므로 정밀도 계산에서 뺀다.
 - 규칙 수준 오탐:
   - CVE-2025-26452 (31건): 대상 API `ParcelFileDescriptor.open` 은 맞지만, 앞에 와야 할 검사(frro 경로·오프셋)가 이 패치에만 해당해서 시스템 내부 파일 열기가 전부 잡힘
