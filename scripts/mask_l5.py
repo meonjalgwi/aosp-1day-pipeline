@@ -3,6 +3,7 @@
 
     python scripts/mask_l5.py                 # examples/output 를 제자리에서 마스킹
     python scripts/mask_l5.py --check         # 마스킹이 안 된 후보가 있으면 실패 (커밋 전 확인용)
+                                              # evaluation/**/result.json 이 집계만 담는지도 확인
 
 - 판정은 labels.json 을 따른다. fp 로 확인된 후보만 위치를 남긴다 (reporting --public 과 같은 기준).
 - 원본 ID 는 `<CVE>:masked-<n>` 으로 바꾸고 labels.json 의 키도 같이 바꾼다. 원본 대응표는 저장소 밖에 둔다
@@ -59,11 +60,39 @@ def _write_like(path: Path, obj, original: bytes) -> None:
     path.write_bytes(text.encode("utf-8"))
 
 
+def result_violations(eval_dir: Path) -> list[str]:
+    """evaluation/**/result.json 은 집계만 담아야 한다 (L5). 후보별 행·후보 객체·위치 값이 있으면 위반."""
+    bad = []
+    for f in sorted(eval_dir.glob("**/result.json")):
+        try:
+            doc = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        rel = f.relative_to(ROOT) if f.is_relative_to(ROOT) else f
+        if isinstance(doc, dict) and isinstance(doc.get("rows"), list) and doc["rows"]:
+            bad.append(f"{rel}: 후보별 rows {len(doc['rows'])}건 (output/ 로 옮기기)")
+        for c in walk_candidates(doc):
+            if ":masked-" not in str(c.get("id", "")):
+                bad.append(f"{rel}: 후보 {c['id']}")
+        stack = [doc]
+        while stack:
+            o = stack.pop()
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    if k in ("file", "call_path", "snippet") and v and v != MASK:
+                        bad.append(f"{rel}: 위치 값 '{k}'")
+                    stack.append(v)
+            elif isinstance(o, list):
+                stack.extend(o)
+    return sorted(set(bad))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", default=str(ROOT / "examples/output"))
     ap.add_argument("--map", default=str(ROOT / "output/l5_id_map.json"))
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--eval-dir", default=str(ROOT / "evaluation"), help="--check 때 result.json 을 확인할 폴더")
     a = ap.parse_args(argv)
 
     d = Path(a.dir)
@@ -88,10 +117,11 @@ def main(argv=None) -> int:
         for k, v in labels.items():
             if v.get("label") != "fp" and (v.get("legacy_id") or "").count("/"):
                 bad.append(f"labels.json: {k} legacy_id")
+        bad += result_violations(Path(a.eval_dir))
         if bad:
-            print("[mask_l5] 마스킹 안 된 비공개 후보:", *bad, sep="\n  ", file=sys.stderr)
+            print("[mask_l5] L5 위반 (마스킹 안 된 비공개 후보·집계가 아닌 결과 파일):", *bad, sep="\n  ", file=sys.stderr)
             return 1
-        print(f"[mask_l5] 확인: 비공개 후보 위치 노출 없음 ({len(files)}개 파일)")
+        print(f"[mask_l5] 확인: 비공개 후보 위치 노출 없음 ({len(files)}개 파일), evaluation/**/result.json 은 집계만")
         return 0
 
     if not secret:
