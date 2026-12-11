@@ -5,7 +5,7 @@
 sources/README.md 와 같은 구조로 저장한다. 이후 extract → validate-rule → scan-rules 로 이어진다.
 
     python scripts/add_cve.py CVE-2024-0053 --commit 74b03835a7fa --repo aosp/frameworks/base \
-        --bulletin https://source.android.com/docs/security/bulletin/2024-02-01
+        --bulletin https://source.android.com/docs/security/bulletin/2024-03-01
 
 - 커밋이 로컬에 없으면 `git fetch origin <commit>` 을 먼저 시도한다 (blob:none 클론도 동작).
 - 기본으로 .java/.kt/.aidl 파일만 넣는다 (--all-files 로 전체).
@@ -64,9 +64,11 @@ def main(argv: list[str] | None = None) -> int:
 
     commit = ensure_commit(repo, a.commit)
     parent = ensure_commit(repo, a.parent) if a.parent else git(repo, "rev-parse", f"{commit}^").strip()
-    changed = [l.split("\t", 1)[1] for l in git(repo, "diff", "--name-status", parent, commit).splitlines()
-               if l and l[0] in "MR" and "\t" in l]
-    changed = [p.split("\t")[-1] for p in changed]
+    status = [l.split("\t") for l in git(repo, "diff", "--name-status", parent, commit).splitlines() if "\t" in l]
+    changed = [x[-1] for x in status if x[0][0] in "MR"]
+    # 추가(A)·삭제(D) 파일은 패치 전/후 한쪽 원본이 없어 넣지 않는다. 조용히 빠지지 않게 이유와 함께 남김 (#77 리뷰)
+    one_sided = {x[-1]: ("추가된 파일 (패치 전 원본 없음)" if x[0][0] == "A" else "삭제된 파일 (패치 후 원본 없음)")
+                 for x in status if x[0][0] in "AD"}
     files = a.files or [p for p in changed if a.all_files or p.endswith(CODE_EXT)]
     if not files:
         print(f"[add_cve] 넣을 코드 파일이 없습니다 (변경 파일: {changed})", file=sys.stderr)
@@ -94,10 +96,14 @@ def main(argv: list[str] | None = None) -> int:
         "bulletin": a.bulletin, "bug_ids_in_commit": bugs, "changed_files": entries,
         "hash_basis": "Git 에 저장된 원본 바이트의 SHA-256", "diff": "patch.diff",
         "fetched_from": str(repo), "fetched_at": date.today().isoformat(), "fetched_by": "scripts/add_cve.py",
-        "skipped_files": [p for p in changed if p not in files],
+        "skipped_files": [{"path": p, "reason": "코드 파일 아님 (--all-files 로 포함)" if not p.endswith(CODE_EXT)
+                           else "--files 로 고르지 않음"} for p in changed if p not in files]
+                         + [{"path": p, "reason": r} for p, r in one_sided.items()],
     }
     (out / "source.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"[add_cve] {a.cve}: {len(files)}개 파일 -> {out}")
+    for p, r in one_sided.items():
+        print(f"  주의: {p} - {r}. 새 헬퍼 파일에 수정이 들어갔다면 규칙이 그 부분을 보지 못합니다", file=sys.stderr)
     print(f"  다음: python -m aosp1day extract {a.cve}")
     return 0
 

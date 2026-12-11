@@ -30,12 +30,14 @@ python -m aosp1day -h                  # 동작 확인
 |---|---|---|---|
 | CVE-2024-0038 | `3e88d987235f` | PASS | 8 |
 | CVE-2024-31319 | `3cc021bf608f` | PASS | 1 |
-| CVE-2024-31324 | `f16cc1135b41` | PASS (다른 위치 3) | 5 |
+| CVE-2024-31324 | `f16cc1135b41` | #78 이후 `OTHER` (지원 밖, 3절에서 멈춤) | - |
 | CVE-2024-40676 | `e8a53246607b` | PASS (다른 위치 2) | 2 |
 | CVE-2024-0046 | `d68cab5ac1aa` | PASS (다른 위치 1) | 0 |
 | CVE-2024-31310 | `74afbb05ca08` | PASS | 0 |
 | CVE-2024-31331 | `c8694bbccfb9` | PASS | 0 |
 | CVE-2024-34738 | `21d764807b3d` | PASS 이지만 다른 위치 96 → **규칙이 너무 넓음, 쓰지 않음** | - |
+
+- CVE-2024-31324 는 처음에 PASS·후보 5건이었지만, #78 에서 주석 안 인자를 세던 문제를 고친 뒤 `OTHER` 로 분류됩니다.
 
 ## 2. 패치 원본 넣기
 
@@ -45,6 +47,7 @@ python scripts/add_cve.py CVE-2024-0038 --commit 3e88d987235f --repo $FB `
 ```
 
 - `sources/CVE-2024-0038/` 에 패치 전·후 원본, `patch.diff`, `source.json` 이 생깁니다.
+- 패치가 새로 추가·삭제한 파일은 넣지 않고 `source.json` 의 `skipped_files` 에 이유와 함께 남깁니다. "주의" 가 출력되면 그 파일에 핵심 수정이 있는지 `patch.diff` 로 확인합니다.
 - 커밋이 로컬에 없으면 자동으로 `git fetch` 합니다 (1\~2분).
 
 ## 3. 패턴 추출 (M2)
@@ -68,7 +71,7 @@ python -m aosp1day validate-rule CVE-2024-0038 --decl-root $FB
 ## 5. android17 스캔 (M6)
 
 ```powershell
-python -m aosp1day scan-rules CVE-2024-0038 CVE-2024-31319 CVE-2024-31324 CVE-2024-40676 `
+python -m aosp1day scan-rules CVE-2024-0038 CVE-2024-31319 CVE-2024-40676 `
   --aosp-root $FB --workers 4 --output-root output\hunt
 ```
 
@@ -83,7 +86,7 @@ python -m aosp1day report-candidates --candidates output\hunt\candidates.json --
 notepad output\hunt\report\report.md
 ```
 
-- `reachability` 가 `resolved`(Binder 진입점까지 경로 있음)·`unknown` 인 것부터 봅니다. `none`·`guarded` 는 뒤로 미룹니다.
+- `reachability` 가 `resolved`(Binder 진입점까지 경로 있음)·`unknown` 인 것부터 봅니다. `restricted`(진입점이 권한·UID·`enforce*`/`assert*` 등으로 호출자를 제한, #78)·`none`·`guarded` 는 뒤로 미룹니다.
 
 ## 7. 후보 직접 확인
 
