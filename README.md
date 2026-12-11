@@ -4,10 +4,22 @@
 
 <br>
 
-![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
-![Target](https://img.shields.io/badge/%EC%8A%A4%EC%BA%94%20%EB%8C%80%EC%83%81-android17--qpr2--release%40008444ab-3DDC84?logo=android&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-406%20passed-brightgreen)
-![Dashboard](https://img.shields.io/badge/dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+<p>
+<img src="https://img.shields.io/badge/scan%20target-android17--qpr2--release%40008444ab-3DDC84?style=flat-square&logo=android&logoColor=white" alt="스캔 대상 android17-qpr2-release@008444ab">
+<img src="https://img.shields.io/badge/tests-406%20passed-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="tests 406 passed">
+<img src="https://img.shields.io/badge/security%20patch-2026--10--05-3DDC84?style=flat-square&logo=android&logoColor=white" alt="동적 확인 보안 패치 2026-10-05">
+</p>
+
+<p>
+<img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+<img src="https://img.shields.io/badge/Tree--sitter%20Java-1F2937?style=for-the-badge&logo=openjdk&logoColor=white" alt="Tree-sitter Java">
+<img src="https://img.shields.io/badge/AOSP-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="AOSP">
+<img src="https://img.shields.io/badge/AVD-3DDC84?style=for-the-badge&logo=androidstudio&logoColor=white" alt="Android Emulator">
+<img src="https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Streamlit">
+<img src="https://img.shields.io/badge/Claude-D97757?style=for-the-badge&logo=claude&logoColor=white" alt="Claude">
+<img src="https://img.shields.io/badge/pytest-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white" alt="pytest">
+<img src="https://img.shields.io/badge/Mermaid-FF3670?style=for-the-badge&logo=mermaid&logoColor=white" alt="Mermaid">
+</p>
 
 가천대학교 P-실무프로젝트 · 팀 **먼잘귀(meonjalgwi)** · 2026.10 \~ 2026.12
 
