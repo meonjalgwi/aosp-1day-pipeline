@@ -85,7 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--allow-warn", action="store_true", help="WARN 규칙도 스캔에 사용")
     sc.add_argument("--workers", type=int, default=1, help="병렬 프로세스 수")
     sc.add_argument("--max-tree-hits", type=int, default=50,
-                    help="트리 전체 노이즈 예산: 한 규칙이 이보다 많이 잡으면 NOISY_TREE 로 제외 (기본 50, -1 이면 끔)")
+                    help="스캔 범위 노이즈 예산: 한 규칙의 스캔 경로 안 후보가 이보다 많으면 NOISY_TREE 로 제외 (기본 50, -1 이면 끔)")
     sc.add_argument("--allow-noisy", action="store_true", help="노이즈 예산을 넘은 규칙의 후보도 남김 (rules 에 noisy 표시)")
     sc.add_argument("--allow-revision-mismatch", action="store_true",
                     help="고정 revision 이 아니거나 로컬 수정이 있어도 스캔 (예비 결과. revision_matches=false 로 기록)")

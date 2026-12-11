@@ -141,7 +141,7 @@ def test_scan_rules_stops_on_unpinned_tree(tmp_path, capsys):
 
 
 def test_tree_noise_budget_excludes_noisy_rule(tmp_path):
-    # 트리 전체 노이즈 예산 (#80): 예산을 넘은 규칙은 NOISY_TREE 로 제외, allow_noisy 면 후보를 남기고 표시만
+    # 스캔 범위 노이즈 예산 (#80): 예산을 넘은 규칙은 NOISY_TREE 로 제외, allow_noisy 면 후보를 남기고 표시만
     root = _tree(tmp_path)
     paths = {"api_usage": ["core/**/*.java"]}
     kw = dict(aosp_root=root, paths_for=lambda t: paths.get(t, ["core/**/*.java"]), expected_revision="",
