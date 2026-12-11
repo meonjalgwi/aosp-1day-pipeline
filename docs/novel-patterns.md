@@ -140,7 +140,7 @@ E1 이 "템플릿에 없는 형식의 지원 대상 패치에도 같은 파이�
 | N3 | 규칙이 지나치게 넓음 | 수준별 대조군 예산 + M6 스캔 예산 (v2.1 R1) |
 | N4 | T3 탐색형의 오탐 | 지표를 따로 집계, `exploratory` 배지, M7 질문 분해·근거 대조·교차 비판 필수, 상위 K 만 |
 | N5 | LLM 호출·시간 증가 | T2 는 CVE 당 최대 (L0 1 + 실패 재시도 3 + 사다리 3) 회, T3 는 상위 K. `max_calls_per_cve` 초과 시 해당 단계 생략 |
-| N6 | Semgrep 도입 부담 (5주차) | T1 은 기존 Tree-sitter 그대로. Semgrep 은 **T2 전용 실행기**로만 추가 (`ruleengine/semgrep_runner.py`: before/after/대조군 파일에 CLI 실행 → JSON 파싱). 파일 모드 오라클은 반나절 작업량 |
+| N6 | Semgrep 도입 부담 (1주차) | T1 은 기존 Tree-sitter 그대로. Semgrep 은 **T2 전용 실행기**로만 추가 (`ruleengine/semgrep_runner.py`: before/after/대조군 파일에 CLI 실행 → JSON 파싱). 파일 모드 오라클은 반나절 작업량 |
 | N7 | Semgrep CE 함수 단위 한계 | 도달성은 M3·CallGraph 가 계속 담당, M6 에서 결합. 함수 경계를 넘는 형식은 T3 로 |
 | N8 | 사람 승인 병목 | 라이브러리 등록은 선택. 승인 전에도 T2 규칙은 그 CVE 스캔에는 쓰인다 |
 
@@ -158,10 +158,10 @@ E1 이 "템플릿에 없는 형식의 지원 대상 패치에도 같은 파이�
 
 | 주차 | 추가 작업 |
 | --- | --- |
-| 5주 | `differential_check` 공통화 (T1·T2 같은 오라클), `semgrep_runner` 파일 모드, CVE-2024-0053 으로 T2 L0 손 검증 |
-| 6주 | `synthesize_rule` LLM 루프, E1 hold-out 1건 |
-| 7주 | 일반화 사다리, T3 탐색형(시간 되면), 라이브러리 등록 흐름 |
-| 8주 | E1~E3 결과 정리 → 발표 "템플릿 밖 형식 대응력 (지원 대상 기준)" |
+| 1주차 | `differential_check` 공통화 (T1·T2 같은 오라클), `semgrep_runner` 파일 모드, CVE-2024-0053 으로 T2 L0 손 검증 |
+| 2주차 | `synthesize_rule` LLM 루프, E1 hold-out 1건 |
+| 3주차 | 일반화 사다리, T3 탐색형(시간 되면), 라이브러리 등록 흐름 |
+| 4주차 | E1~E3 결과 정리 → 발표 "템플릿 밖 형식 대응력 (지원 대상 기준)" |
 
 ## 참고
 
