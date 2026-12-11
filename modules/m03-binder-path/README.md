@@ -1,7 +1,7 @@
 # M3. Binder Path Analyzer — 진입점 경로 분석
 
-- 주차: 4주
-- 담당: TBD
+- 주차: 3주차 (#65)
+- 담당: 나연 ([@zv9uvr](https://github.com/zv9uvr))
 - 기능명세: [docs/feature-spec.md](../../docs/feature-spec.md) F-301~F-304
 
 ## 입력 / 출력

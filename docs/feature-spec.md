@@ -48,17 +48,17 @@ CVE/패치 입력
 | --- | --- | --- | --- |
 | M1. Collector | CVE ID 또는 패치 커밋 URL/해시 | `cve.json` + `patches/`, `src/` | 1주차 (A: 기준선 전·후 소스 `sources/<CVE>/`) |
 | M2. Patch Analyzer | `cve.json` | `patch_analysis.json` (`pattern_type`, 추가된 Guard·검사, 플래그 조건) | 1주차 (B: 추출기·`patterns/<CVE>.json`) |
-| M3. Binder Path / Source | `patch_analysis.json` + AOSP 소스 | `call_path.json` | 2주차 (잠정) |
-| M4. Root Cause (LLM, 트랙 A) | M2·M3 결과 | `root_cause.json` (S·G·S 초안) | 2주차 (잠정). 1주차는 `ground_truth.json` 의 S·G·S 로 대신 |
+| M3. Binder Path / Source | `patch_analysis.json` + AOSP 소스 | `call_path.json` | 3주차 (#65) |
+| M4. Root Cause (LLM, 트랙 A) | M2·M3 결과 | `root_cause.json` (S·G·S 초안) | 미구현. 1주차는 `ground_truth.json` 의 S·G·S, 3주차부터 M7 LLM 판단 근거로 대신 |
 | M5. Pattern / Rule | M4·M2 결과 + 전·후 소스 | `pattern.json` + `rules/` | 1주차 (C: 템플릿 3종 `perm_guard`·`api_guard`·`api_usage`·차분 검증) |
-| M6. Scanner | 규칙 + 스캔 스냅샷 인덱스 | `candidates.json` | 2주차 (잠정) |
-| M7. Prioritizer | `candidates.json` | `ranked_candidates.json` | 2~3주차 (잠정) |
-| M9. Reporter | 위 JSON 전부 | `report.json`·`.md`·`.html` (+ `_public`) | 3주차 (잠정) |
-| M10. Web Dashboard | 모든 단계의 JSON | Streamlit 대시보드 (최종 산출물) + `labels.json` | 2~3주차 (잠정) |
-| M11. Evaluation | `baselines/` + 결과 | `output/eval.json` | 3~4주차 (잠정) |
+| M6. Scanner | 규칙 + 스캔 스냅샷 인덱스 | `candidates.json` | 2주차 (#60) |
+| M7. Prioritizer | `candidates.json` | `ranked_candidates.json` | 3주차 (#74) |
+| M9. Reporter | 위 JSON 전부 | `report.json`·`.md`·`.html` (+ `_public`) | 3주차 (#70) |
+| M10. Web Dashboard | 모든 단계의 JSON | Streamlit 대시보드 (최종 산출물) + `labels.json` | 2\~4주차 (#59, #84) |
+| M11. Evaluation | `baselines/` + 결과 | `output/eval.json` | 2\~4주차 (#63, #71, #73, #81, #83) |
 | ~~M8. Verifier~~ | - | - | **후속 범위** (부록 A) |
 
-1주차 = 11/24\~11/30, 2주차 = 12/1\~12/7, 3주차 = 12/8\~12/14, 4주차 = 12/15\~12/21. 2주차 이후는 1주차 주말 점검 후 확정 ([roadmap.md](roadmap.md)).
+1주차 = 11/24\~11/30, 2주차 = 12/1\~12/7, 3주차 = 12/8\~12/14 (개발 마감 12/14), 4주차 = 12/15\~12/21 (발표 12/17) ([roadmap.md](roadmap.md)).
 
 모든 모듈은 **독립 실행 가능**(단계별 CLI 서브커맨드)하고, 앞 단계의 JSON 만 있으면 다음 단계를 다시 돌릴 수 있다.
 
@@ -291,7 +291,7 @@ Streamlit 단독. 미리 생성된 JSON 만 읽고, 쓰는 것은 `labels.json` 
 - [ ] `ground_truth.json` 셋 합의
 - [ ] 차분 검증 N값 (WARN 기준)
 - [x] 템플릿 이름 겹침 정리 → 1주차 템플릿은 `perm_guard`·`api_guard`·`api_usage`, T1·T2·T3 는 규칙 생성 단계(템플릿·LLM 합성·탐색형)로만 씀
-- [ ] 2주차 방향·담당 (1주차 주말 점검: 전체 스캔 vs 데이터·분석기 보완)
+- [x] 2주차 방향·담당 (1주차 주말 점검: 전체 스캔으로 진행, A·B·C 분담 유지)
 - [ ] LLM provider·model 선정, CVE 당 호출 상한
 - [ ] `max_control_hits`·`max_scan_hits` 초기값
 

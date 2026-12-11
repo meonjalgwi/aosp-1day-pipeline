@@ -1,6 +1,6 @@
 # M4. Root Cause Analyzer — AI 보조 원인 분석
 
-- 주차: 4주
+- 주차: 미구현 (설계 뼈대만). 후보별 원인 설명은 3주차 M7 LLM 판단 근거로 대신함 (#74)
 - 담당: 현아 ([@gusdkcjs4](https://github.com/gusdkcjs4)) — 취약점 발생 조건 가설 생성
 - 기능명세: [docs/feature-spec.md](../../docs/feature-spec.md) F-401~F-404
 

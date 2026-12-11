@@ -1,7 +1,7 @@
 # M7. Prioritizer — 후보 우선순위화
 
-- 주차: 6주
-- 담당: TBD
+- 주차: 3주차 (#74)
+- 담당: 나연 ([@zv9uvr](https://github.com/zv9uvr))
 - 기능명세: [docs/feature-spec.md](../../docs/feature-spec.md) F-701~F-703
 
 ## 입력 / 출력

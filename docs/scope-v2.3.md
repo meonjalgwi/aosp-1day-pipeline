@@ -90,7 +90,7 @@ Source–Guard–Sink 는 그대로 쓰고, 트랙마다 각 요소를 정하는
 | 모듈 | 변경 | 우선순위 |
 | --- | --- | --- |
 | M1 Collector | Gitiles 저장소를 `frameworks/base` 고정에서 커밋 URL 의 저장소로 일반화. 다중 저장소 커밋(예: Telecom + base) 처리 | P0 |
-| `dataset` | 보안 공지 전체에서 AOSP 커밋 수집 → `prefilter` 로 `fix_kind` 1차 분류 → 트랙별 개수 리포트 | P0 (5주 초) |
+| `dataset` | 보안 공지 전체에서 AOSP 커밋 수집 → `prefilter` 로 `fix_kind` 1차 분류 → 트랙별 개수 리포트 | P0 (1주차 초) |
 | M2 | `classify_fix` 확장, Track B 용 `extract_added_check(change) -> (조건 정규형, 보호 API)`, Track C 용 `extract_replaced_api(change)` | P0 |
 | M3 | Track A 만 실행. `APP_OBJECT` Source 는 같은 메서드 안 데이터 흐름(지역 변수 1단계)으로 판별 | P0 |
 | M4 | Track A 만 LLM 사용. Track B·C 는 패치 diff 자체가 S·G·S 라 LLM 생략 | P0 |
@@ -106,13 +106,13 @@ Source–Guard–Sink 는 그대로 쓰고, 트랙마다 각 요소를 정하는
 
 | # | 위험 | 미리 알 수 있는 신호 (측정) | 대응 | 결정 시점·담당 |
 | --- | --- | --- | --- | --- |
-| K1 | **오탐 폭증** — Track B·C 는 범용 API 를 다뤄 후보가 수백 개 나올 수 있음 | 패턴별 Match 수 (`CandidateSet.stats`), 대조군 히트 | ① Sink 는 패치의 **정확한 API** 로 고정(seed), Track B 일반화는 P1·예산 안에서만 ② Track C 는 LLM 일반화 금지 ③ 패턴별 `max_scan_hits` 초과 시 같은 패키지·같은 클래스 우선으로 잘라 보고 ④ Track C 는 별도 탭으로 분리해 Precision 지표를 흐리지 않게 | 6주 첫 스캔 직후 · 서진 |
-| K2 | **Kotlin 미지원** — SystemUI 일부, 최근 모듈 다수가 Kotlin | `dataset` 단계에서 패치 파일 확장자 비율 | ① `analysis/` 를 **언어 어댑터 인터페이스**(`LangAst`: methods·calls·ifs·clear_identity_ranges)로 감싸 Java 먼저 구현 ② Kotlin 은 tree-sitter-kotlin 으로 같은 인터페이스를 P1 구현 ③ 미지원 파일은 `stats.skipped_kotlin` 으로 남겨 보고서 "한계"에 수치로 표시 ④ 대표 회고 검증(5절)은 Java 패치 CVE-2024-0037 에서 시작해 Kotlin 지연과 분리 | 5주 초 비율 확인 · 현아 |
-| K3 | **Source 판별 불확실** — `APP_OBJECT` 의 값이 정말 다른 앱에서 왔는지 정적으로 확정하기 어려움 | 후보 중 `source_status=unknown` 비율 | ① 신뢰 경계 컨테이너 타입 카탈로그로 근사 (기준선 5건 diff 에서 시작) ② 확정 못 하면 `unknown` 으로 남기고 감점 (R3 와 같은 원칙) ③ M7 질문 `q_reach` 를 "이 값이 다른 앱에서 올 수 있는가" 로 바꿔 근거 줄 요구 | 6주 · 현아 |
-| K4 | **같은 검사의 형태가 제각각** — URI_USER 만 해도 `getUserIdFromUri` 비교, `getEncodedUserInfo` 파싱, `checkGrantUriPermission` 3가지 | 기준선에서 seed 규칙이 서로를 못 잡는 비율 | ① 카탈로그 URI_USER 에 확인된 3형태 등록 ② 새 형태는 LLM 일반화가 제안 → 자가 검증 통과 + **사람 승인** 후 카탈로그에 추가 (`labels.json` 메모로 기록) ③ M7 `q_alt_check` 로 다른 형태 검사 감지 | 5~6주 · 서진 |
-| K5 | **일정** — 트랙 3개, 저장소 다수 | 주차별 게이트 (아래) | **단계 게이트로 줄인다.** 5주: Track A 파일 모드 관통 2건 (40105 PACKAGE, 0037 URI_USER) + `dataset` 트랙별 개수. 6주: Track A 인덱스 스캔 + Track C seed. **6주 말 게이트**: Track A 후보가 나오면 Track B 진행, 아니면 Track B 를 P2 로 내리고 A 품질에 집중. 7주: 평가·회고. **줄이는 순서**: Track B 일반화 → Kotlin → M9 HTML·영문 → Track C 탭 | 매주 금요일 · 나연 |
-| K6 | **스캔 규모·시간** — 저장소 확대로 인덱스 크기 증가 | 인덱스 빌드 시간·메모리 (`index` 명령) | ① 저장소별 인덱스 캐시(`output/_index/<repo>@<rev>`) ② 기본은 패치가 나온 저장소 + `frameworks/base`, 나머지는 옵션 ③ 파일 해시 기반 증분 갱신은 P2 | 6주 · 서진 |
-| K7 | **평가 해석이 복잡해짐** — 트랙마다 정밀도가 다름 | — | 지표를 트랙별로 따로 낸다. 발표는 Track A 를 주 결과, B·C 는 "확장 가능성" 으로 제시 | 7주 · 서진 |
+| K1 | **오탐 폭증** — Track B·C 는 범용 API 를 다뤄 후보가 수백 개 나올 수 있음 | 패턴별 Match 수 (`CandidateSet.stats`), 대조군 히트 | ① Sink 는 패치의 **정확한 API** 로 고정(seed), Track B 일반화는 P1·예산 안에서만 ② Track C 는 LLM 일반화 금지 ③ 패턴별 `max_scan_hits` 초과 시 같은 패키지·같은 클래스 우선으로 잘라 보고 ④ Track C 는 별도 탭으로 분리해 Precision 지표를 흐리지 않게 | 2주차 첫 스캔 직후 · 서진 |
+| K2 | **Kotlin 미지원** — SystemUI 일부, 최근 모듈 다수가 Kotlin | `dataset` 단계에서 패치 파일 확장자 비율 | ① `analysis/` 를 **언어 어댑터 인터페이스**(`LangAst`: methods·calls·ifs·clear_identity_ranges)로 감싸 Java 먼저 구현 ② Kotlin 은 tree-sitter-kotlin 으로 같은 인터페이스를 P1 구현 ③ 미지원 파일은 `stats.skipped_kotlin` 으로 남겨 보고서 "한계"에 수치로 표시 ④ 대표 회고 검증(5절)은 Java 패치 CVE-2024-0037 에서 시작해 Kotlin 지연과 분리 | 1주차 초 비율 확인 · 현아 |
+| K3 | **Source 판별 불확실** — `APP_OBJECT` 의 값이 정말 다른 앱에서 왔는지 정적으로 확정하기 어려움 | 후보 중 `source_status=unknown` 비율 | ① 신뢰 경계 컨테이너 타입 카탈로그로 근사 (기준선 5건 diff 에서 시작) ② 확정 못 하면 `unknown` 으로 남기고 감점 (R3 와 같은 원칙) ③ M7 질문 `q_reach` 를 "이 값이 다른 앱에서 올 수 있는가" 로 바꿔 근거 줄 요구 | 2주차 · 현아 |
+| K4 | **같은 검사의 형태가 제각각** — URI_USER 만 해도 `getUserIdFromUri` 비교, `getEncodedUserInfo` 파싱, `checkGrantUriPermission` 3가지 | 기준선에서 seed 규칙이 서로를 못 잡는 비율 | ① 카탈로그 URI_USER 에 확인된 3형태 등록 ② 새 형태는 LLM 일반화가 제안 → 자가 검증 통과 + **사람 승인** 후 카탈로그에 추가 (`labels.json` 메모로 기록) ③ M7 `q_alt_check` 로 다른 형태 검사 감지 | 1~2주차 · 서진 |
+| K5 | **일정** — 트랙 3개, 저장소 다수 | 주차별 게이트 (아래) | **단계 게이트로 줄인다.** 1주차: Track A 파일 모드 관통 2건 (40105 PACKAGE, 0037 URI_USER) + `dataset` 트랙별 개수. 2주차: Track A 인덱스 스캔 + Track C seed. **2주차 말 게이트**: Track A 후보가 나오면 Track B 진행, 아니면 Track B 를 P2 로 내리고 A 품질에 집중. 3주차: 평가·회고. **줄이는 순서**: Track B 일반화 → Kotlin → M9 HTML·영문 → Track C 탭 | 매주 금요일 · 나연 |
+| K6 | **스캔 규모·시간** — 저장소 확대로 인덱스 크기 증가 | 인덱스 빌드 시간·메모리 (`index` 명령) | ① 저장소별 인덱스 캐시(`output/_index/<repo>@<rev>`) ② 기본은 패치가 나온 저장소 + `frameworks/base`, 나머지는 옵션 ③ 파일 해시 기반 증분 갱신은 P2 | 2주차 · 서진 |
+| K7 | **평가 해석이 복잡해짐** — 트랙마다 정밀도가 다름 | — | 지표를 트랙별로 따로 낸다. 발표는 Track A 를 주 결과, B·C 는 "확장 가능성" 으로 제시 | 3주차 · 서진 |
 | K8 | **LLM 비용·호출 증가** — CVE 수 증가 | CVE 당 호출 수 (`LlmProvenance` 집계) | ① Track B·C 는 M4 LLM 생략 ② M7 상위 K 유지 ③ `max_calls_per_cve` 초과 시 LLM 없이 진행 ([llm-verification.md](llm-verification.md) 4절) | 상시 · 나연 |
 | K9 | **멘토 기존 피드백과의 정합성** — 1·2차 면담은 system_server 권한 검사 중심 범위로 진행 | — | 3차 면담에서 표본 수치(17건 중 1건 → 약 40%)와 URI_USER 반복 계열 표를 근거로 범위 확장 이유를 설명. 2차 면담에서 합의한 변종 정의("A 코드에서 터진 것이 B 코드에서")는 그대로 유지됨을 강조 | 다음 면담 · 전원 |
 
@@ -142,10 +142,10 @@ Source–Guard–Sink 는 그대로 쓰고, 트랙마다 각 요소를 정하는
 
 | 주차 | 나연 | 현아 | 서진 |
 | --- | --- | --- | --- |
-| 5주 (11/24~30) | `dataset` 전 저장소 수집·트랙별 집계, M1 저장소 일반화, LLM 구현체 | `LangAst` 인터페이스 + Java 구현, `classify_fix` 확장(A·B·C), Kotlin 비율 확인 | 템플릿 3종 seed, matcher 파일 모드, 기준선 A-1·A-2 자가 검증 |
-| 6주 (12/1~7) | 대시보드 탭 1~3 + 트랙 필터, 인덱스 다중 저장소 | M3 `APP_OBJECT` 판별, M4 (Track A), M7 필터 | M6 인덱스 스캔 (A·C), 예산, **6주 말 Track B 게이트** |
-| 7주 (12/8~14) | 대시보드 탭 4~5, M9 | M7 LLM 검토 (A, 게이트 통과 시 B) | M11 트랙별 지표, URI_USER 시간순 회고 검증 |
-| 8주 (12/15~21) | 통합·발표 | 후보 수동 검토 | 평가 정리 |
+| 1주차 (11/24~30) | `dataset` 전 저장소 수집·트랙별 집계, M1 저장소 일반화, LLM 구현체 | `LangAst` 인터페이스 + Java 구현, `classify_fix` 확장(A·B·C), Kotlin 비율 확인 | 템플릿 3종 seed, matcher 파일 모드, 기준선 A-1·A-2 자가 검증 |
+| 2주차 (12/1~7) | 대시보드 탭 1~3 + 트랙 필터, 인덱스 다중 저장소 | M3 `APP_OBJECT` 판별, M4 (Track A), M7 필터 | M6 인덱스 스캔 (A·C), 예산, **2주차 말 Track B 게이트** |
+| 3주차 (12/8~14) | 대시보드 탭 4~5, M9 | M7 LLM 검토 (A, 게이트 통과 시 B) | M11 트랙별 지표, URI_USER 시간순 회고 검증 |
+| 4주차 (12/15~21) | 통합·발표 | 후보 수동 검토 | 평가 정리 |
 
 ---
 
