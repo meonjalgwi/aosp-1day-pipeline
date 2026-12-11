@@ -100,3 +100,11 @@ def test_input_origin_condition(tmp_path: Path) -> None:
     assert result.before.target_hits == 1 and result.after.target_hits == 0
     # 원본은 파라미터가 sink 에 닿는 모양 → 상수만 넘기는 호출은 거른다
     assert _other_methods(result) == {"viaLocal", "viaCaller"}
+
+
+def test_type_family_keeps_service_layers() -> None:
+    from aosp1day.ruleengine.matcher import _type_family
+    assert _type_family("IBackupManager") == _type_family("BackupManagerInternal")
+    assert _type_family("IActivityManager") == _type_family("ActivityManagerService")
+    assert _type_family("Ops") != _type_family("Calendar")
+    assert _type_family("IContentProvider") != _type_family("ContentProviderClient")

@@ -83,6 +83,25 @@ def _simple_type(t: str) -> str:
     return t.rsplit(".", 1)[-1]
 
 
+_FAMILY_SUFFIX = re.compile(r"(?:Internal|Impl|Service|Stub|Proxy|Wrapper|Native)$")
+
+
+def _type_family(t: str) -> str:
+    """Android 서비스 계층 이름을 하나로 묶는다: IFoo / FooInternal / FooService / FooImpl → Foo.
+
+    같은 API 가 버전에 따라 AIDL 인터페이스에서 LocalServices 내부 인터페이스로 옮겨 가는 일이
+    흔하다 (예: IBackupManager.agentConnectedForUser → Android 17 BackupManagerInternal).
+    """
+
+    t = _simple_type(t)
+    if len(t) > 2 and t[0] == "I" and t[1].isupper():
+        t = t[1:]
+    prev = None
+    while prev != t:
+        prev, t = t, _FAMILY_SUFFIX.sub("", t) or t
+    return t
+
+
 def _actual_receiver_type(call: Call, method: Method | None) -> str:
     """호출 receiver 의 정적 타입. receiver 가 없으면(암묵적 this) 그 메서드의 클래스."""
 
@@ -109,7 +128,7 @@ def _receiver_type_ok(call: Call, expected: str, method: Method | None = None) -
     if not actual:
         return None
     want = _simple_type(expected)
-    if actual == want:
+    if actual == want or _type_family(actual) == _type_family(want):
         return True
     if _HIERARCHY is not None:
         sub, _ = _HIERARCHY.is_subtype(actual, want)
