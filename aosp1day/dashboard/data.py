@@ -1005,7 +1005,7 @@ def load_candidates(
 # 변종 후보 표 열: design.md §12 candidate_table 열(서비스·메서드·Sink·누락 Guard·점수·검토·라벨)
 # + #54 본문 4번 회고(Candidate.retro). 제안서 V3 의 신뢰도 = 점수, 회고 검증 상태 = 회고.
 # 출처 필드 (design.md §2 Candidate, schemas.py 확장은 M6 PR 에서. 여기서는 읽기만):
-#   서비스   : TODO 출처 미정 — M6 PR(현아 님) 때 확인. 지금은 비워 둠
+#   서비스   : location.file 에서 모듈·패키지 (service_name)
 #   메서드   : location.method (CodeRef, side="aosp")
 #   Sink     : matched["sink"] (CodeRef) → "file:start_line"
 #   누락 Guard: missing_guard
@@ -1016,7 +1016,7 @@ def load_candidates(
 # Sink·회고의 문자열 모양은 대시보드 표시용. 후보 파일이 생기면 다시 확인.
 # TODO(D-7·#54): 상태(status: superseded 등)는 표 열이 아니라 배지 5종(inferred · flag_gated · superseded ·
 #   synthesized · exploratory)으로 표시 — 후보 데이터가 생긴 뒤.
-# TODO(design.md §12 candidate_detail): 도달성(reachability)은 후보 상세의 점수 근거에서 표시 — 후보 데이터가 생긴 뒤.
+# 도달성(reachability)은 표 열이 아니라 후보 상세(candidate_detail). 지금 파일에는 없음 → REACH_NONE.
 # public 은 열로 보이지 않지만 load_candidates 가 원래 dict 를 그대로 들고 있다 (#54 본문 6번).
 # 라벨: examples/output/labels.json 의 label(없으면 candidates.json label), fp 사유: labels.json fp_reason.
 # TODO(#54): #54 결정은 라벨러별 labels.<라벨러>.json. 지금 파일은 labels.json 하나에 항목마다 labeler.
@@ -1028,7 +1028,25 @@ CANDIDATE_COLUMNS = ("서비스", "메서드", "Sink", "누락 Guard", "점수",
 # #79 병합 전(원본 위치 그대로)과 병합 후(id = <CVE>:masked-N, 값 = "(비공개: L5)", masked: true) 둘 다 처리한다.
 L5_MASK = "(비공개: L5)"          # PR #79 mask_l5.py 가 파일에 쓰는 값
 PRIVATE_TEXT = "비공개 (L5)"       # 화면 표시
+PRIVATE_DETAIL_TEXT = "위치·코드·근거 비공개 (L5)"   # 비공개 후보 상세: 이 한 줄만
+MASK_NOTICE = "공개 기준 마스킹 적용 중 (L5)"
+MASK_HELP = "tp·hold·미라벨 후보의 위치·코드·근거는 표시하지 않음 (docs/limitations.md L5)"
+REACH_NONE = "도달성 결과 없음 (M3 #65)"
 LABELS_FILE = "labels.json"
+
+# 서비스 칸: location.file 에서 (#59 나연 님 리뷰, 실제 candidates.json 의 file 값 기준)
+#   services/core/java/com/android/server/<패키지>/… → 패키지 (예: wm, media, am)
+#   services/<모듈>/…  (core 밖)                      → 모듈 (예: autofill)
+#   그 밖 (core/java/… 등, server 바로 아래 파일)     → 파일 경로 그대로
+_SERVICE_CORE = re.compile(r"^services/core/java/com/android/server/([^/]+)/")
+_SERVICE_MODULE = re.compile(r"^services/(?!core/)([^/]+)/")
+
+
+def service_name(file: str) -> str:
+    if not file:
+        return ""
+    m = _SERVICE_CORE.match(file) or _SERVICE_MODULE.match(file)
+    return m.group(1) if m else file
 
 
 def load_labels(root: Path | None = None, local_output: bool | None = None) -> dict | None:
@@ -1070,6 +1088,30 @@ def label_detail(c: dict, labels_doc: dict | None) -> dict | None:
     return {k: e.get(k) for k in ("note", "verified", "labeler")} if e else None
 
 
+def candidate_detail(c: dict, labels_doc: dict | None) -> list[tuple[str, str]] | None:
+    """후보 상세(공개 후보만): (이름, 값) 목록. 비공개 후보는 None — 화면은 PRIVATE_DETAIL_TEXT 한 줄만.
+
+    값은 파일에 있는 것만. 도달성은 후보에 reachability 가 있으면 그 값, 없으면 REACH_NONE.
+    """
+    if is_private(c, labels_doc):
+        return None
+    loc = c.get("location") or {}
+    loc = loc if isinstance(loc, dict) else {}
+    detail = label_detail(c, labels_doc) or {}
+    where = f"{loc.get('file', '')}:{loc.get('start_line')}" if loc.get("file") and loc.get("start_line") else (loc.get("file") or "")
+    revision = str(loc.get("revision", "") or "")
+    basis = f"줄 번호: 스캔 대상 코드 기준 (side {loc.get('side', '–')}, revision {revision[:8] or '–'})"
+    reach = c.get("reachability")
+    rows = [
+        ("위치", where), ("줄 기준", basis), ("snippet", str(loc.get("snippet", "") or "")),
+        ("missing_guard", str(c.get("missing_guard", "") or "")), ("reason", str(c.get("reason", "") or "")),
+        ("라벨 note", str(detail.get("note") or "")), ("verified", str(detail.get("verified") or "")),
+        ("도달성", json.dumps(reach, ensure_ascii=False) if isinstance(reach, (dict, list)) else str(reach)
+         if reach not in (None, "") else REACH_NONE),
+    ]
+    return rows
+
+
 def fp_reason_help(labels_doc: dict | None) -> str:
     """fp 사유 열 ⓘ: labels.json fp_reasons 의 코드 → 설명."""
     reasons = (labels_doc or {}).get("fp_reasons") or {}
@@ -1106,7 +1148,7 @@ def candidate_row(c: dict, labels_doc: dict | None = None) -> dict[str, Any]:
     retro = c.get("retro") or {}
     private = is_private(c, labels_doc)
     return {
-        "서비스": PRIVATE_TEXT if private else "",   # TODO 출처 미정 — M6 PR(현아 님) 때 확인
+        "서비스": PRIVATE_TEXT if private else service_name(location.get("file", "") if isinstance(location, dict) else ""),
         "메서드": PRIVATE_TEXT if private else (location.get("method", "") if isinstance(location, dict) else ""),
         "Sink": PRIVATE_TEXT if private else _code_ref_text((c.get("matched") or {}).get("sink")),
         "누락 Guard": c.get("missing_guard", ""),

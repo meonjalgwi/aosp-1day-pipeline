@@ -14,7 +14,9 @@ import streamlit as st
 from aosp1day.dashboard import data, ui
 
 TAB_HEIGHT = 540   # 위에 스캔 기준 줄이 있어 560 → 540 (1440×900 한 화면)
-TABLE_HEIGHT = 440   # 후보가 많으면 표 안에서만 스크롤
+TABLE_HEIGHT = 230   # 후보가 많으면 표 안에서만 스크롤 (아래 후보 상세 칸 자리를 남김)
+DETAIL_HEIGHT = 210  # 후보 상세 칸. 넘치면 이 칸 안에서만 스크롤
+TABLE_KEY = "candidate_table"
 
 entry = ui.current_cve()
 candidates = ui.candidates(entry.cve_id) if entry else None
@@ -28,6 +30,32 @@ def _header_only() -> None:
     """후보 0개: 열 머리만. st.dataframe·st.table 은 빈 표에 'empty' 글자를 넣고 높이를 줄여도 남아서
     markdown 표(머리 줄만)로 그린다."""
     st.markdown("| " + " | ".join(columns) + " |\n|" + " --- |" * len(columns))
+
+
+_MD_SPECIAL = "\\`*_[]<>#|~$"
+
+
+def _md(text: str) -> str:
+    """파일 값(note 등)을 markdown 으로 해석하지 않게 특수 문자를 이스케이프."""
+    return "".join("\\" + ch if ch in _MD_SPECIAL else ch for ch in text)
+
+
+def _detail(c: dict | None) -> None:
+    """후보 상세 (표에서 고른 행). 공개 후보(fp)만 값을 보이고, 비공개 후보는 한 줄만 (L5)."""
+    with st.container(border=True, height=DETAIL_HEIGHT, key="candidate_detail"):
+        if c is None:
+            st.caption(":material/touch_app: 표에서 후보 행을 고르면 상세가 여기에 표시됩니다")
+            return
+        detail = data.candidate_detail(c, labels_doc)
+        if detail is None:
+            st.caption(f":material/lock: {data.PRIVATE_DETAIL_TEXT}")
+            return
+        for name, value in detail:
+            if name == "snippet":
+                st.code(value or "–", language="java", wrap_lines=True)
+            else:
+                shown = value if value == data.REACH_NONE else _md(value)   # 파일 값만 이스케이프
+                st.markdown(f":gray[{name}] {shown or '–'}")
 
 
 ui.scan_basis_line(entry.cve_id if entry else None)
@@ -47,5 +75,8 @@ with list_tab:
         st.caption(f"후보 {len(candidates)}개" + (f" · 위치 {data.PRIVATE_TEXT} {private}개" if private else ""),
                    help=data.labels_note(labels_doc))
         rows = [data.candidate_row(c, labels_doc) for c in candidates]
-        st.dataframe(pd.DataFrame(rows, columns=columns), hide_index=True, column_config=COLUMN_CONFIG,
-                     height=TABLE_HEIGHT if len(rows) > 12 else "auto")
+        event = st.dataframe(pd.DataFrame(rows, columns=columns), hide_index=True, column_config=COLUMN_CONFIG,
+                             height=TABLE_HEIGHT if len(rows) > 6 else "auto", on_select="rerun",
+                             selection_mode="single-row", key=f"{TABLE_KEY}_{entry.cve_id}")
+        picked = list(event.selection.rows) if event is not None else []
+        _detail(candidates[picked[0]] if picked and picked[0] < len(candidates) else None)

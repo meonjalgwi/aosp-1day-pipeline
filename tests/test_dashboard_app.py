@@ -1010,8 +1010,11 @@ def test_report_evaluation_real() -> None:
     assert f"Precision {data.pct(ab['precision'])} · 오탐률 {data.pct(ab['fp_rate'])}" in line
     assert f"후보 {ab['candidates']} (tp {ab['tp']} · fp {ab['fp']} · hold {ab['hold']})" in line
     assert ("κ –" in line) is (ev["kappa"] is None)
-    assert {t.label for t in at.tabs} == {"평가 결과", "보고서 미리보기", "다운로드",
-                                          "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"}
+    inner = [t.label for t in at.tabs if t.label not in ("평가 결과", "보고서 미리보기", "다운로드")]
+    assert inner == [f"{data.load_scan_target().name} 반영", "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"]
+    # Android 17 표는 첫 안쪽 탭 안에만 (평가 아래 예전 자리에는 굵은 제목이 없음)
+    assert not any(m.value.endswith("패치 반영 (대표 5건)**") for m in at.markdown)
+    assert any(c.value.endswith("패치 반영 (대표 5건)") for c in at.caption)
     frames = [d.value for d in at.dataframe]
     scan = next(f for f in frames if "파싱" in f.columns)
     assert list(scan["CVE"]) == [s["cve"] for s in ev["scan"]]
@@ -1020,3 +1023,148 @@ def test_report_evaluation_real() -> None:
     assert list(acc["tp"])[:2] == [ev["accuracy"]["all"]["tp"], ab["tp"]]
     fp = next(f for f in frames if "설명" in f.columns and "전체" in f.columns)
     assert dict(zip(fp["사유"], fp["전체"])) == ev["fp_reasons"]["all"]
+
+
+# ----------------------------------------------------------------- 후보 상세 · 공개 기준 표시 (Step 6·8)
+
+
+def _select_row(at: AppTest, cve: str, row: int) -> AppTest:
+    at.session_state[f"candidate_table_{cve}"] = {"selection": {"rows": [row], "columns": [], "cells": []}}
+    at.run()
+    return at
+
+
+def _fake_candidates_with_labels(root: Path) -> None:
+    out = root / "examples/output"
+    (out / "CVE-2023-40105").mkdir(parents=True, exist_ok=True)
+    ref = lambda n: {"file": f"services/core/java/com/android/server/fake/{n}.java", "start_line": 9,
+                     "method": f"{n}(int)", "snippet": f"{n}Call()", "side": "aosp", "revision": "abcdef0123456789"}
+    cands = [{"id": f"X:{n}", "cve_id": "CVE-2023-40105", "location": ref(n), "matched": {"sink": ref(n)},
+              "missing_guard": "PERMISSION", "reason": "fake_reason", "score": 0.0, "label": "unreviewed"}
+             for n in ("PubOne", "SecretTwo")]
+    (out / "CVE-2023-40105/candidates.json").write_text(json.dumps({"candidates": cands}), encoding="utf-8")
+    (out / "labels.json").write_text(json.dumps({
+        "labels": {"X:PubOne": {"label": "fp", "fp_reason": "F", "note": "공개 근거 note", "verified": "확인됨"},
+                   "X:SecretTwo": {"label": "tp", "note": "비밀 근거"}}}, ensure_ascii=False), encoding="utf-8")
+
+
+def test_candidate_detail_public_row(tmp_repo: Path) -> None:
+    _fake_candidates_with_labels(tmp_repo)
+    at = _run("views/candidates.py", "CVE-2023-40105")
+    assert ":material/touch_app: 표에서 후보 행을 고르면 상세가 여기에 표시됩니다" in [c.value for c in at.caption]
+    at = _select_row(at, "CVE-2023-40105", 0)
+    assert not at.exception, [e.value for e in at.exception]
+    md = [m.value for m in at.markdown]
+    assert ":gray[위치] services/core/java/com/android/server/fake/PubOne.java:9" in md
+    assert ":gray[missing\\_guard] PERMISSION" not in md   # 이름은 이스케이프하지 않음
+    assert ":gray[missing_guard] PERMISSION" in md
+    assert ":gray[reason] fake\\_reason" in md
+    assert ":gray[라벨 note] 공개 근거 note" in md and ":gray[verified] 확인됨" in md
+    assert f":gray[도달성] {data.REACH_NONE}" in md   # 우리 문구는 이스케이프하지 않음
+    assert [c.value for c in at.code] == ["PubOneCall()"]
+    assert list(at.dataframe[0].value["서비스"]) == ["fake", "비공개 (L5)"]
+
+
+def test_candidate_detail_private_row_shows_one_line(tmp_repo: Path) -> None:
+    _fake_candidates_with_labels(tmp_repo)
+    at = _select_row(_run("views/candidates.py", "CVE-2023-40105"), "CVE-2023-40105", 1)
+    assert not at.exception, [e.value for e in at.exception]
+    assert f":material/lock: {data.PRIVATE_DETAIL_TEXT}" in [c.value for c in at.caption]
+    assert not any(m.value.startswith(":gray[") for m in at.markdown) and len(at.code) == 0
+    shown = _screen_text(at)
+    assert "SecretTwo" not in shown and "비밀 근거" not in shown
+
+
+def test_mask_notice_on_candidates_and_report() -> None:
+    for page in ("views/candidates.py", "views/report.py"):
+        cap = next(c for c in _run(page, "CVE-2023-40094").caption if data.MASK_NOTICE in c.value)
+        assert cap.value == f":material/lock: {data.MASK_NOTICE}" and cap.help == data.MASK_HELP
+    assert len(_run("views/candidates.py", "CVE-2023-40094").button) == 1   # 공개/비공개 전환 버튼 없음
+
+
+def _screen_text(at: AppTest) -> str:
+    """AppTest 화면의 글자를 모두 모음 (값·도움말·표·숫자 카드·탭·선택지)."""
+    out: list[str] = []
+    for kind in ("markdown", "caption", "code", "text", "json", "title", "header", "subheader",
+                 "error", "warning", "info", "success", "exception"):
+        for e in getattr(at, kind, []):
+            out.append(str(e.value))
+            out.append(str(getattr(e, "help", "") or ""))
+    for d in at.dataframe:
+        out.append(d.value.to_csv())
+    for m in at.metric:
+        out += [m.label, str(m.value), m.proto.delta, m.proto.help]
+    out += [t.label for t in at.tabs]
+    for kind in ("radio", "selectbox", "multiselect", "button_group"):
+        for w in at.get(kind):
+            out.append(json.dumps(getattr(w, "options", []) or [], ensure_ascii=False, default=str))
+    return "\n".join(out)
+
+
+def _private_values() -> tuple[set[str], list[tuple[str, int]]]:
+    """labels.json·candidates.json 에서 직접 꺼낸 비공개 후보 값 (기대값 하드코딩 없음).
+
+    file 은 공개 후보와 같은 파일이면 'file:줄' 로만 본다 (같은 파일의 공개 fp 후보는 보여야 하므로).
+    method·file 이름 하나만으로 된 값이 원래 패치 쪽 공개 파일(patterns/, validation_result, rules/, inventory)에
+    글자 그대로 있으면 뺀다 (패치 메서드와 이름이 같은 경우 — 그 이름은 패치 정보로 이미 공개).
+    'file:줄' · snippet · note 는 항상 본다.
+    돌려주는 값: (화면에 나오면 안 되는 문자열, 비공개 후보의 (CVE, 표 행 번호)).
+    """
+    public_patch = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in [
+        *sorted((ROOT / "patterns").glob("*.json")),
+        *sorted((ROOT / "examples/output").glob("CVE-*/validation_result.json")),
+        *sorted((ROOT / "examples/output").glob("CVE-*/rules/*")),
+        ROOT / "dataset/cve_inventory.json",
+    ])
+    labels = json.loads((ROOT / "examples/output/labels.json").read_text(encoding="utf-8"))["labels"]
+    secret: set[str] = set()
+    rows: list[tuple[str, int]] = []
+    public_files: set[str] = set()
+    privates: list[dict] = []
+    for folder in sorted((ROOT / "examples/output").glob("CVE-*")):
+        path = folder / "candidates.json"
+        if not path.is_file():
+            continue
+        for i, c in enumerate(json.loads(path.read_text(encoding="utf-8"))["candidates"]):
+            if labels.get(c["id"], {}).get("label") == "fp" and not c.get("masked"):
+                public_files.add(c["location"]["file"])
+            else:
+                privates.append(c)
+                rows.append((folder.name, i))
+    for c in privates:
+        for ref in (c["location"], (c.get("matched") or {}).get("sink") or {}):
+            file, line = ref.get("file"), ref.get("start_line")
+            if file and file != "(비공개: L5)":
+                secret.add(f"{file}:{line}")
+                if file not in public_files and file not in public_patch:
+                    secret.add(file)
+            method, snippet = ref.get("method"), ref.get("snippet")
+            if method and method != "(비공개: L5)" and method not in public_patch:
+                secret.add(method)
+            if snippet and snippet != "(비공개: L5)":
+                secret.add(snippet)
+        note = labels.get(c["id"], {}).get("note")
+        if note and note != "(비공개: L5)":
+            secret.add(note)
+    return secret, rows
+
+
+def test_no_private_candidate_leak_anywhere() -> None:
+    """실제 데이터: 모든 CVE × 5페이지(탭 내용 포함) + 비공개·공개 행을 고른 후보 상세의 화면 글자에
+    비공개 후보의 file·method·sink·snippet·note 가 한 번도 나오지 않는다."""
+    secret, private_rows = _private_values()
+    assert secret and private_rows          # 실제 데이터에 비공개 후보가 있어야 의미 있는 검사
+    texts: list[str] = []
+    for entry in data.load_cve_list():
+        for page in PAGES:
+            at = _run(page, entry.cve_id)
+            assert not at.exception, (page, entry.cve_id, [e.value for e in at.exception])
+            texts.append(_screen_text(at))
+    for cve, row in private_rows + [(cve, 0) for cve in {c for c, _ in private_rows}]:
+        at = _select_row(_run("views/candidates.py", cve), cve, row)
+        assert not at.exception, [e.value for e in at.exception]
+        texts.append(_screen_text(at))
+    shown = "\n".join(texts)
+    leaked = sum(1 for s in secret if s in shown)
+    if leaked:   # 값 자체는 출력하지 않음 (L5). assert 를 쓰면 pytest 가 값을 펼쳐 보여 줌
+        pytest.fail(f"비공개 값 {leaked}개 / {len(secret)}개가 화면에 나옴", pytrace=False)

@@ -25,7 +25,7 @@ REPORT_PENDING = "보고서 생성 전 (M9)"
 entry = ui.current_cve()
 
 
-EVAL_INNER_HEIGHT = 250   # evaluation.json 세부 탭 높이. 넘치면 이 탭 안에서만 스크롤
+EVAL_INNER_HEIGHT = 300   # evaluation.json 세부 탭 높이. 넘치면 이 탭 안에서만 스크롤
 
 
 def _evaluation(ev: dict) -> None:
@@ -42,8 +42,13 @@ def _evaluation(ev: dict) -> None:
                f"· 후보 {ab.get('candidates', '–')} (tp {ab.get('tp', '–')} · fp {ab.get('fp', '–')} · "
                f"hold {ab.get('hold', '–')}) · κ {'–' if kappa is None else kappa}",
                help="κ: 라벨러 두 명의 일치도. " + " · ".join(f"라벨러 {k}: {v}" for k, v in labelers.items()))
-    rule_tab, scan_tab, acc_tab, fp_tab = st.tabs(["규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"],
-                                                  height=EVAL_INNER_HEIGHT)
+    # 첫 탭: 최신 Android 패치 반영 (예전에는 평가 아래 따로 있던 표. 탭 안 스크롤을 없애려고 옮김)
+    target = ui.scan_target()
+    latest_label = f"{target.name if target else '최신 Android'} 반영"
+    latest_tab, rule_tab, scan_tab, acc_tab, fp_tab = st.tabs(
+        [latest_label, "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"], height=EVAL_INNER_HEIGHT)
+    with latest_tab:
+        _latest_section(compact=True)
     with rule_tab:
         status = rv.get("inventory_status") or {}
         rows = [
@@ -63,11 +68,12 @@ def _evaluation(ev: dict) -> None:
         st.dataframe(pd.DataFrame(data.fp_reason_rows(ev)), hide_index=True, height="auto", placeholder="–")
 
 
-def _eval_section() -> None:
+def _eval_section() -> bool:
+    """평가 구역. evaluation.json 이 있으면 Android 17 표도 그 안쪽 탭에 그렸으므로 True."""
     evaluation = ui.evaluation()   # evaluation/evaluation.json 을 먼저
     if evaluation is not None:
         _evaluation(evaluation)
-        return
+        return True
     st.markdown("**평가 (eval.json)**")
     ev = ui.eval_result()
     if ev is None:
@@ -87,12 +93,17 @@ def _eval_section() -> None:
                      placeholder="–")
 
 
-def _latest_section() -> None:
-    """대표 CVE 의 최신 Android 패치 반영 (latest_check.json). 미반영 의심은 확인 위치를 비움 (L5)."""
+def _latest_section(compact: bool = False) -> None:
+    """대표 CVE 의 최신 Android 패치 반영 (latest_check.json). 미반영 의심은 확인 위치를 비움 (L5).
+    compact: 평가 안쪽 탭 안에 그릴 때 제목을 작은 글씨로."""
     checks = ui.latest_checks()
     target = ui.scan_target()
     name = target.name if target else "최신 Android"
-    st.markdown(f"**{name} 패치 반영 (대표 {len(checks)}건)**", help=data.LATEST_METHOD_HELP)
+    title = f"{name} 패치 반영 (대표 {len(checks)}건)"
+    if compact:
+        st.caption(title, help=data.LATEST_METHOD_HELP)
+    else:
+        st.markdown(f"**{title}**", help=data.LATEST_METHOD_HELP)
     if not checks:
         st.caption("latest_check.json 없음 (scripts/check_latest_patch.py 실행 전)")
         return
@@ -127,8 +138,8 @@ def _eval_tab() -> None:
     st.caption(":material/public: 전체 CVE 기준 (상단 CVE 선택과 무관)")
     left, right = st.columns([1, 1], gap="medium")
     with left:
-        _eval_section()
-        _latest_section()
+        if not _eval_section():   # evaluation.json 이 없을 때만 예전 자리(평가 아래)에
+            _latest_section()
     with right:
         _scope_section()
 

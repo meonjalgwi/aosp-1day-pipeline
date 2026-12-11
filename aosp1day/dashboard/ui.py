@@ -125,8 +125,11 @@ def scan_basis(cve_id: str | None) -> data.ScanBasis:
 def scan_basis_line(cve_id: str | None) -> None:
     """변종 후보·보고서 페이지 위: '스캔 기준: …' 한 줄 + (값이 서로 다르면) 경고 한 줄씩."""
     basis = scan_basis(cve_id)
-    st.caption(f":material/deployed_code: {basis.text}",
-               help="revision 은 candidates.json 의 aosp_revision, 브랜치는 dataset/aosp_target.md")
+    with st.container(horizontal=True, gap="medium"):
+        st.caption(f":material/deployed_code: {basis.text}", width="content",
+                   help="revision 은 candidates.json 의 aosp_revision, 브랜치는 dataset/aosp_target.md")
+        # 공개 기준 (Step 8): 전환 버튼 없이 항상 적용
+        st.caption(f":material/lock: {data.MASK_NOTICE}", help=data.MASK_HELP, width="content")
     for w in basis.warnings:
         st.caption(f":orange[:material/warning: {w}]")
 

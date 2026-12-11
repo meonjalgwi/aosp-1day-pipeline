@@ -598,7 +598,7 @@ def test_candidates_keep_public_and_map_columns(tmp_path: Path) -> None:
     fp_labels = {"labels": {"c0ffee000001": {"label": "fp", "fp_reason": "INTERNAL_ONLY"}}}
     rows = [data.candidate_row(c, fp_labels) for c in cands]
     assert list(rows[0]) == list(data.CANDIDATE_COLUMNS)
-    assert rows[0] == {"서비스": "", "메서드": "doX(int)", "Sink": "services/X.java:12",
+    assert rows[0] == {"서비스": "services/X.java", "메서드": "doX(int)", "Sink": "services/X.java:12",
                        "누락 Guard": "UID_PACKAGE_BINDING", "점수": 0.7, "검토": "likely", "라벨": "fp",
                        "fp 사유": "INTERNAL_ONLY", "회고": "CVE-0000-0002 · guard"}
     # 두 번째 후보는 labels 에 없음 → 라벨은 candidates.json 값, 위치는 비공개
@@ -1067,3 +1067,41 @@ def test_label_counts() -> None:
     assert data.label_counts(cands, LABELS_DOC) == {"fp": 1, "tp": 1, "hold": 1, "unreviewed": 1}
     assert data.label_counts([], LABELS_DOC) == {}
     assert data.label_counts(None, LABELS_DOC) is None
+
+
+# ----------------------------------------------------------------- 서비스 칸 · 후보 상세 (Step 6)
+
+
+@pytest.mark.parametrize("file, want", [
+    ("services/core/java/com/android/server/wm/WindowManagerService.java", "wm"),
+    ("services/core/java/com/android/server/media/MediaSessionService.java", "media"),
+    ("services/autofill/java/com/android/server/autofill/ui/SaveUi.java", "autofill"),
+    ("services/core/java/com/android/server/Fake.java", "services/core/java/com/android/server/Fake.java"),
+    ("core/java/android/hardware/usb/UsbInterface.java", "core/java/android/hardware/usb/UsbInterface.java"),
+    ("", ""),
+])
+def test_service_name(file: str, want: str) -> None:
+    assert data.service_name(file) == want
+
+
+def test_candidate_detail_public_and_private() -> None:
+    fp = _cand_l5("CVE-0:fp1")
+    fp["reason"] = "가짜 reason"
+    fp["location"]["revision"] = "abcdef0123456789"
+    fp["location"]["side"] = "aosp"
+    rows = dict(data.candidate_detail(fp, LABELS_DOC))
+    assert rows["위치"] == "svc/Fake.java:7"
+    assert rows["줄 기준"] == "줄 번호: 스캔 대상 코드 기준 (side aosp, revision abcdef01)"
+    assert (rows["snippet"], rows["missing_guard"], rows["reason"]) == ("fake()", "PERMISSION", "가짜 reason")
+    assert (rows["라벨 note"], rows["verified"]) == ("fp 근거", "v")
+    assert rows["도달성"] == data.REACH_NONE
+    # 비공개(tp·hold·라벨 없음·마스킹)는 None → 화면은 한 줄만
+    for cid in ("CVE-0:tp1", "CVE-0:hold1", "CVE-0:nolabel"):
+        assert data.candidate_detail(_cand_l5(cid), LABELS_DOC) is None
+    assert data.candidate_detail(_cand_l5("CVE-0:masked-1", file="(비공개: L5)", masked=True), LABELS_DOC) is None
+
+
+def test_candidate_detail_reachability_from_file() -> None:
+    c = _cand_l5("CVE-0:fp1")
+    c["reachability"] = "partial"
+    assert dict(data.candidate_detail(c, LABELS_DOC))["도달성"] == "partial"
