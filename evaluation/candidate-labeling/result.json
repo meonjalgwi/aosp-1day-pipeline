@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0",
+  "snapshot": {
+    "evaluated_at": "2026-12-09",
+    "documented_at": "2026-12-11",
+    "aosp_revision": "android17-qpr2-release@008444ab",
+    "before_pr": 78,
+    "representative_candidates": 35,
+    "expanded_candidates": 18,
+    "total_candidates": 53,
+    "post_pr78_expanded_candidates": 13,
+    "requires_recalculation_after_pr78": true
+  },
+  "labelers": {
+    "A": {
+      "actor": "Claude Code",
+      "human_review": "zv9uvr",
+      "labeled_at": "2026-12-07",
+      "basis": "Android 17 source and caller-path review"
+    },
+    "B": {
+      "actor": "Codex",
+      "human_review": "gusdkcjs4",
+      "labeled_at": "2026-12-09",
+      "blind_to_A": true,
+      "criteria": "docs/limitations.md L4"
+    }
+  },
+  "counts": {
+    "representative": {"tp": 1, "hold": 1, "fp": 33, "total": 35},
+    "expanded": {"tp": 0, "hold": 0, "fp": 18, "total": 18},
+    "total": {"tp": 1, "hold": 1, "fp": 51, "total": 53}
+  },
+  "precision": {
+    "lower_bound": {"numerator": 1, "denominator": 53, "value": 0.0188679245},
+    "upper_bound_hold_as_tp": {"numerator": 2, "denominator": 53, "value": 0.0377358491},
+    "excluding_hold": {"numerator": 1, "denominator": 52, "value": 0.0192307692}
+  },
+  "agreement": {
+    "scope": 35,
+    "three_class": {
+      "labels": ["tp", "hold", "fp"],
+      "A_counts": {"tp": 1, "hold": 1, "fp": 33},
+      "B_counts": {"tp": 0, "hold": 3, "fp": 32},
+      "exact_agreement": {"count": 31, "rate": 0.8857142857},
+      "expected_agreement": 0.8644897959,
+      "cohen_kappa": 0.1566265060
+    },
+    "binary_positive_vs_fp": {
+      "positive_labels": ["tp", "hold"],
+      "confusion": {"A_pos_B_pos": 1, "A_pos_B_neg": 1, "A_neg_B_pos": 2, "A_neg_B_neg": 31},
+      "exact_agreement": {"count": 32, "rate": 0.9142857143},
+      "expected_agreement": 0.8669387755,
+      "cohen_kappa": 0.3558282209,
+      "pabak": 0.8285714286,
+      "positive_specific_agreement": 0.4,
+      "both_positive": 1
+    }
+  },
+  "adjudication": {
+    "status": "proposed_pending_team_review",
+    "proposed_at": "2026-12-11",
+    "proposed_by": ["gusdkcjs4", "Codex"],
+    "disagreements": 4,
+    "proposal": {"keep_A_tp": 1, "keep_A_hold": 1, "keep_A_fp": 2},
+    "review_requested_from": ["zv9uvr", "seojinn0713"]
+  },
+  "disclosure": "Aggregate metrics only. Candidate identifiers, locations, code, and call paths are excluded under L5."
+}
