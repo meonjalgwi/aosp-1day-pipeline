@@ -1,9 +1,9 @@
 # 변종 후보 보고서 (공개용)
 
 - 스캔 대상: `008444ab4b0b`
-- 후보: 35건, 도달성 필터 후 35건
+- 후보: 35건, 도달성 필터 후 31건 (none·guarded 제외. 목록에는 모두 표시), 일반 앱 경로 후보(resolved·unknown) 31건
 - 판정: 오탐(fp) 33, 정탐(tp) 1, 판단 보류(hold) 1
-- 도달성: 미측정 35
+- 도달성: guarded 1, none 3, resolved 13, unknown 18
 - 오탐 이유: INTERNAL_ONLY 21, INTERPROCEDURAL_GUARD 5, NO_SECURITY_EFFECT 3, DUPLICATE 2, GUARD_NOT_IN_DICT 1, SOURCE_NOT_APP 1
 - 공개용: 오탐으로 확인된 후보만 위치를 남기고, 나머지는 위치·코드를 지웠습니다 (책임 있는 공개, L5).
 
@@ -38,7 +38,7 @@
 - 위치: (비공개: L5)
 - 탐지 API: `(비공개: L5)`
 - 누락으로 본 검사: 안전 API: readParcelableArray(2)
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 
 ### 2. CVE-2023-40094 판단 보류(hold)
 
@@ -47,7 +47,7 @@
 - 위치: (비공개: L5)
 - 탐지 API: `(비공개: L5)`
 - 누락으로 본 검사: PERMISSION
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 
 ### 3. CVE-2023-40094 오탐(fp)
 
@@ -62,7 +62,7 @@
 mRootWindowContainer.forAllDisplays(displayContent ->{mKeyguardController.setKeyguardShown(displayContent.getDisplayId(), keyguardShowing, aodShowing);})
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: INTERPROCEDURAL_GUARD - [android17 확인] 호출자 2곳 모두 상위 검사: ActivityTaskManagerService.java:3538 setLockScreenShown 의 checkCallingPermission(DEVICE_POWER), WindowOrganizerController.applyKeyguardState(2182) 는 applyHierarchyOp(1482) 를 거쳐 applyTransaction(247)·startTransition(319)·finishTransition(492) 의 enforceTaskPermission 뒤에서만 불리고, TaskFragmentOrganizer 경로는 enforceTaskFragmentOrganizerPermission(2749) 이 이 op 를 SecurityException 으로 막음
 
 ### 4. CVE-2023-40094 오탐(fp)
@@ -78,7 +78,7 @@ mRootWindowContainer.forAllDisplays(displayContent ->{mKeyguardController.setKey
 mRootWindowContainer.forAllDisplays(DisplayContent::wakeIfNeeded)
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] 호출자 onLocalVoiceInteractionStartedLocked 는 ActivityTaskManagerService.LocalService(6945).onLocalVoiceInteractionStarted(7088) 와 내부 setLastResumedActivityUncheckLocked(5916) 에서만 불림. 앱 Binder 진입점 아님
 
 ### 5. CVE-2023-40094 오탐(fp)
@@ -94,7 +94,7 @@ mRootWindowContainer.forAllDisplays(DisplayContent::wakeIfNeeded)
 mRootWindowContainer.forAllDisplays(DisplayContent::sleepIfNeeded)
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] 호출자 setLastResumedActivityUncheckLocked(5918, 내부), Task.finishIfVoiceActivity(private static)
 
 ### 6. CVE-2023-40094 오탐(fp)
@@ -110,7 +110,7 @@ mRootWindowContainer.forAllDisplays(DisplayContent::sleepIfNeeded)
 mRootWindowContainer.forAllDisplays(display -> display.setIsSleeping(true))
 ```
 
-- 도달성: 미측정
+- 도달성: guarded (확인한 경로가 모두 필요한 검사로 막힘)
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] ActivityTaskManagerService.LocalService.shuttingDown(7487) 에서만 불림. 그 밖 grep 결과는 이름만 같은 다른 클래스
 
 ### 7. CVE-2023-40094 오탐(fp)
@@ -126,7 +126,7 @@ mRootWindowContainer.forAllDisplays(display -> display.setIsSleeping(true))
 mAtms.mRootWindowContainer.forAllDisplays(dc ->{if(dc != defaultDisplay){hasDesktopDisplay[0]|= isDesktopModeSupportedOnDisplay(dc);}})
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: NO_SECURITY_EFFECT - forAllDisplays 로 boolean 만 계산하는 읽기 전용 메서드
 
 ### 8. CVE-2023-40094 오탐(fp)
@@ -142,7 +142,7 @@ mAtms.mRootWindowContainer.forAllDisplays(dc ->{if(dc != defaultDisplay){hasDesk
 mAtmService.mRootWindowContainer.forAllDisplays(DisplayContent::sleepIfNeeded)
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: INTERNAL_ONLY - 디스플레이 제거 처리(DisplayManager 콜백 경로). grep 결과 15개는 이름만 같은 remove() 호출
 
 ### 9. CVE-2023-40094 오탐(fp)
@@ -158,7 +158,7 @@ mAtmService.mRootWindowContainer.forAllDisplays(DisplayContent::sleepIfNeeded)
 mRootWindowContainer.forAllDisplays(displayContent ->{final boolean displayContentInReparentTransition = transition != null && ENABLE_DISPLAY_DISCONNECT_INTERACTION.isTrue()&&(transition.isDestinationForDisconnectDisplay(displayContent.mDisplayId)|| transition.isDisconnectDisplaySource(displayContent.mDisplayId));if(!displayContentInReparentTransition){displayContent.updateContentMode();}})
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERNAL_ONLY - DisplayUpdater.onDisplaysChanged(DisplayManager 리스너)에서만 불림
 
 ### 10. CVE-2023-40094 오탐(fp)
@@ -174,7 +174,7 @@ mRootWindowContainer.forAllDisplays(displayContent ->{final boolean displayConte
 mRootWindowContainer.forAllDisplays(displayContent ->{final int displayId = displayContent.getDisplayId();if(!newDisplayInfos.contains(displayId)){if(displayContent.isDefaultDisplay){throw new IllegalArgumentException("Can't remove the primary display.");}if(!handleReparentOnRemoveIfNeeded(transition, displayContent, displayChanges)){transition.collectExistenceChange(displayContent);removeDisplayContent(displayContent);transition.setReady(displayContent, true);}if(DEBUG){debugLog.append("- Removed[id=").append(displayId).append("]\n");}}})
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERNAL_ONLY - DisplayUpdater.onDisplaysChanged(DisplayManager 리스너)에서만 불림
 
 ### 11. CVE-2023-40094 오탐(fp)
@@ -190,7 +190,7 @@ mRootWindowContainer.forAllDisplays(displayContent ->{final int displayId = disp
 mService.mAtmService.mRootWindowContainer.forAllDisplays((displayContent)->{displayIds.add(displayContent.mDisplayId);})
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERPROCEDURAL_GUARD - [android17 확인] 유일한 호출자 WindowManagerService.registerDisplayWindowListener(5628) 가 5629 에서 mAtmService.enforceTaskPermission 후 호출. 반환값도 디스플레이 id 목록뿐
 
 ### 12. CVE-2023-40094 오탐(fp)
@@ -206,7 +206,7 @@ mService.mAtmService.mRootWindowContainer.forAllDisplays((displayContent)->{disp
 mService.mRoot.forAllDisplays(dc ->{dc.getDisplayRotation().pause();})
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: NO_SECURITY_EFFECT - 앱 자신의 drag 동안 회전 일시정지. 의도된 동작
 
 ### 13. CVE-2023-40094 오탐(fp)
@@ -222,7 +222,7 @@ mService.mRoot.forAllDisplays(dc ->{dc.getDisplayRotation().pause();})
 mService.mRoot.forAllDisplays(dc ->{dc.getDisplayRotation().resume();})
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: NO_SECURITY_EFFECT - drag 종료 후 회전 재개. 의도된 동작
 
 ### 14. CVE-2023-40094 오탐(fp)
@@ -238,7 +238,7 @@ mService.mRoot.forAllDisplays(dc ->{dc.getDisplayRotation().resume();})
 mService.mRoot.forAllDisplays(DisplayContent::sendNewConfiguration)
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] InputManagerService.notifyInputDevicesChanged(2640, '// Native callback') 에서만 불림
 
 ### 15. CVE-2023-40094 오탐(fp)
@@ -254,7 +254,7 @@ mService.mRoot.forAllDisplays(DisplayContent::sendNewConfiguration)
 forAllDisplays(dc ->{displayImePolicyMap.put(dc.getDisplayId(), dc.getImePolicy());displayImeFallbackDisplayMap.put(dc.getDisplayId(), dc.getImeFallbackDisplayId());})
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERNAL_ONLY - 디스플레이 IME 정책 캐시 갱신. 호출자 모두 내부 설정 경로
 
 ### 16. CVE-2023-40094 오탐(fp)
@@ -270,7 +270,7 @@ forAllDisplays(dc ->{displayImePolicyMap.put(dc.getDisplayId(), dc.getImePolicy(
 forAllDisplays(dc ->{dc.getInputMonitor().updateInputWindowsLw(true);dc.updateSystemGestureExclusion();dc.updateKeepClearAreas();})
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: INTERNAL_ONLY - WindowSurfacePlacer 레이아웃 루프. 앱이 직접 부르지 않음
 
 ### 17. CVE-2023-40094 오탐(fp)
@@ -286,7 +286,7 @@ forAllDisplays(dc ->{dc.getInputMonitor().updateInputWindowsLw(true);dc.updateSy
 ((RootWindowContainer)root).forAllDisplays(dc ->{final Task focusedTask = dc.mFocusedApp != null ? dc.mFocusedApp.getTask(): null;if(focusedTask != null){mTmpFocusedTasks.add(focusedTask);}processTaskInWindowContainer(dc);})
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: GUARD_NOT_IN_DICT - RunningTasks.java:863-867 callingUid·FLAG_ALLOWED·FLAG_CROSS_USERS 로 결과를 걸러냄(메서드 안 필터). 사전 Guard 호출 모양이 아니라 놓침
 
 ### 18. CVE-2023-40094 오탐(fp)
@@ -302,7 +302,7 @@ forAllDisplays(dc ->{dc.getInputMonitor().updateInputWindowsLw(true);dc.updateSy
 mRootWindowContainer.forAllDisplays(display ->{if(shouldIgnoreDisplayForTaskRestoration(display)){return;}if(!getUserManagerInternal().isUserVisible(userId, display.mDisplayId)){return;}boolean restored = false;if(userTasks != null){final IntArray rootTaskIdsToRestore = userTasks.get(display.mDisplayId);if(rootTaskIdsToRestore != null){for(int j = 0;j < rootTaskIdsToRestore.size();j++){final Task rootTask = mRootWindowContainer.getRootTask(rootTaskIdsToRestore.get(j));if(restoreRootTaskOnDisplay(rootTask, display.mDisplayId)){restored = true;}}}}if(!restored && display.getDefaultTaskDisplayArea().canHostHomeTask()){mRootWindowContainer.resumeHomeActivity(null, "switchUserOnDisplay", display.getDefaultTaskDisplayArea());}})
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] [17] 과 같은 경로
 
 ### 19. CVE-2023-40094 오탐(fp)
@@ -318,7 +318,7 @@ mRootWindowContainer.forAllDisplays(display ->{if(shouldIgnoreDisplayForTaskRest
 mRootWindowContainer.forAllDisplays(displayContent ->{if(shouldIgnoreDisplayForTaskRestoration(displayContent)){return;}if(!isDisplayVisibleToCurrentUser(displayContent.mDisplayId)){return;}final IntArray visibleRootTasks = new IntArray();displayContent.forAllRootTasks(rootTask ->{if(rootTask.isVisible()){visibleRootTasks.add(rootTask.getRootTaskId());}}, false);if(visibleRootTasks.size()> 0){visibleRootTasksPerDisplay.put(displayContent.mDisplayId, visibleRootTasks);}})
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] RootWindowContainer.switchUser(2070) <- ActivityTaskManagerService.LocalService.switchUser(8330) <- WindowManagerService 사용자 전환. 앱 진입점 아님
 
 ### 20. CVE-2023-40094 오탐(fp)
@@ -334,7 +334,7 @@ mRootWindowContainer.forAllDisplays(displayContent ->{if(shouldIgnoreDisplayForT
 service.mRoot.forAllDisplays(DisplayContent::updateSystemGestureExclusionLimit)
 ```
 
-- 도달성: 미측정
+- 도달성: none (Binder 진입점까지 가는 경로 없음)
 - 오탐 이유: INTERNAL_ONLY - WindowManagerService 생성자에서 DeviceConfig 콜백으로만 불림
 
 ### 21. CVE-2023-40094 오탐(fp)
@@ -350,7 +350,7 @@ service.mRoot.forAllDisplays(DisplayContent::updateSystemGestureExclusionLimit)
 mRoot.forAllDisplays(display ->{mDisplayWindowSettings.applySettingsToDisplayLocked(display);display.reconfigureDisplayLocked();})
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERNAL_ONLY - Settings.Global 옵저버. 해당 설정 쓰기는 WRITE_SECURE_SETTINGS 필요
 
 ### 22. CVE-2023-40094 오탐(fp)
@@ -366,7 +366,7 @@ mRoot.forAllDisplays(display ->{mDisplayWindowSettings.applySettingsToDisplayLoc
 mRoot.forAllDisplays(dc -> dc.reapplyMagnificationSpec(t))
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] IWindowManager.aidl 에 없음. InputManagerCallback.notifyConfigurationChanged 에서 불림
 
 ### 23. CVE-2023-40094 오탐(fp)
@@ -382,7 +382,7 @@ mRoot.forAllDisplays(dc -> dc.reapplyMagnificationSpec(t))
 mRoot.forAllDisplays(display ->{mDisplayWindowSettings.applySettingsToDisplayLocked(display);display.reconfigureDisplayLocked();if(DesktopExperienceFlags.ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT.isTrue()){display.updateShouldShowSystemDecorations();}})
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] 호출자 startUserSwitchTransition 이 IWindowManager.aidl 에 없음 (시스템 내부 사용자 전환)
 
 ### 24. CVE-2023-40094 오탐(fp)
@@ -398,7 +398,7 @@ mRoot.forAllDisplays(display ->{mDisplayWindowSettings.applySettingsToDisplayLoc
 mRoot.forAllDisplays(dc ->{if(dc.mDisplay.getType()== Display.TYPE_INTERNAL){dc.setMaxUiWidth(mMaxUiWidth);dc.reconfigureDisplayLocked();}})
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] 호출자 enableScreenAfterBoot·performBootTimeout·showBootMessage 가 IWindowManager.aidl 에 없음 (부팅 처리)
 
 ### 25. CVE-2023-40094 오탐(fp)
@@ -414,7 +414,7 @@ mRoot.forAllDisplays(dc ->{if(dc.mDisplay.getType()== Display.TYPE_INTERNAL){dc.
 mRoot.forAllDisplays(DisplayContent::reconfigureDisplayLocked)
 ```
 
-- 도달성: 미측정
+- 도달성: none (Binder 진입점까지 가는 경로 없음)
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] displayReady 가 IWindowManager.aidl 에 없음. SystemServer.startOtherServices 에서만 불림
 
 ### 26. CVE-2023-40094 오탐(fp)
@@ -430,7 +430,7 @@ mRoot.forAllDisplays(DisplayContent::reconfigureDisplayLocked)
 mRoot.forAllDisplays(dc ->{final int displayId = dc.getDisplayId();pw.print(" Minimum task size of display#");pw.print(displayId);pw.print(' ');pw.println(dc.mMinSizeOfResizeableTaskDp);})
 ```
 
-- 도달성: 미측정
+- 도달성: none (Binder 진입점까지 가는 경로 없음)
 - 오탐 이유: INTERPROCEDURAL_GUARD - [android17 확인] dump(7772) 가 7773 DumpUtils.checkDumpPermission 후 PriorityDump 로 doDump 호출. 출력만 함
 
 ### 27. CVE-2023-40094 오탐(fp)
@@ -446,7 +446,7 @@ mRoot.forAllDisplays(dc ->{final int displayId = dc.getDisplayId();pw.print(" Mi
 mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().updateCurrentUserResources())
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] onOverlayChanged 가 IWindowManager.aidl 에 없음
 
 ### 28. CVE-2023-40094 오탐(fp)
@@ -462,7 +462,7 @@ mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().updateCurrentUserResources())
 mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().onResourcesUpdated())
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: DUPLICATE - [26] 과 같은 메서드의 다른 forAllDisplays 호출 줄
 
 ### 29. CVE-2023-40094 오탐(fp)
@@ -478,7 +478,7 @@ mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().onResourcesUpdated())
 mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().onOverlayChanged())
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: DUPLICATE - [26] 과 같은 메서드의 다른 forAllDisplays 호출 줄
 
 ### 30. CVE-2023-40094 오탐(fp)
@@ -494,7 +494,7 @@ mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().onOverlayChanged())
 mRoot.forAllDisplays(display ->{if(display.getDisplayId()!= currentDisplayId){display.setImeInputTarget(null);}})
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] WindowManagerService.LocalService.updateImeTargetWindow (WindowManagerInternal)
 
 ### 31. CVE-2023-40094 오탐(fp)
@@ -510,7 +510,7 @@ mRoot.forAllDisplays(display ->{if(display.getDisplayId()!= currentDisplayId){di
 mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().getRefreshRatePolicy().addRefreshRateRangeForPackage(packageName, minRefreshRate, maxRefreshRate))
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] WindowManagerService.LocalService.addRefreshRateRangeForPackage (WindowManagerInternal)
 
 ### 32. CVE-2023-40094 오탐(fp)
@@ -526,7 +526,7 @@ mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().getRefreshRatePolicy().addRefre
 mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().getRefreshRatePolicy().removeRefreshRateRangeForPackage(packageName))
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: INTERNAL_ONLY - [android17 확인] WindowManagerService.LocalService.removeRefreshRateRangeForPackage (WindowManagerInternal)
 
 ### 33. CVE-2023-40111 오탐(fp)
@@ -542,7 +542,7 @@ mRoot.forAllDisplays(dc -> dc.getDisplayPolicy().getRefreshRatePolicy().removeRe
 MediaButtonReceiverHolder.create(mCurrentFullUserRecord.mFullUserId, pi, "")
 ```
 
-- 도달성: 미측정
+- 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
 - 오탐 이유: SOURCE_NOT_APP - [android17 확인] PendingIntent 는 mCustomMediaKeyDispatcher.getMediaButtonReceiver 가 돌려줌. 디스패처는 시스템 클래스패스의 클래스를 리플렉션으로 만든 객체라 PendingIntent 를 앱이 직접 넘기지 않음 (원 CVE 는 앱이 넘긴 PendingIntent)
 
 ### 34. CVE-2024-0037 오탐(fp)
@@ -558,7 +558,7 @@ MediaButtonReceiverHolder.create(mCurrentFullUserRecord.mFullUserId, pi, "")
 s.renderSuggestion(callback, presentation, width, height, hostInputToken, displayId, userId, sessionId)
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERPROCEDURAL_GUARD - [android17 확인] 유일한 호출자 RemoteInlineSuggestionViewConnector.renderSuggestion(89) 이 91 에서 Helper.sanitizeSlice(...) == null 이면 중단 후 97 에서 호출
 
 ### 35. CVE-2024-0037 오탐(fp)
@@ -574,7 +574,7 @@ s.renderSuggestion(callback, presentation, width, height, hostInputToken, displa
 mRemoteInlineSuggestionViewConnector.renderSuggestion(mWidth, mHeight, mInlineSuggestionUiCallback)
 ```
 
-- 도달성: 미측정
+- 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 - 오탐 이유: INTERPROCEDURAL_GUARD - [android17 확인] 호출 대상 RemoteInlineSuggestionViewConnector.renderSuggestion 안 91 에서 sanitizeSlice 검사 (CVE-2024-0037 수정 위치)
 
 ## 한계

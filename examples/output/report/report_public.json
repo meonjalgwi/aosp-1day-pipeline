@@ -2,7 +2,7 @@
   "summary": {
     "revision_check": {
       "candidates": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
-      "reach": "",
+      "reach": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
       "match": true
     },
     "aosp_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
@@ -22,9 +22,13 @@
       "SOURCE_NOT_APP": 1
     },
     "reachability": {
-      "미측정": 35
+      "resolved": 13,
+      "guarded": 1,
+      "unknown": 18,
+      "none": 3
     },
-    "after_reach_filter": 35,
+    "after_reach_filter": 31,
+    "app_reachable": 31,
     "public": true
   },
   "rules": [
@@ -160,10 +164,11 @@
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
       "note": "[android17 확인] 호출자 2곳 모두 상위 검사: ActivityTaskManagerService.java:3538 setLockScreenShown 의 checkCallingPermission(DEVICE_POWER), WindowOrganizerController.applyKeyguardState(2182) 는 applyHierarchyOp(1482) 를 거쳐 applyTransaction(247)·startTransition(319)·finishTransition(492) 의 enforceTaskPermission 뒤에서만 불리고, TaskFragmentOrganizer 경로는 enforceTaskFragmentOrganizerPermission(2749) 이 이 op 를 SecurityException 으로 막음",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -183,10 +188,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] 호출자 onLocalVoiceInteractionStartedLocked 는 ActivityTaskManagerService.LocalService(6945).onLocalVoiceInteractionStarted(7088) 와 내부 setLastResumedActivityUncheckLocked(5916) 에서만 불림. 앱 Binder 진입점 아님",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -206,10 +212,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] 호출자 setLastResumedActivityUncheckLocked(5918, 내부), Task.finishIfVoiceActivity(private static)",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -229,10 +236,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] ActivityTaskManagerService.LocalService.shuttingDown(7487) 에서만 불림. 그 밖 grep 결과는 이름만 같은 다른 클래스",
-      "reachability": null,
+      "reachability": "guarded",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -252,10 +260,11 @@
       "label": "fp",
       "fp_reason": "NO_SECURITY_EFFECT",
       "note": "forAllDisplays 로 boolean 만 계산하는 읽기 전용 메서드",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -275,10 +284,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "디스플레이 제거 처리(DisplayManager 콜백 경로). grep 결과 15개는 이름만 같은 remove() 호출",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -298,10 +308,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "DisplayUpdater.onDisplaysChanged(DisplayManager 리스너)에서만 불림",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -321,10 +332,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "DisplayUpdater.onDisplaysChanged(DisplayManager 리스너)에서만 불림",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -344,10 +356,11 @@
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
       "note": "[android17 확인] 유일한 호출자 WindowManagerService.registerDisplayWindowListener(5628) 가 5629 에서 mAtmService.enforceTaskPermission 후 호출. 반환값도 디스플레이 id 목록뿐",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -367,10 +380,11 @@
       "label": "fp",
       "fp_reason": "NO_SECURITY_EFFECT",
       "note": "앱 자신의 drag 동안 회전 일시정지. 의도된 동작",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -390,10 +404,11 @@
       "label": "fp",
       "fp_reason": "NO_SECURITY_EFFECT",
       "note": "drag 종료 후 회전 재개. 의도된 동작",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -413,10 +428,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] InputManagerService.notifyInputDevicesChanged(2640, '// Native callback') 에서만 불림",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -436,10 +452,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "WindowSurfacePlacer 레이아웃 루프. 앱이 직접 부르지 않음",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -459,10 +476,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "디스플레이 IME 정책 캐시 갱신. 호출자 모두 내부 설정 경로",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -482,10 +500,11 @@
       "label": "fp",
       "fp_reason": "GUARD_NOT_IN_DICT",
       "note": "RunningTasks.java:863-867 callingUid·FLAG_ALLOWED·FLAG_CROSS_USERS 로 결과를 걸러냄(메서드 안 필터). 사전 Guard 호출 모양이 아니라 놓침",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -505,10 +524,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] RootWindowContainer.switchUser(2070) <- ActivityTaskManagerService.LocalService.switchUser(8330) <- WindowManagerService 사용자 전환. 앱 진입점 아님",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -528,10 +548,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] [17] 과 같은 경로",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -551,10 +572,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "WindowManagerService 생성자에서 DeviceConfig 콜백으로만 불림",
-      "reachability": null,
+      "reachability": "none",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -574,10 +596,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "Settings.Global 옵저버. 해당 설정 쓰기는 WRITE_SECURE_SETTINGS 필요",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -597,10 +620,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] IWindowManager.aidl 에 없음. InputManagerCallback.notifyConfigurationChanged 에서 불림",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -620,10 +644,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] 호출자 startUserSwitchTransition 이 IWindowManager.aidl 에 없음 (시스템 내부 사용자 전환)",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -643,10 +668,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] 호출자 enableScreenAfterBoot·performBootTimeout·showBootMessage 가 IWindowManager.aidl 에 없음 (부팅 처리)",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -666,10 +692,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] displayReady 가 IWindowManager.aidl 에 없음. SystemServer.startOtherServices 에서만 불림",
-      "reachability": null,
+      "reachability": "none",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -689,10 +716,11 @@
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
       "note": "[android17 확인] dump(7772) 가 7773 DumpUtils.checkDumpPermission 후 PriorityDump 로 doDump 호출. 출력만 함",
-      "reachability": null,
+      "reachability": "none",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -712,10 +740,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] onOverlayChanged 가 IWindowManager.aidl 에 없음",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -735,10 +764,11 @@
       "label": "fp",
       "fp_reason": "DUPLICATE",
       "note": "[26] 과 같은 메서드의 다른 forAllDisplays 호출 줄",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -758,10 +788,11 @@
       "label": "fp",
       "fp_reason": "DUPLICATE",
       "note": "[26] 과 같은 메서드의 다른 forAllDisplays 호출 줄",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -781,10 +812,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] WindowManagerService.LocalService.updateImeTargetWindow (WindowManagerInternal)",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -804,10 +836,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] WindowManagerService.LocalService.addRefreshRateRangeForPackage (WindowManagerInternal)",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -827,10 +860,11 @@
       "label": "fp",
       "fp_reason": "INTERNAL_ONLY",
       "note": "[android17 확인] WindowManagerService.LocalService.removeRefreshRateRangeForPackage (WindowManagerInternal)",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -850,10 +884,11 @@
       "label": "hold",
       "fp_reason": null,
       "note": "(비공개: L5)",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": true
     },
     {
@@ -873,10 +908,11 @@
       "label": "tp",
       "fp_reason": null,
       "note": "(비공개: L5)",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": true
     },
     {
@@ -896,10 +932,11 @@
       "label": "fp",
       "fp_reason": "SOURCE_NOT_APP",
       "note": "[android17 확인] PendingIntent 는 mCustomMediaKeyDispatcher.getMediaButtonReceiver 가 돌려줌. 디스패처는 시스템 클래스패스의 클래스를 리플렉션으로 만든 객체라 PendingIntent 를 앱이 직접 넘기지 않음 (원 CVE 는 앱이 넘긴 PendingIntent)",
-      "reachability": null,
+      "reachability": "resolved",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -919,10 +956,11 @@
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
       "note": "[android17 확인] 유일한 호출자 RemoteInlineSuggestionViewConnector.renderSuggestion(89) 이 91 에서 Helper.sanitizeSlice(...) == null 이면 중단 후 97 에서 호출",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     },
     {
@@ -942,10 +980,11 @@
       "label": "fp",
       "fp_reason": "INTERPROCEDURAL_GUARD",
       "note": "[android17 확인] 호출 대상 RemoteInlineSuggestionViewConnector.renderSuggestion 안 91 에서 sanitizeSlice 검사 (CVE-2024-0037 수정 위치)",
-      "reachability": null,
+      "reachability": "unknown",
       "call_path": [],
       "present_guards": [],
       "unresolved": [],
+      "entry_restrictions": [],
       "masked": false
     }
   ]

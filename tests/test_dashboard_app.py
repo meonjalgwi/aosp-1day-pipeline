@@ -198,12 +198,20 @@ def test_patch_info_bulletin_help_real_0037() -> None:
 
 
 def test_overview_placeholders() -> None:
-    """숫자 카드 4개(st.metric), 회고 평가 요약은 '평가 전'. '화면 준비 중' 자리는 없음."""
+    """숫자 카드 4개(st.metric), 회고 평가 요약은 실제 파일이 있으면 그 값 (대기 문구는 tmp 저장소 테스트에서).
+    '화면 준비 중' 자리는 없음."""
     at = _run("views/overview.py")
     values = [m.value for m in at.markdown]
     assert "**숫자 카드**" not in values
     assert "**회고 평가 요약**" in values
-    assert ":gray[:material/hourglass_empty: **회고 검증 결과 없음 (#81 병합 후 연결)**]" in values
+    retro_path = ROOT / "evaluation/retro/result.json"
+    if retro_path.is_file():
+        s = json.loads(retro_path.read_text(encoding="utf-8"))["summary"]
+        assert (f"일치 method {s['method_matches']} · file {s['file_matches']} (규칙 {len(s['rules'])}개 전체)"
+                in [c.value for c in at.caption])
+        assert data.RETRO_NONE not in " ".join(values)
+    else:
+        assert f":gray[:material/hourglass_empty: **{data.RETRO_NONE}**]" in values
     assert not any("카드 범위를 팀에 확인" in c.value for c in at.caption)
     assert [m.label for m in at.metric] == ["수정 유형", "규칙 판정", "변종 후보 수", "판정 진행률"]
     assert [t.label for t in at.tabs] == ["패치 정보", "diff"]
@@ -1010,7 +1018,7 @@ def test_report_evaluation_real() -> None:
     line = next(c.value for c in at.caption if c.value.startswith("주 지표 Track A+B"))
     assert f"Precision {data.pct(ab['precision'])} · 오탐률 {data.pct(ab['fp_rate'])}" in line
     assert f"후보 {ab['candidates']} (tp {ab['tp']} · fp {ab['fp']} · hold {ab['hold']})" in line
-    assert ("κ – (#83)" in line) is (ev["kappa"] is None)
+    assert line.endswith("κ" + _expected_kappa_text(ROOT))
     inner = [t.label for t in at.tabs if t.label not in ("평가 결과", "보고서 미리보기", "다운로드")]
     assert inner == [f"{data.load_scan_target().name} 반영", "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유",
                      "회고 검증", "도달성", "grep 비교", "라벨 일치도"]
@@ -1216,8 +1224,7 @@ def test_no_private_candidate_leak_anywhere() -> None:
 
 def test_report_preview_and_download_real() -> None:
     rep = data.load_public_report()
-    if rep.status == "missing":
-        pytest.skip("examples/output/report 없음")
+    assert rep.status == "ok"                                   # examples/output/report 는 저장소에 있음
     raw = json.loads((ROOT / "examples/output/report" / rep.json_name).read_text(encoding="utf-8"))
     at = _run("views/report.py", "CVE-2023-40094")
     assert not at.exception, [e.value for e in at.exception]
@@ -1242,24 +1249,25 @@ def test_report_preview_not_public(tmp_repo: Path) -> None:
 
 # ----------------------------------------------------------------- 팀원 PR 평가 결과 (#81 회고 · #65 도달성 · #71 grep)
 
-PR_RESULTS = {   # 이름 → (브랜치, 파일)
-    "retro": ("origin/eval/retro", "evaluation/retro/result.json"),
-    "reach": ("origin/feature/m3-reach", "evaluation/reach/result.json"),
-    "baseline": ("origin/feature/baseline-grep", "evaluation/baseline/result.json"),
+PR_RESULTS = {   # 이름 → 저장소 파일 (#81·#65·#71 병합으로 main 에 있음)
+    "retro": "evaluation/retro/result.json",
+    "reach": "evaluation/reach/result.json",
+    "baseline": "evaluation/baseline/result.json",
 }
 
 
+def _copy_from_worktree(root: Path, path: str) -> bytes:
+    """작업 트리의 파일을 tmp 루트 같은 위치에 복사 (원격 브랜치를 읽지 않음, 없으면 실패)."""
+    src = ROOT / path
+    assert src.is_file(), f"{path} 가 작업 트리에 없음"
+    (root / path).parent.mkdir(parents=True, exist_ok=True)
+    (root / path).write_bytes(src.read_bytes())
+    return src.read_bytes()
+
+
 def _copy_pr_results(root: Path) -> dict[str, dict]:
-    """세 PR 브랜치의 result.json 을 git show 로 tmp 에 복사 (값은 이 파일에서 꺼내 비교). 브랜치가 없으면 skip."""
-    out = {}
-    for name, (ref, path) in PR_RESULTS.items():
-        res = subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:{path}"], capture_output=True)
-        if res.returncode != 0:
-            pytest.skip(f"{ref}:{path} 를 읽을 수 없음 (fetch 필요)")
-        (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_bytes(res.stdout)
-        out[name] = json.loads(res.stdout)
-    return out
+    """세 result.json 을 작업 트리에서 tmp 에 복사 (값은 이 파일에서 꺼내 비교)."""
+    return {name: json.loads(_copy_from_worktree(root, path)) for name, path in PR_RESULTS.items()}
 
 
 def _with_real_outputs(root: Path) -> None:
@@ -1328,7 +1336,7 @@ def test_pr_results_tables_match_files(tmp_repo: Path) -> None:
     note = bs["metrics"]["grep"]["note"]
     assert any(note in (c.help or "") for c in at.caption)                 # 설명 문구는 ⓘ
     # 출처 ⓘ
-    for name, (_, path) in PR_RESULTS.items():
+    for name, path in PR_RESULTS.items():
         assert any(c.value.startswith(f":material/description: {path} · ") for c in at.caption)
     # revision 이 스캔 기준과 같으면 경고 없음 / 다르면 경고
     same = data.revision_warning(cs["aosp_revision"], data.load_scan_target(), "도달성 결과") is None
@@ -1371,17 +1379,27 @@ def test_no_private_leak_with_pr_results(tmp_repo: Path) -> None:
 
 # ----------------------------------------------------------------- #83 라벨 일치도 문서 (evaluation/candidate-labeling/README.md)
 
-LABEL_AGREEMENT_REF = ("origin/codex/m11-label-agreement-summary", "evaluation/candidate-labeling/README.md")
+LABEL_AGREEMENT_PATH = "evaluation/candidate-labeling/README.md"   # #83 병합으로 main 에 있음
 
 
 def _copy_label_agreement(root: Path) -> str:
-    ref, path = LABEL_AGREEMENT_REF
-    res = subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:{path}"], capture_output=True)
-    if res.returncode != 0:
-        pytest.skip(f"{ref}:{path} 를 읽을 수 없음 (fetch 필요)")
-    (root / path).parent.mkdir(parents=True, exist_ok=True)
-    (root / path).write_bytes(res.stdout)
-    return res.stdout.decode("utf-8")
+    return _copy_from_worktree(root, LABEL_AGREEMENT_PATH).decode("utf-8")
+
+
+def _expected_kappa_text(root: Path) -> str:
+    """주 지표 줄 κ 뒤에 올 글자를 표시 규칙 순서대로 파일에서 계산:
+    evaluation.json kappa → #83 result.json 3분류 κ → #83 README → '– (#83)'."""
+    ev = json.loads((root / "examples/output/evaluation/evaluation.json").read_text(encoding="utf-8"))
+    if ev.get("kappa") is not None:
+        return f" {ev['kappa']}"
+    result_path = root / "evaluation/candidate-labeling/result.json"
+    if result_path.is_file():
+        k = json.loads(result_path.read_text(encoding="utf-8"))["agreement"]["three_class"].get("cohen_kappa")
+        if k is not None:
+            return f" {k} (#83)"
+    if (root / "evaluation/candidate-labeling/README.md").is_file():
+        return ": 라벨 일치도 탭 (#83)"
+    return " – (#83)"
 
 
 def _kappa_line(at: AppTest) -> str:
@@ -1435,8 +1453,7 @@ def test_leak_check_catches_original_ids_in_old_report(tmp_repo: Path) -> None:
                  "examples/output/CVE-2023-40094/candidates.json", "examples/output/CVE-2023-40109/candidates.json",
                  "examples/output/report/report_public.json", "examples/output/report/report_public.md"):
         res = subprocess.run(["git", "-C", str(ROOT), "show", f"{OLD_REPORT_COMMIT}:{path}"], capture_output=True)
-        if res.returncode != 0:
-            pytest.skip(f"{OLD_REPORT_COMMIT}:{path} 를 읽을 수 없음")
+        assert res.returncode == 0, f"{OLD_REPORT_COMMIT}:{path} 를 읽을 수 없음"   # 이 저장소 이력의 커밋 (원격 아님)
         (tmp_repo / path).write_bytes(res.stdout)
     labels = json.loads((out / "labels.json").read_text(encoding="utf-8"))["labels"]
     original = [k for k, v in labels.items() if v.get("label") != "fp" and ":masked-" not in k]
@@ -1453,13 +1470,7 @@ LABEL_RESULT_PATH = "evaluation/candidate-labeling/result.json"
 
 
 def _copy_label_result(root: Path) -> dict:
-    ref = LABEL_AGREEMENT_REF[0]
-    res = subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:{LABEL_RESULT_PATH}"], capture_output=True)
-    if res.returncode != 0:
-        pytest.skip(f"{ref}:{LABEL_RESULT_PATH} 를 읽을 수 없음 (fetch 필요)")
-    (root / LABEL_RESULT_PATH).parent.mkdir(parents=True, exist_ok=True)
-    (root / LABEL_RESULT_PATH).write_bytes(res.stdout)
-    return json.loads(res.stdout)
+    return json.loads(_copy_from_worktree(root, LABEL_RESULT_PATH))
 
 
 def test_label_agreement_result_table(tmp_repo: Path) -> None:

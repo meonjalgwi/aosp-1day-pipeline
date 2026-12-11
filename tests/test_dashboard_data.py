@@ -1152,9 +1152,7 @@ def test_public_report_plain_names(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 def test_public_report_real_has_no_private_values() -> None:
     """실제 examples/output/report: 내려받는 두 파일에 비공개 후보 값이 없음 (값은 labels·candidates 에서, 출력은 개수만)."""
     rep = data.load_public_report()
-    if rep.status == "missing":
-        pytest.skip("examples/output/report 없음")
-    assert rep.status == "ok"
+    assert rep.status == "ok"                                   # examples/output/report 는 저장소에 있음
     labels = data.load_labels()["labels"]
     top = json.loads((ROOT / "examples/output/candidates.json").read_text(encoding="utf-8"))["candidates"]
     mask = "(비공개: L5)"   # #79 마스킹 값: 원본이 아니므로 비교하지 않음

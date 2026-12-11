@@ -38,12 +38,17 @@
 - 파일: `examples/output/report/report_public.md` · `report_public.json` (CVE 전체를 묶은 한 파일). 만드는 명령:
 
   ```bash
-  aosp1day report-candidates --candidates examples/output/candidates.json --public --out-dir examples/output/report
+  aosp1day report-candidates --candidates examples/output/candidates.json --reach output/reach/rows.json \
+      --public --out-dir examples/output/report
   ```
 
   (`--public` 이면 `reporting.write()` 가 `report_public.*` 이름으로 씀)
-- #79 마스킹 후보(`examples/output/candidates.json`, tp·hold 는 `<CVE>:masked-N`)로 생성. 도달성은 아직 없어서 `--reach` 없이 만들었고,
-  #65 병합 뒤 `--reach` 로 다시 생성. 생성 뒤 `python scripts/mask_l5.py --check` 로 report json 까지 확인.
+- #79 마스킹 후보(`examples/output/candidates.json`, tp·hold 는 `<CVE>:masked-N`)와 #65 도달성 rows 로 생성.
+  생성 뒤 `python scripts/mask_l5.py --check` 로 report json 까지 확인.
+- `--reach` 의 rows 파일(`output/reach/rows.json`, L5 로 커밋 안 함)은 `scripts/eval_reach.py --rows-out` 로 만듭니다
+  ([evaluation/reach/README.md](../../evaluation/reach/README.md)). 마스킹된 2건은 위치가 지워져 그대로 재면 `not_in_tree` 가 되므로,
+  위치는 #79 이전 후보(`3e41578^`)에서, id 는 지금 마스킹 id 로 맞춘 임시 후보 파일(저장소 밖)로 잽니다.
+  이렇게 잰 summary 가 `evaluation/reach/result.json` 과 같고(35건 분석), 보고서의 `after_reach_filter` 는 31건입니다.
 - `report_public.json` 의 `summary.public` 이 `true` 일 때만 미리보기·다운로드에 보입니다. 아니면 "공개용 보고서 아님 (L5)".
   `report_public.*` 이 없으면 `report.md`·`report.json` 을 같은 기준으로 찾습니다.
 - 보고서 미리보기: 캡션 "M9 공개용 보고서 · 대표 N건 전체 · report_public.md (선택한 CVE 와 무관)"(N = report json 의 rules 수), 본문은 칸 안에서만 스크롤.
