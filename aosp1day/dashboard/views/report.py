@@ -59,7 +59,8 @@ def _latest_section() -> None:
 
 
 def _reason_table(items: list[data.ReasonCount], with_notes: bool) -> None:
-    rows = [{"사유": r.code, "설명": r.text, "기록 수": r.count, **({"메모": " / ".join(r.notes)} if with_notes else {})}
+    # 숫자 열을 사유 바로 뒤에: 설명·메모가 길어 표가 가로로 스크롤돼도 기록 수는 늘 보이게
+    rows = [{"사유": r.code, "기록 수": r.count, "설명": r.text, **({"메모": " / ".join(r.notes)} if with_notes else {})}
             for r in items]
     if not rows:
         st.caption("없음")

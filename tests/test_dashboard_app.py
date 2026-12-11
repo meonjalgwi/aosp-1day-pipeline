@@ -866,3 +866,18 @@ def test_report_latest_table(tmp_repo: Path) -> None:
     assert list(df["판정"]) == ["미반영 의심", "반영됨", "반영됨"]
     assert list(df["확인 위치"]) == ["–", "같은 메서드", "위임된 메서드 (1단계)"]
     assert list(df["원래 위치 재탐지"]) == [0, 0, 0]
+
+
+def test_diff_tab_without_patch_has_no_title() -> None:
+    """patch.diff 가 없는 CVE(CVE-2023-21244): '원래 패치' 제목 없이 안내만."""
+    assert not (ROOT / "sources/CVE-2023-21244/patch.diff").exists()
+    at = _run("views/overview.py", "CVE-2023-21244")
+    assert not any(m.value.startswith("**원래 패치") for m in at.markdown)
+    assert ":material/info: diff 는 sources/CVE-2023-21244/patch.diff 가 있는 CVE 만 제공" in [c.value for c in at.caption]
+
+
+def test_reason_tables_put_count_second(tmp_repo: Path) -> None:
+    """제외·보류 사유 표: 기록 수가 사유 바로 뒤 (설명이 길어도 가로 스크롤 없이 보이게)."""
+    at = _run("views/report.py", "CVE-2023-40105")
+    tables = [d.value for d in at.dataframe if "사유" in d.value.columns]
+    assert [list(t.columns) for t in tables] == [["사유", "기록 수", "설명", "메모"], ["사유", "기록 수", "설명"]]

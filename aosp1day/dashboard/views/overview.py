@@ -82,12 +82,13 @@ DIFF_HEIGHT = 260   # diff 코드 칸 높이. 넘치면 이 칸 안에서만 스
 
 
 def _diff(e: data.CveEntry) -> None:
-    """sources/<CVE>/patch.diff 원문 그대로 (내용 수정·발췌 없음). 없으면 안내 + 커밋 해시."""
-    src = ui.source(e.cve_id)
-    st.markdown(f"**{data.patch_title(e, src.meta if src else None)}**")
+    """sources/<CVE>/patch.diff 원문 그대로 (내용 수정·발췌 없음). 없으면 '원래 패치' 제목 없이 커밋 해시 + 안내."""
+    diff = ui.patch_diff(e.cve_id)
+    if diff is not None:
+        src = ui.source(e.cve_id)
+        st.markdown(f"**{data.patch_title(e, src.meta if src else None)}**")
     if e.commit:
         st.caption(f"커밋 {e.commit}" + (f" · 부모 커밋 {e.parent_commit}" if e.parent_commit else ""))
-    diff = ui.patch_diff(e.cve_id)
     if diff is None:
         st.caption(f":material/info: diff 는 sources/{e.cve_id}/patch.diff 가 있는 CVE 만 제공")
         return
