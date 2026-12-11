@@ -117,7 +117,7 @@ flowchart TB
 | **M7** Prioritizer | 도달성 점수 + LLM 질문 분해(앱 도달·검사 누락·영향). 외부 전송은 동의 시에만 | ✅ |
 | **M8** Verifier | AVD 수동 도달 확인 1건. 자동화·영향 재현은 향후 과제 | 🟨 일부 |
 | **M9** Reporter | 후보별 근거 보고서 (Markdown·JSON), 공개용 마스킹 `--public` | ✅ |
-| **M10** Dashboard | Streamlit, 5페이지(개요·취약 패턴·탐지 규칙·변종 후보·보고서) | ✅ 1차 · 2차 진행 중 |
+| **M10** Dashboard | Streamlit, 5페이지(개요·취약 패턴·탐지 규칙·변종 후보·보고서) | ✅ 1차(#59) · 2차(#84) 완료 |
 | **M11** Evaluation | hold-out 2회, grep 비교, 회고 검증, 독립 라벨 일치도 | ✅ |
 
 ---
