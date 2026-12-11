@@ -66,17 +66,17 @@ Android 보안 공지의 패치는 결함 **한 곳**을 고칩니다. 그런데
 ## 파이프라인
 
 ```mermaid
-flowchart LR
-    A["CVE · 패치 커밋"] --> B["M1 수집<br/>전·후 소스"]
-    B --> C["M2 패치 분석<br/>수정 유형 분류"]
-    C --> D["M5 규칙 생성<br/>템플릿 3종"]
-    D --> E{"차분 검증<br/>전 탐지 · 후 미탐지"}
-    E -- PASS --> F["M6 스캔<br/>Android 17"]
-    E -- FAIL / OTHER --> X["사유 기록"]
-    F --> G["M3 도달성<br/>Binder 진입점 · 권한 검사"]
-    G --> H["M7 우선순위<br/>도달성 점수 + LLM"]
-    H --> I["M9 보고서<br/>공개용 마스킹"]
-    I --> J["M10 대시보드"]
+flowchart TB
+    subgraph R["① 패치 → 규칙"]
+        direction LR
+        A["CVE · 패치 커밋"] --> B["M1 수집<br/>전·후 소스"] --> C["M2 패치 분석<br/>수정 유형"] --> D["M5 규칙 생성<br/>템플릿 3종"] --> E{"차분 검증"}
+        E -- "FAIL · OTHER" --> X["사유 기록"]
+    end
+    subgraph S["② 규칙 → 후보"]
+        direction LR
+        F["M6 스캔<br/>Android 17"] --> G["M3 도달성<br/>진입점 · 권한 검사"] --> H["M7 우선순위<br/>점수 + LLM"] --> I["M9 보고서<br/>공개용 마스킹"] --> J["M10 대시보드"]
+    end
+    E -- PASS --> F
 ```
 
 | 모듈 | 하는 일 | 상태 |
