@@ -90,6 +90,11 @@ python -m aosp1day reach --candidates output/candidates.json --aosp-root aosp/fr
 python scripts/eval_reach.py --aosp-root aosp/frameworks/base
 ```
 - `--drop` 은 실험적 기능입니다 (none·guarded 후보 제거).
+- **tp·hold 가 빠지지 않는지 확인하는 측정에는 비공개 원본 후보·라벨을 씁니다.** 저장소의 `examples/output` 은 L5 로 tp·hold 위치를 지웠기 때문에, 그대로 돌리면 이 2건이 `not_in_tree` 로 빠져 "tp·hold 제거 0건" 을 확인할 수 없습니다.
+  ```powershell
+  # 비공개 원본은 output/private/ (커밋 안 됨)에 둡니다. 팀 비공개 보관소에서 받기
+  python scripts/eval_reach.py --aosp-root aosp/frameworks/base --candidates output/private/candidates.json --labels output/private/labels.json
+  ```
 
 ## 6. 단순 이름 검색(grep) 대비 비교 (M11)
 

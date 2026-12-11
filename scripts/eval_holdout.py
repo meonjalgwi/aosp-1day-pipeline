@@ -114,7 +114,8 @@ def main() -> int:
         sr = scan(passed, aosp_root=Path(a.scan_root), paths_for=cfg.scan.paths_for, expected_revision="",
                   patterns_dir=H / "patterns", sources_dir=H / "sources", output_root=H / "output",
                   max_other_hits=0)
-        write(sr, H / "candidates.json")
+        # 후보 위치는 검토 전이라 커밋하지 않는다 (L5, #79). 집계는 evaluation.json 의 scan 에 남음
+        write(sr, ROOT / "output" / "holdout" / "candidates.json")
         res["scan"] = {"revision": a.scan_revision or sr.aosp_revision,
                        "rules": [{k: r.get(k) for k in ("cve", "template_id", "files_in_scope", "files_parsed", "candidates")}
                                  for r in sr.rules],

@@ -34,7 +34,7 @@ CVE/패치 입력 → 패치 분석(수정 유형 분류) → 진입점·Source 
 - **M5 Pattern / Rule** - 템플릿 규칙(T1)·LLM 합성 규칙(T2) 생성, 차분 오라클(패치 전 탐지·후 미탐지·대조군 예산)로 채택
 - **M6 Scanner / M7 Prioritizer** - 스캔 스냅샷 전체 스캔, 오탐 필터·점수·LLM 질문 분해 검토, 상위 후보 출력
 - **M9 Reporter** - 근거 diff·한계를 포함한 HTML/Markdown/JSON 보고서
-- **M10 Web Dashboard (최종 산출물)** - 개요·취약 패턴·탐지 규칙·변종 후보·보고서 5개 탭, 후보 라벨 (미리 생성된 JSON 만 읽음)
+- **M10 Web Dashboard (최종 산출물)** - 상단 메뉴 5페이지(개요·취약 패턴·탐지 규칙·변종 후보·보고서), 페이지 안 요소는 탭 (미리 생성된 파일만 읽음)
 - **M11 Evaluation** - 규칙 채택률, Precision, 회고 검증, Vanir 베이스라인 비교
 - ~~M8 Verifier~~ - 후속 범위 (코드 뼈대만 유지)
 

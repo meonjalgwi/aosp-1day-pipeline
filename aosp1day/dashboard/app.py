@@ -1,59 +1,45 @@
-"""M10. Web Dashboard — Streamlit 앱 (6주차 v1 · 8주차 완성).
+"""M10. Web Dashboard — Streamlit 앱 진입점.
 
-실행: ``aosp1day dashboard`` 또는 ``streamlit run aosp1day/dashboard/app.py``
+실행 (리포 루트에서): ``aosp1day dashboard`` 또는 ``streamlit run aosp1day/dashboard/app.py``
+리포 루트의 ``.streamlit/config.toml`` 테마가 적용된다.
 
-- 별도 Backend API·작업 큐 없음. 미리 생성된 ``output/<CVE-ID>/*.json`` 만 읽는다.
-- 공개 시연은 ``--public`` (마스킹된 report_public.json 만 읽음).
+화면 형식 (#54 합의)
+  상단 메뉴 5페이지: 개요 · 취약 패턴 · 탐지 규칙 · 변종 후보 · 보고서
+  페이지 안의 요소는 st.tabs 로 나눠 1440×900 한 화면에 들어가게 한다.
+  CVE 선택은 페이지 머리 아래 필터 줄 (모든 페이지 공통이라 여기서 그린다).
 
-P0 화면 (feature-spec M10)
-  D-1 분석된 CVE 목록
-  D-3 패치 결과 (hunk 별 before/after)  /  D-4 Root Cause (inferred 표시, 근거 링크)
-  D-6 Source–Guard–Sink 패턴
-  D-7 후보 순위와 코드 근거
-  D-8 동적 검증 결과
-  D-9 보고서 다운로드
+미리 만든 파일만 읽는다 (data.py). 쓰기 기능은 없다.
+UI 구성은 Streamlit Nimbus BI 데모를 레퍼런스로 참고했고 코드는 사용하지 않았다.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-OUTPUT_ROOT = Path("output")
+import streamlit as st
 
+from aosp1day.dashboard import ui
 
-def list_cves(output_root: Path = OUTPUT_ROOT) -> list[str]:
-    """D-1. cve.json 이 있는 디렉터리 목록."""
-    return sorted(p.parent.name for p in output_root.glob("*/cve.json"))
+HERE = Path(__file__).resolve().parent
+VIEWS = HERE / "views"
 
-
-def page_cve_list() -> None:
-    raise NotImplementedError
-
-
-def page_patch_and_root_cause(cve_id: str) -> None:
-    raise NotImplementedError
-
-
-def page_patterns(cve_id: str) -> None:
-    raise NotImplementedError
-
-
-def page_candidates(cve_id: str) -> None:
-    raise NotImplementedError
-
-
-def page_verification(cve_id: str) -> None:
-    raise NotImplementedError
-
-
-def page_report(cve_id: str) -> None:
-    raise NotImplementedError
+# 기본 페이지(개요)는 url_path 가 무시되고 항상 / 로 열린다.
+PAGES = [
+    st.Page(VIEWS / "overview.py", title="개요", icon=":material/space_dashboard:", default=True),
+    st.Page(VIEWS / "patterns.py", title="취약 패턴", icon=":material/pattern:", url_path="patterns"),
+    st.Page(VIEWS / "rules.py", title="탐지 규칙", icon=":material/rule:", url_path="rules"),
+    st.Page(VIEWS / "candidates.py", title="변종 후보", icon=":material/manage_search:", url_path="candidates"),
+    st.Page(VIEWS / "report.py", title="보고서", icon=":material/description:", url_path="report"),
+]
 
 
 def main() -> None:
-    """Streamlit 진입점: 사이드바에서 CVE·화면 선택 후 해당 page_* 호출."""
-    raise NotImplementedError
+    st.set_page_config(page_title="AOSP 1-Day 대시보드", page_icon=":material/shield:", layout="wide")
+    st.logo(str(HERE / "static" / "logo.svg"), size="large")
+    page = st.navigation(PAGES, position="top")
+    ui.page_header(page.title, page.icon)
+    ui.filter_row()
+    page.run()
 
 
-if __name__ == "__main__":
-    main()
+main()

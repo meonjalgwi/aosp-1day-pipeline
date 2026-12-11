@@ -1,0 +1,176 @@
+"""보고서 — 평가 결과(전체 CVE) · 보고서 미리보기 · 다운로드 (D-9).
+
+#54 합의: 상단 메뉴 5페이지, 각 페이지 안 요소는 탭으로. eval.json 상세 결과는 보고서 화면 (본문 4번·정리표).
+- 평가 결과 탭: 전체 CVE 기준 (상단 CVE 선택과 무관). evaluation/evaluation.json(scripts/evaluate_candidates.py)을
+  먼저, 없으면 eval.json(Evaluation 에 있는 키만), 둘 다 없으면 '평가 전' + 범위 밖 사유 표.
+  TODO(#54): 나연 님이 말한 '전체 요약'(유형별 개수·전체 PASS 등)은 카드 범위 질문에 현아 님 답이 온 뒤.
+  TODO(M11): 회고·Vanir 키는 M11 에서 정한 뒤 연결.
+- 보고서 미리보기 탭: 선택한 CVE 의 report.md.
+- 다운로드 탭: 선택한 CVE 의 report.* (파일 있을 때만).
+  TODO(F-1006·#54): 공개 모드(_public) 는 4주차.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+import streamlit as st
+
+from aosp1day.dashboard import data, ui
+
+TAB_HEIGHT = 540   # 위에 스캔 기준 줄이 있어 560 → 540 (1440×900 한 화면)
+PREVIEW_HEIGHT = 450   # report.md 미리보기 칸. 넘치면 칸 안에서만 스크롤
+EVAL_PENDING = "평가 전 (M11)"
+REPORT_PENDING = "보고서 생성 전 (M9)"
+
+entry = ui.current_cve()
+
+
+EVAL_INNER_HEIGHT = 300   # evaluation.json 세부 탭 높이. 넘치면 이 탭 안에서만 스크롤
+
+
+def _evaluation(ev: dict) -> None:
+    """scripts/evaluate_candidates.py 의 evaluation.json. 값은 파일 그대로 (비율만 % 표기)."""
+    rv = ev.get("rule_validity") or {}
+    ab = (ev.get("accuracy") or {}).get("track_A_B") or {}
+    rev = str(ev.get("aosp_revision", "") or "")
+    st.markdown("**평가 (evaluation.json)**",
+                help=f"scripts/evaluate_candidates.py 결과 · aosp_revision {rev[:8] or '–'} · "
+                     f"revision_matches {ev.get('revision_matches', '–')} · 미검토 후보 {len(ev.get('unlabeled') or [])}건")
+    kappa = ev.get("kappa")
+    labelers = ev.get("labelers") or {}
+    st.caption(f"주 지표 Track A+B · Precision {data.pct(ab.get('precision'))} · 오탐률 {data.pct(ab.get('fp_rate'))} "
+               f"· 후보 {ab.get('candidates', '–')} (tp {ab.get('tp', '–')} · fp {ab.get('fp', '–')} · "
+               f"hold {ab.get('hold', '–')}) · κ {'–' if kappa is None else kappa}",
+               help="κ: 라벨러 두 명의 일치도. " + " · ".join(f"라벨러 {k}: {v}" for k, v in labelers.items()))
+    # 첫 탭: 최신 Android 패치 반영 (예전에는 평가 아래 따로 있던 표. 탭 안 스크롤을 없애려고 옮김)
+    target = ui.scan_target()
+    latest_label = f"{target.name if target else '최신 Android'} 반영"
+    latest_tab, rule_tab, scan_tab, acc_tab, fp_tab = st.tabs(
+        [latest_label, "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"], height=EVAL_INNER_HEIGHT)
+    with latest_tab:
+        _latest_section(compact=True)
+    with rule_tab:
+        status = rv.get("inventory_status") or {}
+        rows = [
+            {"항목": "스캔한 규칙 (차분 검증 PASS)", "값": f"{rv.get('rules_pass', '–')} / {rv.get('rules_scanned', '–')}"},
+            {"항목": "인벤토리 CVE", "값": f"{rv.get('inventory_total', '–')}건 ("
+                                         + ", ".join(f"{k} {v}" for k, v in status.items()) + ")"},
+            {"항목": "규칙 채택률 (PASS / READY)", "값": data.pct(rv.get("adoption_rate_ready"))},
+            {"항목": "규칙 채택률 (PASS / HISTORICAL 제외 전체)",
+             "값": f"{data.pct(rv.get('adoption_rate_target'))} (대상 {rv.get('target_non_historical', '–')})"},
+        ]
+        st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto")
+    with scan_tab:
+        st.dataframe(pd.DataFrame(data.scan_rows(ev)), hide_index=True, height="auto", placeholder="–")
+    with acc_tab:
+        st.dataframe(pd.DataFrame(data.accuracy_rows(ev)), hide_index=True, height="auto", placeholder="–")
+    with fp_tab:
+        st.dataframe(pd.DataFrame(data.fp_reason_rows(ev)), hide_index=True, height="auto", placeholder="–")
+
+
+def _eval_section() -> bool:
+    """평가 구역. evaluation.json 이 있으면 Android 17 표도 그 안쪽 탭에 그렸으므로 True."""
+    evaluation = ui.evaluation()   # evaluation/evaluation.json 을 먼저
+    if evaluation is not None:
+        _evaluation(evaluation)
+        return True
+    st.markdown("**평가 (eval.json)**")
+    ev = ui.eval_result()
+    if ev is None:
+        ui.empty_state(EVAL_PENDING, "eval.json 이 아직 생성되지 않았습니다.")
+        return
+    with st.container(horizontal=True, gap="small"):
+        for key in data.EVAL_METRICS:
+            value = ev.get(key)
+            with st.container(border=True):
+                st.caption(key)
+                st.markdown("–" if value is None else str(value))
+    per_cve = [c for c in ev.get("per_cve", []) or [] if isinstance(c, dict)]
+    st.caption(f"per_cve {len(per_cve)}건")
+    if per_cve:
+        rows = [{k: c.get(k) for k in data.EVAL_PER_CVE} for c in per_cve]
+        st.dataframe(pd.DataFrame(rows, columns=list(data.EVAL_PER_CVE)), hide_index=True, height=260,
+                     placeholder="–")
+
+
+def _latest_section(compact: bool = False) -> None:
+    """대표 CVE 의 최신 Android 패치 반영 (latest_check.json). 미반영 의심은 확인 위치를 비움 (L5).
+    compact: 평가 안쪽 탭 안에 그릴 때 제목을 작은 글씨로."""
+    checks = ui.latest_checks()
+    target = ui.scan_target()
+    name = target.name if target else "최신 Android"
+    title = f"{name} 패치 반영 (대표 {len(checks)}건)"
+    if compact:
+        st.caption(title, help=data.LATEST_METHOD_HELP)
+    else:
+        st.markdown(f"**{title}**", help=data.LATEST_METHOD_HELP)
+    if not checks:
+        st.caption("latest_check.json 없음 (scripts/check_latest_patch.py 실행 전)")
+        return
+    rows = [{"CVE": cve, "판정": c.get("verdict", "–"), "확인 위치": data.checked_in_text(c),
+             "원래 위치 재탐지": c.get("rule_hits_at_original")} for cve, c in checks.items()]
+    st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
+
+
+def _reason_table(items: list[data.ReasonCount], with_notes: bool) -> None:
+    # 숫자 열을 사유 바로 뒤에: 설명·메모가 길어 표가 가로로 스크롤돼도 기록 수는 늘 보이게
+    rows = [{"사유": r.code, "기록 수": r.count, "설명": r.text, **({"메모": " / ".join(r.notes)} if with_notes else {})}
+            for r in items]
+    if not rows:
+        st.caption("없음")
+        return
+    st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto")
+
+
+def _scope_section() -> None:
+    reasons = ui.scope_reasons()
+    st.markdown("**제외 사유** :gray[· excluded_cases.json 기록 수]",
+                help="dataset/type_coverage.md 와 같은 방식. 두 표를 더한 합계는 내지 않습니다.")
+    _reason_table(reasons.excluded, with_notes=True)
+    st.markdown("**보류 사유** :gray[· cve_inventory.json hold_reasons 기록 수]")
+    if reasons.hold is None:
+        st.caption(f":material/info: {data.HOLD_PENDING_TEXT}")
+    else:
+        _reason_table(reasons.hold, with_notes=False)
+
+
+def _eval_tab() -> None:
+    st.caption(":material/public: 전체 CVE 기준 (상단 CVE 선택과 무관)")
+    left, right = st.columns([1, 1], gap="medium")
+    with left:
+        if not _eval_section():   # evaluation.json 이 없을 때만 예전 자리(평가 아래)에
+            _latest_section()
+    with right:
+        _scope_section()
+
+
+def _preview_tab() -> None:
+    md = ui.optional(entry.cve_id, "report.md") if entry else None
+    if md is None:
+        ui.empty_state(REPORT_PENDING, "report.md 가 아직 생성되지 않았습니다.")
+        return
+    st.caption(f"{entry.cve_id} · report.md")
+    with st.container(height=PREVIEW_HEIGHT, border=True):
+        st.markdown(md)
+
+
+def _download_tab() -> None:
+    files = ui.report_files(entry.cve_id) if entry else []
+    if not files:
+        ui.empty_state(REPORT_PENDING, "내려받을 report.* 파일이 없습니다.")
+        return
+    st.caption(f"{entry.cve_id} · 있는 파일만 표시")
+    with st.container(horizontal=True, gap="small"):
+        for name, content in files:
+            st.download_button(name, content, file_name=f"{entry.cve_id}-{name}", mime=data.REPORT_MIME.get(name),
+                               icon=":material/download:", key=f"dl_report_{name}")
+
+
+ui.scan_basis_line(None)
+eval_tab, preview_tab, download_tab = st.tabs(["평가 결과", "보고서 미리보기", "다운로드"], height=TAB_HEIGHT)
+with eval_tab:
+    _eval_tab()
+with preview_tab:
+    _preview_tab()
+with download_tab:
+    _download_tab()
