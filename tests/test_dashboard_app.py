@@ -1070,7 +1070,8 @@ def test_candidate_detail_public_row(tmp_repo: Path) -> None:
     assert ":gray[missing_guard] PERMISSION" in md
     assert ":gray[reason] fake\\_reason" in md
     assert ":gray[라벨 note] 공개 근거 note" in md and ":gray[verified] 확인됨" in md
-    assert f":gray[도달성] {data.REACH_NONE}" in md   # 우리 문구는 이스케이프하지 않음
+    assert f":gray[도달성] {data.REACH_DETAIL_NONE}" in md   # 우리 문구는 이스케이프하지 않음
+    assert data.REACH_DETAIL_NONE == "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성"
     assert [c.value for c in at.code] == ["PubOneCall()"]
     assert list(at.dataframe[0].value["서비스"]) == ["fake", "비공개 (L5)"]
 
@@ -1517,3 +1518,16 @@ def test_no_private_leak_with_label_result(tmp_repo: Path) -> None:
     _copy_label_result(tmp_repo)
     _copy_label_agreement(tmp_repo)
     assert check_no_private_leak(tmp_repo)["leaked"] == 0
+
+
+def test_no_merge_pending_text_on_real_screens() -> None:
+    """병합된 결과 파일이 모두 있으므로 실제 데이터 화면 어디에도 '병합 후 연결' 문구가 없음
+    (모든 CVE × 5페이지 + 후보가 있는 CVE 의 행 선택 상세)."""
+    for path in (*PR_RESULTS.values(), LABEL_RESULT_PATH, LABEL_AGREEMENT_PATH):
+        assert (ROOT / path).is_file(), path
+    texts = [_screen_text(_run(page, e.cve_id)) for e in data.load_cve_list() for page in PAGES]
+    for e in data.load_cve_list():
+        if data.load_candidates(e.cve_id):
+            texts.append(_screen_text(_select_row(_run("views/candidates.py", e.cve_id), e.cve_id, 0)))
+    found = sum(t.count("병합 후 연결") for t in texts)
+    assert found == 0, f"'병합 후 연결' {found}곳"

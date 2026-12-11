@@ -30,7 +30,7 @@
 - 서비스 칸: `location.file` 이 `services/core/java/com/android/server/<패키지>/…` 이면 패키지(예: `wm`, `media`), `services/<모듈>/…` 이면 모듈(예: `autofill`), 그 밖은 파일 경로 그대로.
 - 라벨: `labels.json` 의 label, 없으면 `candidates.json` 의 label. fp 사유 설명은 열 머리 ⓘ (`labels.json` fp_reasons). 라벨 저장 버튼은 없음.
 - 후보 상세: 위치 `file:line`(스캔 대상 코드 기준) · snippet · missing_guard · reason · 라벨 note · verified · 도달성.
-  도달성은 후보에 `reachability` 가 없어 "도달성 결과 없음 (#65 병합 후 연결)".
+  도달성은 후보에 `reachability` 가 없어 "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성" (값이 생기면 그 값).
 - 1440×900 한 화면에 맞춤. 넘치는 내용은 칸·탭 안에서만 스크롤.
 
 ## 보고서 탭 (M9 공개용 보고서)
@@ -66,7 +66,7 @@
 | grep 비교 | `evaluation/baseline/result.json` (#71) | grep·스캔·도달성 뒤 수 · tp/hold/fp · metrics(설명은 ⓘ) · 검토량 감소율 · 규칙별 표 |
 | 라벨 일치도 | `evaluation/candidate-labeling/result.json` · `README.md` (#83) | 숫자(독립 라벨 대상 수·일치 수·Pₒ·Pₑ·κ, 3분류/2분류, counts)는 result.json 에서 표로, README 는 아래 "문서 보기". result.json 없이 README 만 있으면 문서를 그대로 표시. ⓘ: 후보 식별자·위치는 문서에 없음 (L5), Precision 범위(53건)가 evaluation.json(35건)과 다름 |
 
-- #81·#65·#71·#83 결과는 아직 main 에 없습니다. 각 탭은 "… 결과 없음 (#NN 병합 후 연결)" 을 보여 주고, **병합되면 코드 수정 없이 표시**됩니다 (저장소 루트의 위 경로를 읽음).
+- #81·#65·#71·#83 결과는 main 에 병합되어 있고 위 경로에서 그대로 읽어 표시합니다. 파일이 없을 때만 탭에 "… 결과 없음 (#NN 병합 후 연결)" 이 나옵니다.
 - 각 탭 첫 줄에 출처 파일과 PR 번호(ⓘ). aosp_revision 이 있는 파일(도달성·grep 비교)은 스캔 기준과 다르면 경고 한 줄.
 - 주 지표 줄의 κ: evaluation.json 에 값이 있으면 그 값 → 없으면 #83 result.json 의 3분류 κ "(#83)" → README 만 있으면 "κ: 라벨 일치도 탭 (#83)" → 둘 다 없으면 "κ – (#83)".
 - result.json 의 `snapshot.aosp_revision`(`android17-qpr2-release@008444ab`)은 @ 뒤 해시로 스캔 기준과 비교.
@@ -142,14 +142,14 @@ python scripts/check_latest_patch.py                 # examples/output 의 대�
 | `examples/output/evaluation/evaluation.json` | 후보 평가 (scripts/evaluate_candidates.py). 없으면 `eval.json`, 둘 다 없으면 "평가 전" |
 | `examples/output/<CVE>/latest_check.json` | Android 17 반영 판정 (scripts/check_latest_patch.py) |
 | `examples/output/report/report_public.md` · `report_public.json` | M9 공개용 보고서 (`summary.public` true 일 때만 표시) |
-| `evaluation/retro/result.json` · `evaluation/reach/result.json` · `evaluation/baseline/result.json` | 회고 검증(#81) · 도달성(#65) · grep 비교(#71) 집계. 아직 main 에 없음 → 병합되면 코드 수정 없이 표시 |
-| `evaluation/candidate-labeling/README.md` | 독립 라벨 일치도(#83). 아직 main 에 없음 → 병합되면 코드 수정 없이 표시 |
+| `evaluation/retro/result.json` · `evaluation/reach/result.json` · `evaluation/baseline/result.json` | 회고 검증(#81) · 도달성(#65) · grep 비교(#71) 집계 (집계만 커밋, 후보별 rows.json 은 커밋 안 함) |
+| `evaluation/candidate-labeling/README.md` | 독립 라벨 일치도(#83) |
 | `examples/output/<CVE>/report.*` · `ranked_candidates.json` | 아직 없음 · 후보는 `candidates.json` 사용 |
 
 ## 남은 일
 
 - 후보별 도달성: #65 는 집계(`evaluation/reach/result.json`)만 커밋하고 후보별 결과(`rows.json`)는 L5 로 커밋하지 않음.
-  그래서 후보 상세의 도달성은 후보에 `reachability` 가 생기기 전까지 "도달성 결과 없음 (#65 병합 후 연결)".
+  그래서 후보 상세의 도달성은 후보에 `reachability` 가 생기기 전까지 "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성".
 - superseded: 후보 상태 배지(superseded 등 design.md §12 5종)는 아직 구현하지 않음.
 
 ## 구현 위치

@@ -1234,7 +1234,7 @@ def load_candidates(
 # Sink·회고의 문자열 모양은 대시보드 표시용. 후보 파일이 생기면 다시 확인.
 # TODO(D-7·#54): 상태(status: superseded 등)는 표 열이 아니라 배지 5종(inferred · flag_gated · superseded ·
 #   synthesized · exploratory)으로 표시 — 후보 데이터가 생긴 뒤.
-# 도달성(reachability)은 표 열이 아니라 후보 상세(candidate_detail). 지금 파일에는 없음 → REACH_NONE.
+# 도달성(reachability)은 표 열이 아니라 후보 상세(candidate_detail). 지금 파일에는 없음 → REACH_DETAIL_NONE.
 # public 은 열로 보이지 않지만 load_candidates 가 원래 dict 를 그대로 들고 있다 (#54 본문 6번).
 # 라벨: examples/output/labels.json 의 label(없으면 candidates.json label), fp 사유: labels.json fp_reason.
 # TODO(#54): #54 결정은 라벨러별 labels.<라벨러>.json. 지금 파일은 labels.json 하나에 항목마다 labeler.
@@ -1249,7 +1249,9 @@ PRIVATE_TEXT = "비공개 (L5)"       # 화면 표시
 PRIVATE_DETAIL_TEXT = "위치·코드·근거 비공개 (L5)"   # 비공개 후보 상세: 이 한 줄만
 MASK_NOTICE = "공개 기준 마스킹 적용 중 (L5)"
 MASK_HELP = "tp·hold·미라벨 후보의 위치·코드·근거는 표시하지 않음 (docs/limitations.md L5)"
-REACH_NONE = "도달성 결과 없음 (#65 병합 후 연결)"
+REACH_NONE = "도달성 결과 없음 (#65 병합 후 연결)"   # 보고서 > 도달성 탭: evaluation/reach/result.json 이 없을 때
+# 후보 상세: #65 는 집계만 커밋하고 후보별 결과(rows.json)는 L5 로 커밋하지 않음
+REACH_DETAIL_NONE = "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성"
 LABELS_FILE = "labels.json"
 
 # 서비스 칸: location.file 에서 (#59 나연 님 리뷰, 실제 candidates.json 의 file 값 기준)
@@ -1309,7 +1311,7 @@ def label_detail(c: dict, labels_doc: dict | None) -> dict | None:
 def candidate_detail(c: dict, labels_doc: dict | None) -> list[tuple[str, str]] | None:
     """후보 상세(공개 후보만): (이름, 값) 목록. 비공개 후보는 None — 화면은 PRIVATE_DETAIL_TEXT 한 줄만.
 
-    값은 파일에 있는 것만. 도달성은 후보에 reachability 가 있으면 그 값, 없으면 REACH_NONE.
+    값은 파일에 있는 것만. 도달성은 후보에 reachability 가 있으면 그 값, 없으면 REACH_DETAIL_NONE.
     """
     if is_private(c, labels_doc):
         return None
@@ -1325,7 +1327,7 @@ def candidate_detail(c: dict, labels_doc: dict | None) -> list[tuple[str, str]] 
         ("missing_guard", str(c.get("missing_guard", "") or "")), ("reason", str(c.get("reason", "") or "")),
         ("라벨 note", str(detail.get("note") or "")), ("verified", str(detail.get("verified") or "")),
         ("도달성", json.dumps(reach, ensure_ascii=False) if isinstance(reach, (dict, list)) else str(reach)
-         if reach not in (None, "") else REACH_NONE),
+         if reach not in (None, "") else REACH_DETAIL_NONE),
     ]
     return rows
 

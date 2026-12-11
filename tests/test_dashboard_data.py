@@ -1094,7 +1094,7 @@ def test_candidate_detail_public_and_private() -> None:
     assert rows["줄 기준"] == "줄 번호: 스캔 대상 코드 기준 (side aosp, revision abcdef01)"
     assert (rows["snippet"], rows["missing_guard"], rows["reason"]) == ("fake()", "PERMISSION", "가짜 reason")
     assert (rows["라벨 note"], rows["verified"]) == ("fp 근거", "v")
-    assert rows["도달성"] == data.REACH_NONE
+    assert rows["도달성"] == data.REACH_DETAIL_NONE
     # 비공개(tp·hold·라벨 없음·마스킹)는 None → 화면은 한 줄만
     for cid in ("CVE-0:tp1", "CVE-0:hold1", "CVE-0:nolabel"):
         assert data.candidate_detail(_cand_l5(cid), LABELS_DOC) is None

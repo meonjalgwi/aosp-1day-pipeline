@@ -54,7 +54,7 @@ def _detail(c: dict | None) -> None:
             if name == "snippet":
                 st.code(value or "–", language="java", wrap_lines=True)
             else:
-                shown = value if value == data.REACH_NONE else _md(value)   # 파일 값만 이스케이프
+                shown = value if value == data.REACH_DETAIL_NONE else _md(value)   # 파일 값만 이스케이프
                 st.markdown(f":gray[{name}] {shown or '–'}")
 
 
