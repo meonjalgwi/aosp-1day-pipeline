@@ -1,0 +1,42 @@
+case_id,type,confidence,reason
+B01,PRECONDITION_ADDITION,high,인스턴트 설치 대상이 시스템 앱이나 업데이트된 시스템 앱이면 실패를 반환하는 새 if 추가
+B02,OTHER,high,기존 조건식을 applyAnimationLocked 반환값 기준으로 수정
+B03,OTHER,high,onNullBinding 콜백을 오버라이드해 unbindService 호출
+B04,OTHER,medium,이미 있던 non-dynamic 권한 분기에 return만 추가(조건 자체는 기존)
+B05,PRECONDITION_ADDITION,medium,결과 번들의 intent를 checkKeyIntent로 검증하고 실패하면 onError 후 return
+B06,OTHER,high,시스템 토스트를 큐 앞쪽에 넣고 토스트 표시 시간을 LENGTH_LONG으로 변경
+B07,GUARD_ADDITION,high,채널 사운드 Uri에 checkGrantUriPermission 검사 추가
+B08,GUARD_ADDITION,medium,pictureUri의 userId가 현재 사용자와 다르면 거부하는 Uri 사용자 경계 검사 추가
+B09,OTHER,medium,ActivityOptions에 setAvoidMoveToFront 옵션 설정하고 try/finally로 정리
+B10,PRECONDITION_ADDITION,high,사용자명·계정 문자열·accountOptions 길이 상한을 검사하고 넘으면 거부
+B11,OTHER,high,기존 if 조건에 isDeviceLocked 항목 추가
+B12,OTHER,high,mimeGroup 변경 시 ACTION_PACKAGE_CHANGED 브로드캐스트 전송 추가
+B13,PRECONDITION_ADDITION,high,역직렬화한 객체를 isAssignableFrom으로 타입 검사하고 맞지 않으면 추가하지 않음
+B14,OTHER,high,사용자 데이터 문자열을 500자로 자름
+B15,PRECONDITION_ADDITION,high,intent 스킴이 content면 false를 반환하는 새 검사 추가
+B16,PRECONDITION_ADDITION,medium,인자와 exemption 문자열에 개행·널 문자가 있으면 throw하거나 false 반환
+B17,PRECONDITION_ADDITION,high,uri 끝 구분자(;)가 없으면 URISyntaxException을 throw
+B18,GUARD_ADDITION,medium,아이콘 Uri의 사용자를 resolveCallingUserEnforcingPermissions로 확인하고 현재 사용자 그룹이 아니면 null 반환
+B19,OTHER,medium,scheme 문자열에서 "://"를 제거하는 정제
+B20,OTHER,high,세션 생성 시 타임아웃 메시지 예약 추가
+B21,OTHER,high,Person과 Message의 모든 Uri를 방문하도록 visitUris 범위 확장(리팩터링)
+B22,PRECONDITION_ADDITION,high,uid가 INVALID_UID이면 패키지를 추가하지 않는 새 조건
+B23,OTHER,high,화면 캡처 금지 사용자를 단일 값에서 Set으로 바꾼 자료구조 변경
+B24,OTHER,medium,accessory 모드일 때 다른 처리(notifyAccessoryModeExit)를 하도록 분기 변경
+B25,GUARD_ADDITION,high,INJECT_EVENTS enforceCallingPermission과 신뢰 UID 검사 추가
+B26,OTHER,high,기존 if 조건에 isLeavingSharedUser 항목 추가
+B27,OTHER,high,bindService 플래그에 BIND_DENY_ACTIVITY_STARTS_PRE_34 추가
+B28,OTHER,medium,기존 호출자 검사에 요청받은 userId를 넘기도록 인자 변경
+B29,OTHER,high,기존 instant 거부 if에 device admin·protected 항목 추가
+B30,OTHER,medium,send에 넘기던 allowlistToken을 null로 바꾸고 로그 추가
+B31,GUARD_ADDITION,medium,GET_APP_OPS_STATS 권한이 없으면 제한된 appop을 결과에서 제외하는 권한 검사 추가
+B32,OTHER,high,설치 목록에 없는 서비스를 enabled 목록에서 제거하는 정리 로직
+B33,OTHER,medium,isPackageDeviceAdmin의 DMRH 판정 로직 수정
+B34,OTHER,high,shouldWrite가 항상 true를 반환하도록 변경
+B35,OTHER,medium,기존 분기 체인에 else-if를 더해 사라진 authenticator 메타 데이터 삭제
+B36,PRECONDITION_ADDITION,medium,PiP 비율 변경 요청이 쿼터를 넘으면 IllegalStateException을 throw
+B37,PRECONDITION_ADDITION,high,서비스가 autofill 인텐트 필터를 선언하지 않았으면 SecurityException을 throw
+B38,PRECONDITION_ADDITION,medium,정의되지 않은 proxyAttributionTag를 검사해 null로 무효화하고 최대 개수도 축소
+B39,OTHER,medium,이미지 리졸버가 알림 사용자의 Context를 쓰도록 변경
+B40,PRECONDITION_ADDITION,medium,짧은 시간에 너무 자주 들어온 shortcut 사용 보고를 return으로 생략하는 스로틀 추가
+B41,OTHER,high,기존 조건식에서 mAttrs.type을 getBaseType()으로 교체
