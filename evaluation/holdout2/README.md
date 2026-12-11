@@ -11,7 +11,8 @@
 ## 범위
 
 - 이 평가는 **M2 수정 유형 분류의 일반화**만 봅니다.
-- #41 의 M5 hold-out 2(규칙 생성·차분 검증), 규칙 채택률·수정 지점 재현율 평가는 포함하지 않으며 **후속 작업**으로 남아 있습니다.
+- M2 공식 값은 아래 고정 코드 결과입니다. M5는 2026-12-11 현재 main으로 별도 실행했으며,
+  hold-out 2를 M2 평가에서 이미 본 뒤이므로 **사전 등록 성능이 아닌 사후 일반화 점검**으로 구분합니다.
 - 고정 코드 이후의 수정(#78 등)으로 얻은 값은 정답을 본 뒤의 사후 결과라 공식 값으로 쓰지 않습니다.
 
 ## 결과 (41건)
@@ -27,10 +28,41 @@
 - B38(CVE-2024-23712)은 2:2 로 갈려 사람이 OTHER 로 확정했습니다 (값을 null 로 바꾸고 계속 진행 → 정의상 중단 아님).
 - 논의 뒤 다른 에이전트가 B05·B28 라벨 수정을 제안했지만, 블라인드성을 지키려고 제출본을 그대로 썼습니다 (`post_hoc_notes`).
 
+## M5 규칙 생성·차분 검증 (사후 점검, 2026-12-11)
+
+- 실행 코드: main `1d53cfb`
+- 입력: 41건의 패치 전·후 Java 소스 122개. `source.json`의 SHA-256과 모두 일치한 파일만 사용
+- 정의는 hold-out 1과 동일합니다.
+  - 규칙 채택률: `PASS / 규칙 생성 시도`
+  - 수정 위치 재탐지율: 최종 정답이 지원 유형인 사례 중 `PASS`
+  - `WARN`은 이번 결과에서 발생하지 않았습니다.
+
+| 지표 | hold-out 1 | hold-out 2 |
+|---|---:|---:|
+| 전체 사례 | 44 | 41 |
+| 규칙 생성 시도 | 20 | 20 |
+| PASS / WARN / FAIL / ERROR | 9 / 1 / 4 / 6 | **6 / 0 / 9 / 5** |
+| 규칙 채택률 | 45.0% | **30.0%** |
+| 정답 지원 유형 | 22 | 17 |
+| 수정 위치 재탐지율 (PASS) | 9/22 = 40.9% | **6/17 = 35.3%** |
+| PASS 또는 WARN | 45.5% | **35.3%** |
+| 정답 OTHER인데 PASS/WARN | 0 | **0** |
+
+hold-out 1은 당시 고정 코드 `8d85b05`, hold-out 2는 현재 코드 `1d53cfb` 결과이므로 이 표는
+데이터셋·코드가 모두 달라진 **기술적 비교**이며, 성능 변화의 원인을 데이터나 코드 하나로 단정하지 않습니다.
+
+지원 유형 17건 중 미탐 11건은 `NO_RULE 3`, `FAIL 5`, `ERROR 3`입니다. PASS 6건은
+모두 패치 전 수정 지점을 찾고 패치 후에는 같은 지점을 탐지하지 않았습니다. 정답이 OTHER인
+사례가 규칙 검증을 통과한 경우는 없어, 차분 검증의 거짓 규칙 차단 효과는 hold-out 2에서도 유지됐습니다.
+
+세부 사례와 실패 사유는 `m5_evaluation.json`, 생성 패턴은 `patterns/`, 검증 로그는 `logs/`에 있습니다.
+
 ## 파일
 - `ground_truth.json`: 선정·제외 사유, 사전 라벨, 블라인드 라벨, 확정 라벨, 두 코드의 예측
 - `blind_labels_{gemini,chatgpt,claude_agent}.csv`, `blind_case_map.json`
 - `sources/<CVE>/source.json`, `patch.diff` (before·after 원본은 커밋하지 않음, `.gitignore`)
+- `m5_evaluation.json`: M5 집계, hold-out 1 비교, 41건별 상태와 실패 사유
+- `patterns/<CVE>.json`, `logs/<CVE>.validate.log`: 규칙 입력 패턴과 차분 검증 결과
 
 ## 재계산 (`scripts/eval_holdout2.py`)
 원본을 source.json 의 커밋에서 받고(sha256 확인), 지정한 코드로 41건을 다시 분류해 저장된 예측과 비교합니다. 다르면 실패합니다.
@@ -41,3 +73,11 @@ python scripts/eval_holdout2.py --source-repo <frameworks/base 저장소> --code
 ```
 - `--check predicted_main_81b75a1` + `--code` 81b75a1 worktree 는 29/41 을 재현합니다.
 - 고정 코드 이후 수정(#72 리뷰 반영 등)은 hold-out 2 를 본 뒤라 성능 수치로 쓰지 않습니다.
+
+Git 객체가 없는 환경에서는 raw GitHub 미러를 사용할 수 있습니다. M5까지 실행하는 명령은 다음과 같습니다.
+```bash
+python scripts/eval_holdout2.py \
+  --source-url-base https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base \
+  --m5
+```
+raw 파일도 `source.json`의 SHA-256과 다르면 저장하지 않고 실패합니다.

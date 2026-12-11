@@ -1,0 +1,364 @@
+{
+  "schema_version": "0.1",
+  "scope": "hold-out 2: 2024 ASB 41건",
+  "code_revision": "1d53cfba433fbceab0411cda51209228a8e3f258",
+  "note": "hold-out 2는 M2 평가에 이미 사용됐으므로 M5 결과는 사후 일반화 점검이다.",
+  "validation": {
+    "rules_tried": 20,
+    "status": {
+      "FAIL": 9,
+      "PASS": 6,
+      "ERROR": 5
+    },
+    "adoption_rate": 0.3,
+    "supported_gt": 17,
+    "fix_site_found_pass": 6,
+    "fix_site_recall_pass": 0.353,
+    "fix_site_recall_pass_or_warn": 0.353,
+    "other_passed_validation": []
+  },
+  "holdout1_comparison": {
+    "rules_tried": 20,
+    "status": {
+      "PASS": 9,
+      "ERROR": 6,
+      "WARN": 1,
+      "FAIL": 4
+    },
+    "adoption_rate": 0.45,
+    "supported_gt": 22,
+    "fix_site_found_pass": 9,
+    "fix_site_recall_pass": 0.409,
+    "fix_site_recall_pass_or_warn": 0.455
+  },
+  "cases": [
+    {
+      "cve": "CVE-2023-20971",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2023-21351",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-0022",
+      "gt": "GUARD_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "FAIL",
+      "detail": "AFTER_HIT"
+    },
+    {
+      "cve": "CVE-2024-0024",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-0025",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-0029",
+      "gt": "OTHER",
+      "tool": "API_REPLACEMENT",
+      "template": "api_usage",
+      "validation": "FAIL",
+      "detail": "BEFORE_MISS:target-2,target-3"
+    },
+    {
+      "cve": "CVE-2024-0036",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-0038",
+      "gt": "GUARD_ADDITION",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "PASS",
+      "detail": ""
+    },
+    {
+      "cve": "CVE-2024-0046",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": ""
+    },
+    {
+      "cve": "CVE-2024-0048",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-0053",
+      "gt": "GUARD_ADDITION",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "ERROR",
+      "detail": "ValueError: RULE_INPUT_ERROR: perm_guard requires guard.apis and sink"
+    },
+    {
+      "cve": "CVE-2024-23705",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "FAIL",
+      "detail": "BEFORE_MISS:target-1"
+    },
+    {
+      "cve": "CVE-2024-23708",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-23710",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-23712",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-23713",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-31310",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": ""
+    },
+    {
+      "cve": "CVE-2024-31314",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-31316",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "FAIL",
+      "detail": "AFTER_HIT"
+    },
+    {
+      "cve": "CVE-2024-31317",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "FAIL",
+      "detail": "BEFORE_MISS:target-1"
+    },
+    {
+      "cve": "CVE-2024-31319",
+      "gt": "GUARD_ADDITION",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "PASS",
+      "detail": ""
+    },
+    {
+      "cve": "CVE-2024-31322",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-31324",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-31325",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-31331",
+      "gt": "OTHER",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "ERROR",
+      "detail": "ValueError: RULE_INPUT_ERROR: perm_guard requires guard.apis and sink"
+    },
+    {
+      "cve": "CVE-2024-34723",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-34737",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "FAIL",
+      "detail": "BEFORE_MISS:target-1"
+    },
+    {
+      "cve": "CVE-2024-34738",
+      "gt": "GUARD_ADDITION",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "PASS",
+      "detail": ""
+    },
+    {
+      "cve": "CVE-2024-34741",
+      "gt": "OTHER",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "ERROR",
+      "detail": "ValueError: RULE_INPUT_ERROR: api_guard requires precondition calls and target_api"
+    },
+    {
+      "cve": "CVE-2024-34742",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-40662",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-40675",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "ERROR",
+      "detail": "ValueError: RULE_INPUT_ERROR: api_guard requires precondition calls and target_api"
+    },
+    {
+      "cve": "CVE-2024-40676",
+      "gt": "PRECONDITION_ADDITION",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "PASS",
+      "detail": ""
+    },
+    {
+      "cve": "CVE-2024-43081",
+      "gt": "OTHER",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "FAIL",
+      "detail": "BEFORE_MISS:target-1"
+    },
+    {
+      "cve": "CVE-2024-43082",
+      "gt": "GUARD_ADDITION",
+      "tool": "GUARD_ADDITION",
+      "template": "perm_guard",
+      "validation": "ERROR",
+      "detail": "ValueError: RULE_INPUT_ERROR: perm_guard requires guard.apis and sink"
+    },
+    {
+      "cve": "CVE-2024-43084",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-43085",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-43086",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-43762",
+      "gt": "OTHER",
+      "tool": "OTHER",
+      "template": null,
+      "validation": "NO_RULE",
+      "detail": "분류기가 템플릿 대상 유형으로 분류하지 않음"
+    },
+    {
+      "cve": "CVE-2024-43764",
+      "gt": "OTHER",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "FAIL",
+      "detail": "BEFORE_MISS:target-1"
+    },
+    {
+      "cve": "CVE-2024-43769",
+      "gt": "OTHER",
+      "tool": "PRECONDITION_ADDITION",
+      "template": "api_guard",
+      "validation": "FAIL",
+      "detail": "BEFORE_MISS:target-1"
+    }
+  ]
+}
