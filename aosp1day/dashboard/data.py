@@ -922,6 +922,67 @@ def patch_title(entry: CveEntry, source_meta: dict | None) -> str:
     return f"원래 패치 ({committed}, 영향 버전 {versions})"
 
 
+# --------------------------------------------------------------------------- 후보 평가 (evaluation.json, Step 4)
+# scripts/evaluate_candidates.py 가 만든 examples/output/evaluation/evaluation.json. 화면은 파일 값만 쓰고
+# 새 숫자를 계산하지 않는다 (비율은 % 표기만 바꿈). 없으면 예전 eval.json(load_eval), 그것도 없으면 '평가 전'.
+
+EVALUATION_FILE = Path("evaluation") / "evaluation.json"
+TRACK_ROWS = (("all", "전체"), ("track_A_B", "Track A+B (주 지표)"))
+
+
+def load_evaluation(root: Path | None = None, local_output: bool | None = None) -> dict | None:
+    """<산출물 폴더>/evaluation/evaluation.json (_artifact_dirs 순서). 없으면 None."""
+    base = _root(root)
+    for d in _artifact_dirs(local_output):
+        value = _read_json(base / d / EVALUATION_FILE)
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+def pct(x: Any) -> str:
+    """파일의 비율(0~1)을 % 로만 바꿔 표시. 없으면 '–'."""
+    return "–" if not isinstance(x, (int, float)) or isinstance(x, bool) else f"{x * 100:.1f}%"
+
+
+def accuracy_rows(ev: dict) -> list[dict]:
+    """후보 정확성 표: 전체 · Track A+B(주 지표) · 트랙별. 값은 accuracy 아래 그대로."""
+    acc = ev.get("accuracy") or {}
+    items = [(label, acc.get(key)) for key, label in TRACK_ROWS]
+    items += [(f"Track {k}", v) for k, v in (acc.get("tracks") or {}).items()]
+    return [{"구분": label, "후보": v.get("candidates"), "tp": v.get("tp"), "fp": v.get("fp"), "hold": v.get("hold"),
+             "미검토": v.get("unreviewed"), "Precision": pct(v.get("precision")), "오탐률": pct(v.get("fp_rate"))}
+            for label, v in items if isinstance(v, dict)]
+
+
+def scan_rows(ev: dict) -> list[dict]:
+    """유사 결함 탐지 표: CVE 별 템플릿 · 파싱 · 범위 · 후보 (scan 목록 그대로)."""
+    return [{"CVE": s.get("cve"), "템플릿": s.get("template_id"), "파싱": s.get("files_parsed"),
+             "범위": s.get("files_in_scope"), "후보": s.get("candidates")}
+            for s in ev.get("scan", []) or [] if isinstance(s, dict)]
+
+
+def fp_reason_rows(ev: dict) -> list[dict]:
+    """fp 사유 분포: 사유 · 전체 · 트랙별 (fp_reasons 의 all 과 트랙 키). 파일에 없는 칸은 None('–')."""
+    reasons = ev.get("fp_reasons") or {}
+    total = reasons.get("all") or {}
+    tracks = [k for k in reasons if k != "all"]
+    desc = ev.get("fp_reason_desc") or {}
+    return [{"사유": code, "전체": n, **{f"Track {t}": (reasons.get(t) or {}).get(code) for t in tracks},
+             "설명": desc.get(code, "")} for code, n in total.items()]
+
+
+def label_counts(candidates: list[dict] | None, labels_doc: dict | None) -> dict[str, int] | None:
+    """후보 라벨 수 (labels.json label, 없으면 candidates.json label). 후보 파일이 없으면 None."""
+    if candidates is None:
+        return None
+    out: dict[str, int] = {}
+    for c in candidates:
+        lab = candidate_label(c, labels_doc) or "unreviewed"
+        out[lab] = out.get(lab, 0) + 1
+    return out
+
+
 def candidate_list(data: Any) -> list[dict] | None:
     """CandidateSet / RankedCandidates(schemas.py) 의 ``candidates`` 목록. 파일이 없으면 None (= 스캔 전)."""
     if data is None:

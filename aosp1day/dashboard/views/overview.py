@@ -1,7 +1,7 @@
-"""개요 — 숫자 카드 자리 + 회고 평가 요약, 탭: 패치 정보 / diff (D-1·D-3·D-4).
+"""개요 — 숫자 카드 4개 + 회고 평가 요약, 탭: 패치 정보 / diff (D-1·D-3·D-4).
 
-숫자 카드 줄(#54: 수정 유형 · 규칙 판정 · 변종 후보 수 · 판정 진행률)은 카드 범위를 팀에 확인 중이라
-이번에는 자리만 둔다.
+숫자 카드(#54 확정: 선택한 CVE 기준): 수정 유형 · 규칙 판정 · 변종 후보 수 · 판정 진행률.
+값이 없으면 0 이 아니라 '스캔 전' · '규칙 없음' · '–' (#59 현아 님 리뷰).
 """
 
 from __future__ import annotations
@@ -11,17 +11,49 @@ import streamlit as st
 from aosp1day.dashboard import data, ui
 
 EMPTY = "–"
-TAB_HEIGHT = 420
+TAB_HEIGHT = 405   # 숫자 카드(보조 문구 줄 포함)가 들어가 420 → 405 (1440×900 한 화면)
 
 entry = ui.current_cve()
 
-# --------------------------------------------------------------------------- 숫자 카드 자리
-with ui.card("숫자 카드", key="kpi_placeholder"):
-    st.caption(":material/hourglass_empty: 화면 준비 중 · 카드 범위를 팀에 확인한 뒤 채웁니다.")
+# --------------------------------------------------------------------------- 숫자 카드 4개 (선택한 CVE)
 
 
-ROW_HEIGHTS = (170, 96)   # 1행(취약 메서드 목록이 길 수 있음) / 2행. 넘치면 칸 안에서만 스크롤
-ROW_HEIGHTS_WITH_EXCLUSION = (106, 96)   # 제외 정보 상자가 위에 있을 때: 1행을 줄여 탭 높이 안에 맞춤
+def _metric(label: str, value: str, note: str | None = None, help: str | None = None) -> None:
+    """테두리 숫자 카드. 보조 문구는 회색 delta (화살표·색 없음)."""
+    st.metric(label, value, delta=note or None, delta_color="off", delta_arrow="off", help=help, border=True)
+
+
+def _kpi_row(e: data.CveEntry | None) -> None:
+    if e is None:
+        return
+    rule = ui.rule_result(e.cve_id)
+    baseline = ui.baseline_match()
+    cands = ui.candidates(e.cve_id)
+    labels_doc = ui.labels()
+    p = ui.processing(e.cve_id)
+    with st.container(horizontal=True, gap="small"):
+        _metric("수정 유형", e.pattern_type or EMPTY)
+        _metric("규칙 판정", rule.status if rule and rule.status else "규칙 없음",
+                baseline.label if rule and baseline else None,
+                help="차분 검증 결과 (validation_result.json). 보조 문구는 기준선 정답 일치 (baselines/ground_truth.json)")
+        if cands is None:
+            _metric("변종 후보 수", "스캔 전" if p is not None and p.representative else EMPTY)
+            _metric("판정 진행률", EMPTY)
+            return
+        private = sum(data.is_private(c, labels_doc) for c in cands)
+        _metric("변종 후보 수", f"{len(cands)}개", f"위치 {data.PRIVATE_TEXT} {private}개" if private else None)
+        counts = data.label_counts(cands, labels_doc) or {}
+        labeled = sum(n for k, n in counts.items() if k in ("tp", "fp", "hold"))
+        _metric("판정 진행률", f"{labeled} / {len(cands)}" if cands else EMPTY,
+                " · ".join(f"{k} {counts.get(k, 0)}" for k in ("tp", "fp", "hold")) if cands else None,
+                help="라벨(tp·fp·hold)이 있는 후보 / 전체 후보 (examples/output/labels.json)")
+
+
+_kpi_row(entry)
+
+
+ROW_HEIGHTS = (155, 96)   # 1행(취약 메서드 목록이 길 수 있음) / 2행. 넘치면 칸 안에서만 스크롤
+ROW_HEIGHTS_WITH_EXCLUSION = (100, 90)   # 제외 정보 상자가 위에 있을 때: 1행을 줄여 탭 높이 안에 맞춤
 
 
 def _cell(label: str, value: str, help: str | None = None, height: int = 96) -> None:
@@ -78,7 +110,7 @@ def _patch_info(e: data.CveEntry) -> None:
                 _cell(label, value, help, height)
 
 
-DIFF_HEIGHT = 260   # diff 코드 칸 높이. 넘치면 이 칸 안에서만 스크롤
+DIFF_HEIGHT = 248   # diff 코드 칸 높이. 넘치면 이 칸 안에서만 스크롤
 
 
 def _diff(e: data.CveEntry) -> None:

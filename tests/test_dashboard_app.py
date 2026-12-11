@@ -135,13 +135,14 @@ def _set_advisory(root: Path, cve: str, advisory: dict | None) -> None:
 def _info_cells(at: AppTest) -> dict[str, tuple[str, str | None]]:
     """정보 칸 이름 → (값 markdown, 도움말).
 
-    칸 이름은 caption 으로 순서대로 8개, 값은 숫자 카드 자리 제목 바로 다음 markdown 8개.
+    칸 이름은 caption 으로 순서대로 8개, 값은 페이지 머리(## …)·상태 충돌 안내·제외 상자 다음 markdown 8개.
+    (숫자 카드는 st.metric 이라 markdown 에 없음)
     """
     labels = [c.value for c in at.caption if c.value in INFO_LABELS]
     assert labels == INFO_LABELS, [c.value for c in at.caption]
-    md = list(at.markdown)
-    start = [m.value for m in md].index("**숫자 카드**") + 1
-    cells = [m for m in md[start:] if "제외 사유" not in m.value][: len(INFO_LABELS)]
+    md = [m for m in at.markdown
+          if not m.value.startswith("## ") and "상태 충돌" not in m.value and "제외 사유" not in m.value]
+    cells = md[: len(INFO_LABELS)]
     return {label: (m.value, m.help or None) for label, m in zip(INFO_LABELS, cells)}
 
 
@@ -196,14 +197,14 @@ def test_patch_info_bulletin_help_real_0037() -> None:
 
 
 def test_overview_placeholders() -> None:
-    """숫자 카드 줄은 자리만, 회고 평가 요약은 '평가 전', diff 탭은 '화면 준비 중'. 가짜 숫자 없음."""
+    """숫자 카드 4개(st.metric), 회고 평가 요약은 '평가 전'. '화면 준비 중' 자리는 없음."""
     at = _run("views/overview.py")
     values = [m.value for m in at.markdown]
-    assert "**숫자 카드**" in values
+    assert "**숫자 카드**" not in values
     assert "**회고 평가 요약**" in values
     assert any("평가 전" in v for v in values)
-    assert any("화면 준비 중" in c.value for c in at.caption)  # 숫자 카드 자리
-    assert len(at.metric) == 0
+    assert not any("카드 범위를 팀에 확인" in c.value for c in at.caption)
+    assert [m.label for m in at.metric] == ["수정 유형", "규칙 판정", "변종 후보 수", "판정 진행률"]
     assert [t.label for t in at.tabs] == ["패치 정보", "diff"]
 
 
@@ -938,3 +939,84 @@ def test_guard_mode_effect_missing(tmp_repo: Path) -> None:
     at = _run("views/patterns.py", "CVE-2023-40105")
     assert not at.exception, [e.value for e in at.exception]
     assert _guard_items(at) == [":gray[mode · effect] throws"]
+
+
+# ----------------------------------------------------------------- 개요 숫자 카드 4개 (선택한 CVE)
+
+
+def _metrics(at: AppTest) -> dict[str, tuple[str, str]]:
+    return {m.label: (m.value, m.proto.delta) for m in at.metric}
+
+
+def test_kpi_cards_empty_values(tmp_repo: Path) -> None:
+    """규칙·후보 파일이 없으면 0 이 아니라 '규칙 없음' · '스캔 전'(대표 결과) · '–'."""
+    at = _run("views/overview.py", "CVE-2023-21244")      # 대표 결과 아님
+    assert not at.exception, [e.value for e in at.exception]
+    entry = {e.cve_id: e for e in data.load_cve_list()}["CVE-2023-21244"]
+    assert _metrics(at) == {"수정 유형": (entry.pattern_type, ""), "규칙 판정": ("규칙 없음", ""),
+                            "변종 후보 수": ("–", ""), "판정 진행률": ("–", "")}
+    _make_representative(tmp_repo, "CVE-2023-40105")
+    at = _run("views/overview.py", "CVE-2023-40105")
+    assert _metrics(at)["변종 후보 수"] == ("스캔 전", "") and _metrics(at)["판정 진행률"] == ("–", "")
+    assert not any(v in ("0", "0개") for v, _ in _metrics(at).values())
+
+
+def test_kpi_cards_with_fake_files(tmp_repo: Path) -> None:
+    _write_result(tmp_repo, "CVE-2023-40105", "WARN")
+    out = tmp_repo / "examples/output"
+    ref = {"file": "svc/F.java", "start_line": 1, "method": "f()"}
+    cands = [{"id": f"X:{n}", "cve_id": "CVE-2023-40105", "location": ref, "matched": {"sink": ref}, "label": "unreviewed"}
+             for n in ("a", "b", "c", "d")]
+    (out / "CVE-2023-40105/candidates.json").write_text(json.dumps({"candidates": cands}), encoding="utf-8")
+    (out / "labels.json").write_text(json.dumps({"labels": {"X:a": {"label": "fp"}, "X:b": {"label": "fp"},
+                                                            "X:c": {"label": "hold"}}}), encoding="utf-8")
+    m = _metrics(_run("views/overview.py", "CVE-2023-40105"))
+    assert m["규칙 판정"][0] == "WARN"
+    assert m["변종 후보 수"] == ("4개", "위치 비공개 (L5) 2개")      # hold 1 + 라벨 없음 1
+    assert m["판정 진행률"] == ("3 / 4", "tp 0 · fp 2 · hold 1")
+
+
+def test_kpi_cards_real() -> None:
+    """실제 파일: 40094·40105. 기대값은 validation_result.json·candidates.json·labels.json 에서."""
+    labels = json.loads((ROOT / "examples/output/labels.json").read_text(encoding="utf-8"))["labels"]
+    bm = data.baseline_match()
+    for cve in ("CVE-2023-40094", "CVE-2023-40105"):
+        status = json.loads((ROOT / f"examples/output/{cve}/validation_result.json").read_text(encoding="utf-8"))["status"]
+        cands = json.loads((ROOT / f"examples/output/{cve}/candidates.json").read_text(encoding="utf-8"))["candidates"]
+        labs = [labels[c["id"]]["label"] for c in cands]
+        m = _metrics(_run("views/overview.py", cve))
+        assert m["규칙 판정"] == (status, bm.label)
+        private = sum(lab != "fp" for lab in labs)
+        assert m["변종 후보 수"] == (f"{len(cands)}개", f"위치 비공개 (L5) {private}개" if private else "")
+        if cands:
+            assert m["판정 진행률"] == (f"{len(labs)} / {len(cands)}",
+                                     " · ".join(f"{k} {labs.count(k)}" for k in ("tp", "fp", "hold")))
+        else:
+            assert m["판정 진행률"] == ("–", "")
+
+
+# ----------------------------------------------------------------- 보고서 평가 결과 (evaluation.json)
+
+
+def test_report_evaluation_real() -> None:
+    """실제 evaluation.json: 주 지표 줄과 네 표 (기대값은 파일에서, 비율은 % 표기만)."""
+    ev = json.loads((ROOT / "examples/output/evaluation/evaluation.json").read_text(encoding="utf-8"))
+    at = _run("views/report.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    assert "**평가 (evaluation.json)**" in [m.value for m in at.markdown]
+    assert ":gray[:material/hourglass_empty: **평가 전 (M11)**]" not in [m.value for m in at.markdown]
+    ab = ev["accuracy"]["track_A_B"]
+    line = next(c.value for c in at.caption if c.value.startswith("주 지표 Track A+B"))
+    assert f"Precision {data.pct(ab['precision'])} · 오탐률 {data.pct(ab['fp_rate'])}" in line
+    assert f"후보 {ab['candidates']} (tp {ab['tp']} · fp {ab['fp']} · hold {ab['hold']})" in line
+    assert ("κ –" in line) is (ev["kappa"] is None)
+    assert {t.label for t in at.tabs} == {"평가 결과", "보고서 미리보기", "다운로드",
+                                          "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"}
+    frames = [d.value for d in at.dataframe]
+    scan = next(f for f in frames if "파싱" in f.columns)
+    assert list(scan["CVE"]) == [s["cve"] for s in ev["scan"]]
+    assert list(scan["후보"]) == [s["candidates"] for s in ev["scan"]]
+    acc = next(f for f in frames if "Precision" in f.columns)
+    assert list(acc["tp"])[:2] == [ev["accuracy"]["all"]["tp"], ab["tp"]]
+    fp = next(f for f in frames if "설명" in f.columns and "전체" in f.columns)
+    assert dict(zip(fp["사유"], fp["전체"])) == ev["fp_reasons"]["all"]

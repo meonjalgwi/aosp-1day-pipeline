@@ -1,7 +1,8 @@
 """보고서 — 평가 결과(전체 CVE) · 보고서 미리보기 · 다운로드 (D-9).
 
 #54 합의: 상단 메뉴 5페이지, 각 페이지 안 요소는 탭으로. eval.json 상세 결과는 보고서 화면 (본문 4번·정리표).
-- 평가 결과 탭: 전체 CVE 기준 (상단 CVE 선택과 무관). eval.json(Evaluation 에 있는 키만) + 범위 밖 사유 표.
+- 평가 결과 탭: 전체 CVE 기준 (상단 CVE 선택과 무관). evaluation/evaluation.json(scripts/evaluate_candidates.py)을
+  먼저, 없으면 eval.json(Evaluation 에 있는 키만), 둘 다 없으면 '평가 전' + 범위 밖 사유 표.
   TODO(#54): 나연 님이 말한 '전체 요약'(유형별 개수·전체 PASS 등)은 카드 범위 질문에 현아 님 답이 온 뒤.
   TODO(M11): 회고·Vanir 키는 M11 에서 정한 뒤 연결.
 - 보고서 미리보기 탭: 선택한 CVE 의 report.md.
@@ -24,7 +25,49 @@ REPORT_PENDING = "보고서 생성 전 (M9)"
 entry = ui.current_cve()
 
 
+EVAL_INNER_HEIGHT = 250   # evaluation.json 세부 탭 높이. 넘치면 이 탭 안에서만 스크롤
+
+
+def _evaluation(ev: dict) -> None:
+    """scripts/evaluate_candidates.py 의 evaluation.json. 값은 파일 그대로 (비율만 % 표기)."""
+    rv = ev.get("rule_validity") or {}
+    ab = (ev.get("accuracy") or {}).get("track_A_B") or {}
+    rev = str(ev.get("aosp_revision", "") or "")
+    st.markdown("**평가 (evaluation.json)**",
+                help=f"scripts/evaluate_candidates.py 결과 · aosp_revision {rev[:8] or '–'} · "
+                     f"revision_matches {ev.get('revision_matches', '–')} · 미검토 후보 {len(ev.get('unlabeled') or [])}건")
+    kappa = ev.get("kappa")
+    labelers = ev.get("labelers") or {}
+    st.caption(f"주 지표 Track A+B · Precision {data.pct(ab.get('precision'))} · 오탐률 {data.pct(ab.get('fp_rate'))} "
+               f"· 후보 {ab.get('candidates', '–')} (tp {ab.get('tp', '–')} · fp {ab.get('fp', '–')} · "
+               f"hold {ab.get('hold', '–')}) · κ {'–' if kappa is None else kappa}",
+               help="κ: 라벨러 두 명의 일치도. " + " · ".join(f"라벨러 {k}: {v}" for k, v in labelers.items()))
+    rule_tab, scan_tab, acc_tab, fp_tab = st.tabs(["규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"],
+                                                  height=EVAL_INNER_HEIGHT)
+    with rule_tab:
+        status = rv.get("inventory_status") or {}
+        rows = [
+            {"항목": "스캔한 규칙 (차분 검증 PASS)", "값": f"{rv.get('rules_pass', '–')} / {rv.get('rules_scanned', '–')}"},
+            {"항목": "인벤토리 CVE", "값": f"{rv.get('inventory_total', '–')}건 ("
+                                         + ", ".join(f"{k} {v}" for k, v in status.items()) + ")"},
+            {"항목": "규칙 채택률 (PASS / READY)", "값": data.pct(rv.get("adoption_rate_ready"))},
+            {"항목": "규칙 채택률 (PASS / HISTORICAL 제외 전체)",
+             "값": f"{data.pct(rv.get('adoption_rate_target'))} (대상 {rv.get('target_non_historical', '–')})"},
+        ]
+        st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto")
+    with scan_tab:
+        st.dataframe(pd.DataFrame(data.scan_rows(ev)), hide_index=True, height="auto", placeholder="–")
+    with acc_tab:
+        st.dataframe(pd.DataFrame(data.accuracy_rows(ev)), hide_index=True, height="auto", placeholder="–")
+    with fp_tab:
+        st.dataframe(pd.DataFrame(data.fp_reason_rows(ev)), hide_index=True, height="auto", placeholder="–")
+
+
 def _eval_section() -> None:
+    evaluation = ui.evaluation()   # evaluation/evaluation.json 을 먼저
+    if evaluation is not None:
+        _evaluation(evaluation)
+        return
     st.markdown("**평가 (eval.json)**")
     ev = ui.eval_result()
     if ev is None:

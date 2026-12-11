@@ -88,6 +88,11 @@ def eval_result() -> dict | None:
 
 
 @st.cache_data(show_spinner=False)
+def evaluation() -> dict | None:
+    return data.load_evaluation()
+
+
+@st.cache_data(show_spinner=False)
 def scope_reasons() -> data.ScopeReasons:
     return data.scope_reasons()
 

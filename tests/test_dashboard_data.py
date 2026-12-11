@@ -1018,3 +1018,52 @@ def test_real_labels_match_candidate_ids() -> None:
             row = data.candidate_row(c, labels_doc)
             assert row["라벨"] == lab
             assert (row["메서드"] == data.PRIVATE_TEXT) is (lab != "fp")
+
+
+# ----------------------------------------------------------------- 후보 평가 (evaluation.json) · 라벨 수
+
+FAKE_EVAL = {   # evaluation.json 모양만 따른 가짜 값
+    "aosp_revision": "abcdef0123456789", "revision_matches": True,
+    "rule_validity": {"rules_scanned": 3, "rules_pass": 2, "inventory_total": 9,
+                      "inventory_status": {"READY": 3, "NEEDS_WORK": 6}, "target_non_historical": 9,
+                      "adoption_rate_ready": 0.6667, "adoption_rate_target": 0.2222},
+    "scan": [{"cve": "CVE-0", "template_id": "perm_guard", "files_in_scope": 100, "files_parsed": 7, "candidates": 4}],
+    "accuracy": {"all": {"candidates": 4, "tp": 1, "fp": 2, "hold": 1, "unreviewed": 0, "precision": 0.3333,
+                         "fp_rate": 0.6667},
+                 "track_A_B": {"candidates": 4, "tp": 1, "fp": 2, "hold": 1, "unreviewed": 0, "precision": 0.3333,
+                               "fp_rate": 0.6667},
+                 "tracks": {"A": {"candidates": 4, "tp": 1, "fp": 2, "hold": 1, "unreviewed": 0,
+                                  "precision": None, "fp_rate": 0.6667}}},
+    "fp_reasons": {"A": {"FAKE_FP": 2}, "all": {"FAKE_FP": 2, "OTHER_FP": 1}, "B": {"OTHER_FP": 1}},
+    "fp_reason_desc": {"FAKE_FP": "가짜 설명"},
+    "labelers": {"A": "가짜", "B": "미정"}, "kappa": None, "unlabeled": [],
+}
+
+
+def test_load_evaluation_prefers_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    assert data.load_evaluation(root=tmp_path) is None
+    (tmp_path / "examples/output/evaluation").mkdir(parents=True)
+    (tmp_path / "examples/output/evaluation/evaluation.json").write_text(json.dumps(FAKE_EVAL), encoding="utf-8")
+    assert data.load_evaluation(root=tmp_path)["rule_validity"]["rules_pass"] == 2
+
+
+def test_evaluation_rows_use_file_values_only() -> None:
+    assert data.scan_rows(FAKE_EVAL) == [{"CVE": "CVE-0", "템플릿": "perm_guard", "파싱": 7, "범위": 100, "후보": 4}]
+    rows = data.accuracy_rows(FAKE_EVAL)
+    assert [r["구분"] for r in rows] == ["전체", "Track A+B (주 지표)", "Track A"]
+    assert rows[1] == {"구분": "Track A+B (주 지표)", "후보": 4, "tp": 1, "fp": 2, "hold": 1, "미검토": 0,
+                       "Precision": "33.3%", "오탐률": "66.7%"}
+    assert rows[2]["Precision"] == "–"            # 파일에 None 이면 계산하지 않고 '–'
+    assert data.fp_reason_rows(FAKE_EVAL) == [
+        {"사유": "FAKE_FP", "전체": 2, "Track A": 2, "Track B": None, "설명": "가짜 설명"},
+        {"사유": "OTHER_FP", "전체": 1, "Track A": None, "Track B": 1, "설명": ""},
+    ]
+    assert data.pct(None) == "–" and data.pct(1.0) == "100.0%"
+
+
+def test_label_counts() -> None:
+    cands = [_cand_l5("CVE-0:fp1"), _cand_l5("CVE-0:tp1"), _cand_l5("CVE-0:hold1"), _cand_l5("CVE-0:none")]
+    assert data.label_counts(cands, LABELS_DOC) == {"fp": 1, "tp": 1, "hold": 1, "unreviewed": 1}
+    assert data.label_counts([], LABELS_DOC) == {}
+    assert data.label_counts(None, LABELS_DOC) is None
