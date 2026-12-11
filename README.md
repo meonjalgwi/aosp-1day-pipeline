@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/img/readme/banner.svg" alt="먼잘귀 · aosp-1day-pipeline - 패치 한 건으로, 남아 있는 같은 결함을 찾는다" width="100%">
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0b1526,50:13314a,100:3ddc84&height=230&section=header&text=AOSP%201-Day%20Pipeline&fontSize=56&fontColor=ffffff&fontAlignY=36&animation=fadeIn&desc=%EB%A8%BC%EC%9E%98%EA%B7%80%20%C2%B7%20%ED%8C%A8%EC%B9%98%20%ED%95%9C%20%EA%B1%B4%EC%9C%BC%EB%A1%9C%2C%20%EB%82%A8%EC%95%84%20%EC%9E%88%EB%8A%94%20%EA%B0%99%EC%9D%80%20%EA%B2%B0%ED%95%A8%EC%9D%84%20%EC%B0%BE%EB%8A%94%EB%8B%A4&descSize=20&descAlignY=56" alt="AOSP 1-Day Pipeline - 먼잘귀 · 패치 한 건으로, 남아 있는 같은 결함을 찾는다" width="100%">
 
 <br>
 
@@ -209,3 +209,5 @@ tests/           # pytest
 | 4주차 12/15 \~ 12/21 | 통합·발표 (**12/17**) |
 
 주차별 상세는 [docs/roadmap.md](docs/roadmap.md), 협업 방식은 이슈 → 브랜치 → PR(리뷰 승인 1명 이상) → Squash merge 입니다.
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:3ddc84,50:13314a,100:0b1526&height=120&section=footer" alt="" width="100%">
