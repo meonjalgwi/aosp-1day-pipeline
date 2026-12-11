@@ -2,7 +2,11 @@
 import json
 from pathlib import Path
 
-from aosp1day import reporting
+import pytest
+
+pytest.importorskip("tree_sitter_java")  # analysis 선택 의존성 (pip install -e ".[analysis]")
+
+from aosp1day import reporting  # noqa: E402
 
 DOC = {
     "aosp_revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451", "revision_matches": True,

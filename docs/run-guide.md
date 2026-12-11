@@ -96,6 +96,8 @@ python scripts/eval_reach.py --aosp-root aosp/frameworks/base
   python scripts/eval_reach.py --aosp-root aosp/frameworks/base --candidates output/private/candidates.json --labels output/private/labels.json
   ```
 
+- **재현성 기록:** 2026-12-11 새로 설치한 다른 PC 에서 이 절의 명령(같은 revision 008444ab, 비공개 원본 후보·라벨)으로 도달성을 다시 쟀고, 2026-12-09 결과(guarded 1·none 3·resolved 13·unknown 18, fp 4건 제거, tp·hold 제거 0)와 같았습니다 (#85).
+
 ## 6. 단순 이름 검색(grep) 대비 비교 (M11)
 
 ```powershell

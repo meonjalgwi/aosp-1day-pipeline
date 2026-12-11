@@ -36,7 +36,7 @@ CVE/패치 입력
 
 | 구분 | 내용 |
 | --- | --- |
-| **지원 대상** | Android 보안 공지(2023~2025)에 AOSP 커밋 링크가 있는 패치 중 **Java(P0)·Kotlin(P1) 코드 변경으로 결함을 고친 것**. 저장소는 `frameworks/base` 외 `packages/*`, `packages/modules/*` 포함 ([scope-v2.3.md](scope-v2.3.md) 1절) |
+| **지원 대상** | Android 보안 공지(2023~2025)에 AOSP 커밋 링크가 있는 패치 중 **Java 코드 변경으로 결함을 고친 것**. 계획은 Kotlin(P1)·`packages/*`·`packages/modules/*` 까지였으나, **이번 구현은 `frameworks/base` 의 Java 만** 지원 (일정상 줄이는 순서에 따라 제외, [scope-v2.3.md](scope-v2.3.md) 1절) |
 | 처리 방식 | 템플릿에 맞는 형식은 트랙 A(권한형 Guard)·B(검사형)·C(API 교체형) 규칙으로, 맞지 않는 형식은 T2(LLM 규칙 합성)·T3(탐색형)으로 처리 ([novel-patterns.md](novel-patterns.md)) |
 | **지원 대상 밖** (범위 밖으로 기록) | 네이티브(C/C++)·커널·벤더/비공개 수정, 리소스·설정만 바꾼 패치, 생성 코드만 바뀐 패치, 수정 지점을 분리할 수 없는 대규모 리팩터링, 실제 공격용 exploit 작성 |
 | **후속 범위** (이번 프로젝트 제외) | **동적 재현·패치 전후 실행 검증**(M8 Harness·Verifier, 테스트 APK, 가상 기기). 코드·스키마 뼈대는 저장소에 남기되 산출물·평가·일정에 포함하지 않음 (부록 A) |
@@ -276,7 +276,7 @@ Streamlit 단독. 미리 생성된 JSON 만 읽고, 쓰는 것은 `labels.json` 
 | --- | --- | --- |
 | 목표 | 공개 패치 → 규칙 생성·검증 → 유사 결함 후보 탐지 | 제안서, 11/11 피드백 |
 | **동적 재현** | **후속 범위** (M8·테스트 APK·가상 기기 제외). 코드 뼈대만 유지 | 11/11 피드백, 11/23 리뷰 |
-| 대상 | 지원 대상에 해당하는 AOSP 공개 보안 패치 (Java P0·Kotlin P1) | [scope-v2.3.md](scope-v2.3.md) |
+| 대상 | 지원 대상에 해당하는 AOSP 공개 보안 패치 (구현: frameworks/base Java. Kotlin P1 은 제외) | [scope-v2.3.md](scope-v2.3.md) |
 | 규칙 엔진 | T1 = Tree-sitter Query + Python matcher, T2 = Semgrep CE 규칙 (로컬). 채택은 차분 오라클 | v2.1 R1, [novel-patterns.md](novel-patterns.md) |
 | 정적 분석 범위 | 스캔 스냅샷(`android-latest-release` + 이후 공지 패치), `scan_repos` | v2.4 L1 |
 | LLM | `LlmClient` 인터페이스, 키는 환경변수, 결과는 `inferred`, 검증 계층 | [llm-verification.md](llm-verification.md) |

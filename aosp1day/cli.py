@@ -35,12 +35,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     # 단계별 서브커맨드 (M1~M9, M11)
     for stage_cls in (*PIPELINE, *STANDALONE):
-        sp = sub.add_parser(stage_cls.name, help=f"{stage_cls.module} 실행")
+        sp = sub.add_parser(stage_cls.name, help=f"{stage_cls.module} (설계 뼈대, 미구현 - stages/__init__.py 참고)")
         sp.add_argument("cve_id")
         _add_stage_args(stage_cls.name, sp)
 
     # 전체 실행
-    run = sub.add_parser("run", help="M1~M9 전체 실행")
+    run = sub.add_parser("run", help="M1~M9 전체 실행 (설계 뼈대, 미구현 - 실제 순서는 docs/run-guide.md)")
     run.add_argument("cve_id")
     run.add_argument("--start", help="이 단계부터 재실행")
     run.add_argument("--source", help="CVE ID 대신 커밋 URL/해시")

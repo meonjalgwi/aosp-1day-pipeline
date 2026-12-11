@@ -139,6 +139,16 @@ def test_new_manual_answers_point_at_patched_lines():
 REGRESSION_SET = ["CVE-2023-40105", "CVE-2024-0037", "CVE-2023-40094", "CVE-2023-40111", "CVE-2023-40109"]
 
 
+def _has_tree_sitter() -> bool:
+    try:
+        import tree_sitter_java  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+@pytest.mark.skipif(not _has_tree_sitter(),
+                    reason='analysis 선택 의존성 필요 (pip install -e ".[analysis]")')
 @pytest.mark.parametrize("cve", REGRESSION_SET)
 def test_regression_set_matches_manual_answer(cve, tmp_path):
     """2주차 최소 완료선 '5건 모두 수동 정답 위치와 비교': C 검증기 탐지 위치 == 수동 정답."""
