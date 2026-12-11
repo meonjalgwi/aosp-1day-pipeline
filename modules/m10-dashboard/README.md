@@ -8,7 +8,7 @@
 ## 입력 / 출력
 
 - 입력: 미리 생성된 파일 (아래 "데이터 출처"). 화면은 파일 값만 보여 주고 새 숫자를 계산하지 않음 (비율은 % 표기만)
-- 출력: 브라우저 대시보드, 보고서 다운로드 (`report.*` 가 있을 때)
+- 출력: 브라우저 대시보드, 보고서 다운로드 (M9 공개용 `report_public.*`, CVE 별 `report.*` 가 있으면 그것)
 
 ## 화면 구성
 
@@ -20,17 +20,56 @@
 | 개요 | (탭 위) 숫자 카드 4개 | 선택한 CVE 기준(#54): 수정 유형 · 규칙 판정(+기준선 정답 일치) · 변종 후보 수(+위치 비공개 수) · 판정 진행률(라벨 있는 후보/전체, tp·fp·hold). 값이 없으면 "규칙 없음"·"스캔 전"·"–" |
 | | 패치 정보 | 처리 상태(코드, 설명은 ⓘ) · advisory 유무 · Android 17 반영 한 줄 · 제외 상자 · 정보 칸 8개(컴포넌트·취약 메서드·유형·영향 버전·검사 분류·공지·취약점 종류·심각도) |
 | | diff | "원래 패치 (커밋 연-월, 영향 버전)" + `sources/<CVE>/patch.diff` 원문. patch.diff 가 없으면 커밋 해시와 안내만 |
-| | (오른쪽) 회고 평가 요약 | `eval.json`(M11 회고) 생성 전이라 "평가 전" |
+| | (오른쪽) 회고 평가 요약 | `evaluation/retro/result.json`(#81) 의 일치 수(method·file) + 선택한 CVE 가 규칙 CVE 인 matches 행. 파일이 없으면 "회고 검증 결과 없음 (#81 병합 후 연결)" |
 | 취약 패턴 | 패턴 · 근거 코드 · 변경 메서드 | 유형별 역할 카드(Source·Guard·Sink / 추가된 조건·대상 API / 위험·안전 API), 카드별 줄 번호 기준, Guard 위치마다 `mode · effect`(#58) |
 | 탐지 규칙 | 규칙 원문 · 탐지 위치 · 원본 JSON | `.scm` 원문과 판정, 차분 검증 ①②③·허용 상한·분석 한계, 패치 전·후 탐지 위치 표, 원본 JSON(로컬 절대 경로는 상대 경로로) |
 | 변종 후보 | 후보 목록 | 9열 표(서비스·메서드·Sink·누락 Guard·점수·검토·라벨·fp 사유·회고) + 행을 고르면 아래 후보 상세 |
-| 보고서 | 평가 결과 | 왼쪽: `evaluation.json` 주 지표 줄(Track A+B Precision·오탐률·κ) + 안쪽 탭 5개(Android 17 반영 / 규칙 유효성 / 유사 결함 탐지 / 후보 정확성 / fp 사유). 오른쪽: 제외 사유·보류 사유 표(기록 수, 합계 없음) |
-| | 보고서 미리보기 · 다운로드 | 선택한 CVE 의 `report.md` / `report.*`. 지금은 파일이 없어 "보고서 생성 전 (M9)" |
+| 보고서 | 평가 결과 | 왼쪽: `evaluation.json` 주 지표 줄(Track A+B Precision·오탐률·κ) + 안쪽 탭 9개 (아래 "평가 결과 안쪽 탭"). 오른쪽: 제외 사유·보류 사유 표(기록 수, 합계 없음) |
+| | 보고서 미리보기 · 다운로드 | M9 공개용 보고서 (아래 "보고서 탭"). 선택한 CVE 의 `report.md` 가 있으면 그것을 먼저 |
 
 - 서비스 칸: `location.file` 이 `services/core/java/com/android/server/<패키지>/…` 이면 패키지(예: `wm`, `media`), `services/<모듈>/…` 이면 모듈(예: `autofill`), 그 밖은 파일 경로 그대로.
 - 라벨: `labels.json` 의 label, 없으면 `candidates.json` 의 label. fp 사유 설명은 열 머리 ⓘ (`labels.json` fp_reasons). 라벨 저장 버튼은 없음.
 - 후보 상세: 위치 `file:line`(스캔 대상 코드 기준) · snippet · missing_guard · reason · 라벨 note · verified · 도달성.
+  도달성은 후보에 `reachability` 가 없어 "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성" (값이 생기면 그 값).
 - 1440×900 한 화면에 맞춤. 넘치는 내용은 칸·탭 안에서만 스크롤.
+
+## 보고서 탭 (M9 공개용 보고서)
+
+- 파일: `examples/output/report/report_public.md` · `report_public.json` (CVE 전체를 묶은 한 파일). 만드는 명령:
+
+  ```bash
+  aosp1day report-candidates --candidates examples/output/candidates.json --reach output/reach/rows.json \
+      --public --out-dir examples/output/report
+  ```
+
+  (`--public` 이면 `reporting.write()` 가 `report_public.*` 이름으로 씀)
+- #79 마스킹 후보(`examples/output/candidates.json`, tp·hold 는 `<CVE>:masked-N`)와 #65 도달성 rows 로 생성.
+  생성 뒤 `python scripts/mask_l5.py --check` 로 report json 까지 확인.
+- `--reach` 의 rows 파일(`output/reach/rows.json`, L5 로 커밋 안 함)은 `scripts/eval_reach.py --rows-out` 로 만듭니다
+  ([evaluation/reach/README.md](../../evaluation/reach/README.md)). 마스킹된 2건은 위치가 지워져 그대로 재면 `not_in_tree` 가 되므로,
+  위치는 #79 이전 후보(`3e41578^`)에서, id 는 지금 마스킹 id 로 맞춘 임시 후보 파일(저장소 밖)로 잽니다.
+  이렇게 잰 summary 가 `evaluation/reach/result.json` 과 같고(35건 분석), 보고서의 `after_reach_filter` 는 31건입니다.
+- `report_public.json` 의 `summary.public` 이 `true` 일 때만 미리보기·다운로드에 보입니다. 아니면 "공개용 보고서 아님 (L5)".
+  `report_public.*` 이 없으면 `report.md`·`report.json` 을 같은 기준으로 찾습니다.
+- 보고서 미리보기: 캡션 "M9 공개용 보고서 · 대표 N건 전체 · report_public.md (선택한 CVE 와 무관)"(N = report json 의 rules 수), 본문은 칸 안에서만 스크롤.
+- 다운로드: `report_public.md` · `report_public.json` 두 버튼 (파일 이름 그대로).
+- 선택한 CVE 의 `examples/output/<CVE>/report.md` 가 있으면 그것을 먼저 보여 줍니다 (지금은 없음).
+
+## 평가 결과 안쪽 탭
+
+| 탭 | 출처 파일 | 내용 |
+| --- | --- | --- |
+| Android 17 반영 | `examples/output/<CVE>/latest_check.json` | CVE · 판정 · 확인 위치 · 원래 위치 재탐지 (아래 "Android 17 반영 표시") |
+| 규칙 유효성 · 유사 결함 탐지 · 후보 정확성 · fp 사유 | `examples/output/evaluation/evaluation.json` | 채택률 · CVE별 파싱/범위/후보 · 트랙별 Precision·오탐률 · fp 사유 분포 |
+| 회고 검증 | `evaluation/retro/result.json` (#81) | 규칙 시점 revision · LLM 사용 · 이후 공지 수와 상태별 수 · 규칙별 후보 수 · 일치 수 + matches 표 |
+| 도달성 | `evaluation/reach/result.json` (#65) | status 분포 · fp/tp·hold 분석·제외 수 · 제외 사유별 수 · measured_at · aosp_revision |
+| grep 비교 | `evaluation/baseline/result.json` (#71) | grep·스캔·도달성 뒤 수 · tp/hold/fp · metrics(설명은 ⓘ) · 검토량 감소율 · 규칙별 표 |
+| 라벨 일치도 | `evaluation/candidate-labeling/result.json` · `README.md` (#83) | 숫자(독립 라벨 대상 수·일치 수·Pₒ·Pₑ·κ, 3분류/2분류, counts)는 result.json 에서 표로, README 는 아래 "문서 보기". result.json 없이 README 만 있으면 문서를 그대로 표시. ⓘ: 후보 식별자·위치는 문서에 없음 (L5), Precision 범위(53건)가 evaluation.json(35건)과 다름 |
+
+- #81·#65·#71·#83 결과는 main 에 병합되어 있고 위 경로에서 그대로 읽어 표시합니다. 파일이 없을 때만 탭에 "… 결과 없음 (#NN 병합 후 연결)" 이 나옵니다.
+- 각 탭 첫 줄에 출처 파일과 PR 번호(ⓘ). aosp_revision 이 있는 파일(도달성·grep 비교)은 스캔 기준과 다르면 경고 한 줄.
+- 주 지표 줄의 κ: evaluation.json 에 값이 있으면 그 값 → 없으면 #83 result.json 의 3분류 κ "(#83)" → README 만 있으면 "κ: 라벨 일치도 탭 (#83)" → 둘 다 없으면 "κ – (#83)".
+- result.json 의 `snapshot.aosp_revision`(`android17-qpr2-release@008444ab`)은 @ 뒤 해시로 스캔 기준과 비교.
 
 ## Android 17 반영 표시 (#80)
 
@@ -38,6 +77,7 @@
 
 - 판정: [`scripts/check_latest_patch.py`](../../scripts/check_latest_patch.py) (LLM 없음) → `examples/output/<CVE>/latest_check.json`.
   메서드 존재 · 패치 코드 존재(같은 메서드 또는 1단계 위임 메서드) · 원래 위치 재탐지 0건 → 반영됨 / 미반영 의심 / 확인 불가 / 불일치.
+  `candidates.json` 의 aosp_revision 이 확인하는 revision 과 다르면 후보 수를 쓰지 않고(`rule_hits_at_original` = null) 확인 불가.
 - 개요 패치 정보: `Android 17 (008444ab): 반영됨 · 근거 <파일>:<줄>` (위임이면 "· 위임된 메서드에서 확인"), ⓘ 에 확인 방법과 checks.
   미반영 의심은 위치 없이 "미반영 의심 (L5, 팀 확인 중)", 파일이 없으면 "확인 안 함 (대표 결과 5건만)".
 - 보고서 > 평가 결과 > "Android 17 반영" 탭: CVE · 판정 · 확인 위치 · 원래 위치 재탐지.
@@ -51,7 +91,8 @@
 - fp 로 확인된 후보만 서비스·메서드·Sink·위치·코드·note 를 보여 줍니다. tp·hold·라벨 없음 후보는 "비공개 (L5)", 후보 상세는 "위치·코드·근거 비공개 (L5)" 한 줄만.
 - #79 병합 전(원본 위치)과 병합 후(`<CVE>:masked-N`, `"(비공개: L5)"`, `masked: true`) 두 형식 모두 처리합니다. 마스킹된 후보는 라벨과 관계없이 비공개.
 - 변종 후보·보고서 위에 "공개 기준 마스킹 적용 중 (L5)" 표시(ⓘ 에 기준).
-- 유출 검사 테스트: 실제 데이터로 모든 CVE × 5페이지 + 후보 상세(비공개 행 선택 포함) 화면 글자에 비공개 후보의 file:줄·method·snippet·note 가 없는지 확인 (`tests/test_dashboard_app.py::test_no_private_candidate_leak_anywhere`).
+- 유출 검사 테스트(`tests/test_dashboard_app.py::check_no_private_leak`): 실제 데이터로 모든 CVE × 5페이지 + 후보 상세(비공개 행 선택 포함) + 보고서 미리보기·다운로드 파일에
+  비공개 후보의 file:줄·method·snippet·note 가 없는지, 비공개 행이 "비공개 (L5)" 로 보이는지 확인. #79 마스킹 데이터와 #81·#65·#71·#83 결과가 있는 상태에서도 같은 검사를 돌림.
 
 ## 실행 방법
 
@@ -100,12 +141,15 @@ python scripts/check_latest_patch.py                 # examples/output 의 대�
 | `examples/output/labels.json` | 후보 라벨·fp 사유·공개 기준 |
 | `examples/output/evaluation/evaluation.json` | 후보 평가 (scripts/evaluate_candidates.py). 없으면 `eval.json`, 둘 다 없으면 "평가 전" |
 | `examples/output/<CVE>/latest_check.json` | Android 17 반영 판정 (scripts/check_latest_patch.py) |
-| `examples/output/<CVE>/report.*` · `ranked_candidates.json` | 아직 없음 → "보고서 생성 전 (M9)" · 후보는 `candidates.json` 사용 |
+| `examples/output/report/report_public.md` · `report_public.json` | M9 공개용 보고서 (`summary.public` true 일 때만 표시) |
+| `evaluation/retro/result.json` · `evaluation/reach/result.json` · `evaluation/baseline/result.json` | 회고 검증(#81) · 도달성(#65) · grep 비교(#71) 집계 (집계만 커밋, 후보별 rows.json 은 커밋 안 함) |
+| `evaluation/candidate-labeling/README.md` | 독립 라벨 일치도(#83) |
+| `examples/output/<CVE>/report.*` · `ranked_candidates.json` | 아직 없음 · 후보는 `candidates.json` 사용 |
 
 ## 남은 일
 
-- 도달성: 후보 파일에 `reachability` 가 없어 후보 상세에 "도달성 결과 없음 (M3 #65)". 생기면 파일 값을 그대로 표시.
-- 라벨러 B 와 κ: `labels.json`·`evaluation.json` 에서 라벨러 B 가 "미정", `kappa` 가 null 이라 "–".
+- 후보별 도달성: #65 는 집계(`evaluation/reach/result.json`)만 커밋하고 후보별 결과(`rows.json`)는 L5 로 커밋하지 않음.
+  그래서 후보 상세의 도달성은 후보에 `reachability` 가 생기기 전까지 "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성".
 - superseded: 후보 상태 배지(superseded 등 design.md §12 5종)는 아직 구현하지 않음.
 
 ## 구현 위치

@@ -25,7 +25,7 @@ REPORT_PENDING = "보고서 생성 전 (M9)"
 entry = ui.current_cve()
 
 
-EVAL_INNER_HEIGHT = 300   # evaluation.json 세부 탭 높이. 넘치면 이 탭 안에서만 스크롤
+EVAL_INNER_HEIGHT = 370   # evaluation.json 세부 탭 높이. 넘치면 이 탭 안에서만 스크롤
 
 
 def _evaluation(ev: dict) -> None:
@@ -40,13 +40,15 @@ def _evaluation(ev: dict) -> None:
     labelers = ev.get("labelers") or {}
     st.caption(f"주 지표 Track A+B · Precision {data.pct(ab.get('precision'))} · 오탐률 {data.pct(ab.get('fp_rate'))} "
                f"· 후보 {ab.get('candidates', '–')} (tp {ab.get('tp', '–')} · fp {ab.get('fp', '–')} · "
-               f"hold {ab.get('hold', '–')}) · κ {'–' if kappa is None else kappa}",
+               f"hold {ab.get('hold', '–')}) · κ{_kappa_text(kappa)}",
                help="κ: 라벨러 두 명의 일치도. " + " · ".join(f"라벨러 {k}: {v}" for k, v in labelers.items()))
     # 첫 탭: 최신 Android 패치 반영 (예전에는 평가 아래 따로 있던 표. 탭 안 스크롤을 없애려고 옮김)
     target = ui.scan_target()
     latest_label = f"{target.name if target else '최신 Android'} 반영"
-    latest_tab, rule_tab, scan_tab, acc_tab, fp_tab = st.tabs(
-        [latest_label, "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"], height=EVAL_INNER_HEIGHT)
+    latest_tab, rule_tab, scan_tab, acc_tab, fp_tab, retro_tab, reach_tab, grep_tab, agree_tab = st.tabs(
+        [latest_label, "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유", "회고 검증", "도달성", "grep 비교",
+         "라벨 일치도"],
+        height=EVAL_INNER_HEIGHT)
     with latest_tab:
         _latest_section(compact=True)
     with rule_tab:
@@ -66,6 +68,107 @@ def _evaluation(ev: dict) -> None:
         st.dataframe(pd.DataFrame(data.accuracy_rows(ev)), hide_index=True, height="auto", placeholder="–")
     with fp_tab:
         st.dataframe(pd.DataFrame(data.fp_reason_rows(ev)), hide_index=True, height="auto", placeholder="–")
+    with retro_tab:
+        _retro_tab()
+    with reach_tab:
+        _reach_tab()
+    with grep_tab:
+        _baseline_tab()
+    with agree_tab:
+        _label_agreement_tab()
+
+
+def _kappa_text(kappa) -> str:
+    """주 지표 줄의 κ: evaluation.json 값 → #83 result.json 의 3분류 κ → README 만 있으면 탭 안내 → '– (#83)'."""
+    if kappa is not None:
+        return f" {kappa}"
+    k83 = data.label_agreement_kappa(ui.label_agreement_result())
+    if k83 is not None:
+        return f" {k83} (#83)"
+    return ": 라벨 일치도 탭 (#83)" if ui.label_agreement() is not None else " – (#83)"
+
+
+def _label_agreement_tab() -> None:
+    """#83 문서를 그대로 markdown 으로 (숫자를 따로 뽑아 표로 만들지 않음). 넘치면 이 탭 안에서만 스크롤."""
+    result = ui.label_agreement_result()
+    doc = ui.label_agreement()
+    if result is None and doc is None:
+        ui.empty_state(data.LABEL_AGREEMENT_NONE)
+        return
+    if result is not None:   # 숫자는 result.json 에서
+        snap = result.get("snapshot") or {}
+        st.caption(f":material/description: {data.LABEL_AGREEMENT_RESULT.as_posix()} · #83",
+                   help=data.LABEL_AGREEMENT_HELP + "\n- snapshot: " + " · ".join(f"{k} {v}" for k, v in snap.items()))
+        _revision_check(data.label_agreement_revision(result), "라벨 일치도 결과")
+        _table(data.label_agreement_rows(result))
+        st.caption("counts")
+        _table(data.label_count_rows(result))
+    if doc is not None:
+        if result is None:
+            st.caption(f":material/description: {data.LABEL_AGREEMENT_FILE.as_posix()} · #83", help=data.LABEL_AGREEMENT_HELP)
+            st.markdown(doc)
+        else:
+            with st.expander(f"문서 보기 ({data.LABEL_AGREEMENT_FILE.as_posix()})"):
+                st.markdown(doc)
+
+
+def _source_line(name: str, extra: str = "", help_extra: str = "") -> None:
+    """탭 첫 줄: 출처 파일 · PR (ⓘ). extra 는 같은 줄에 붙는 짧은 값."""
+    path, pr = data.RESULT_SOURCES[name]
+    st.caption(f":material/description: {path} · {pr}" + (f" · {extra}" if extra else ""),
+               help=f"출처: `{path}` ({pr}). 집계만 커밋, 후보별 결과(rows.json)는 L5 로 커밋하지 않음."
+                    + (f"\n\n{help_extra}" if help_extra else ""))
+
+
+def _revision_check(revision: str, what: str) -> None:
+    warning = data.revision_warning(revision, ui.scan_target(), what)
+    if warning:
+        st.caption(f":orange[:material/warning: {warning}]")
+
+
+def _table(rows: list[dict]) -> None:
+    if rows:
+        st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
+    else:
+        st.caption("–")
+
+
+def _retro_tab() -> None:
+    retro = ui.retro()
+    if retro is None:
+        ui.empty_state(data.RETRO_NONE)
+        return
+    _source_line("retro")
+    _table(data.retro_summary_rows(retro))
+    st.caption("일치 (matches)")
+    _table(data.retro_match_rows(retro))
+
+
+def _reach_tab() -> None:
+    reach = ui.reach_summary()
+    if reach is None:
+        ui.empty_state(data.REACH_NONE)
+        return
+    s = reach.get("summary") or {}
+    _source_line("reach", help_extra=f"code: {s['code']}" if s.get("code") else "")
+    _revision_check(str(s.get("aosp_revision", "") or ""), "도달성 결과")
+    _table(data.reach_summary_rows(reach))
+
+
+def _baseline_tab() -> None:
+    baseline = ui.baseline()
+    if baseline is None:
+        ui.empty_state(data.BASELINE_NONE)
+        return
+    s = baseline.get("summary") or {}
+    metric_rows, notes = data.baseline_metric_rows(baseline)
+    _source_line("baseline", help_extra=notes)
+    _revision_check(str(s.get("aosp_revision", "") or ""), "grep 비교 결과")
+    _table(data.baseline_summary_rows(baseline))
+    st.caption("metrics (grep · scan · reach)", help=notes or None)
+    _table(metric_rows)
+    st.caption("규칙별 (rules)")
+    _table(data.baseline_rule_rows(baseline))
 
 
 def _eval_section() -> bool:
@@ -144,20 +247,45 @@ def _eval_tab() -> None:
         _scope_section()
 
 
+def _public_caption(rep: data.PublicReport) -> str:
+    count = f"대표 {rep.cve_count}건 전체" if rep.cve_count else "CVE 전체"
+    return f":material/public: M9 공개용 보고서 · {count} · {rep.md_name} (선택한 CVE 와 무관)"
+
+
 def _preview_tab() -> None:
     md = ui.optional(entry.cve_id, "report.md") if entry else None
-    if md is None:
+    if md is not None:   # CVE 별 report.md 가 있으면 그것을 먼저
+        st.caption(f"{entry.cve_id} · report.md")
+        with st.container(height=PREVIEW_HEIGHT, border=True):
+            st.markdown(md)
+        return
+    rep = ui.public_report()
+    if rep.status == "not_public":
+        ui.empty_state(data.PUBLIC_REPORT_NOT_PUBLIC, f"report/{rep.json_name} 의 summary.public 이 true 가 아님")
+        return
+    if rep.status != "ok":
         ui.empty_state(REPORT_PENDING, "report.md 가 아직 생성되지 않았습니다.")
         return
-    st.caption(f"{entry.cve_id} · report.md")
+    st.caption(_public_caption(rep))
     with st.container(height=PREVIEW_HEIGHT, border=True):
-        st.markdown(md)
+        st.markdown(rep.markdown)
 
 
 def _download_tab() -> None:
     files = ui.report_files(entry.cve_id) if entry else []
     if not files:
-        ui.empty_state(REPORT_PENDING, "내려받을 report.* 파일이 없습니다.")
+        rep = ui.public_report()
+        if rep.status == "not_public":
+            ui.empty_state(data.PUBLIC_REPORT_NOT_PUBLIC, f"report/{rep.json_name} 의 summary.public 이 true 가 아님")
+            return
+        if rep.status != "ok":
+            ui.empty_state(REPORT_PENDING, "내려받을 report.* 파일이 없습니다.")
+            return
+        st.caption(_public_caption(rep))
+        with st.container(horizontal=True, gap="small"):
+            for name, content in rep.files:
+                st.download_button(name, content, file_name=name, mime=data.REPORT_MIME.get(name),
+                                   icon=":material/download:", key=f"dl_public_{name}")
         return
     st.caption(f"{entry.cve_id} · 있는 파일만 표시")
     with st.container(horizontal=True, gap="small"):

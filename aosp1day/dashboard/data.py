@@ -714,7 +714,8 @@ def load_optional(
 
 
 REPORT_FILES = ("report.md", "report.json", "report.html")   # M9 (design.md §10)
-REPORT_MIME = {"report.md": "text/markdown", "report.json": "application/json", "report.html": "text/html"}
+REPORT_MIME = {"report.md": "text/markdown", "report.json": "application/json", "report.html": "text/html",
+               "report_public.md": "text/markdown", "report_public.json": "application/json"}
 # TODO(F-1006·#54): 공개 모드(report_public.*, `_public` 만 읽기)는 4주차.
 
 
@@ -726,6 +727,46 @@ def report_files(cve_id: str, root: Path | None = None, local_output: bool | Non
         if path is not None:
             out.append((name, path.read_bytes()))
     return out
+
+
+# M9 공개용 보고서 (aosp1day report-candidates --public --out-dir examples/output/report).
+# CVE 전체를 묶은 한 파일. reporting.write() 는 --public 이면 report_public.md/json 으로 쓴다.
+# report.json 의 summary.public 이 true 일 때만 화면에 보이고 내려받게 한다 (L5).
+PUBLIC_REPORT_DIR = "report"
+PUBLIC_REPORT_NAMES = (("report_public.md", "report_public.json"), ("report.md", "report.json"))
+PUBLIC_REPORT_NOT_PUBLIC = "공개용 보고서 아님 (L5)"
+
+
+@dataclass
+class PublicReport:
+    status: str                       # ok | missing | not_public
+    md_name: str = ""
+    json_name: str = ""
+    markdown: str = ""
+    cve_count: int | None = None      # report.json rules 수 (묶은 CVE 수)
+    files: list[tuple[str, bytes]] = field(default_factory=list)   # 내려받기 (이름, 바이트) — ok 일 때만
+
+
+def load_public_report(root: Path | None = None, local_output: bool | None = None) -> PublicReport:
+    """<산출물 폴더>/report/ 의 M9 보고서. summary.public 이 true 가 아니면 내용은 넘기지 않는다."""
+    base = _root(root)
+    for d in _artifact_dirs(local_output):
+        folder = base / d / PUBLIC_REPORT_DIR
+        for md_name, json_name in PUBLIC_REPORT_NAMES:
+            md_path, json_path = folder / md_name, folder / json_name
+            if not md_path.is_file() and not json_path.is_file():
+                continue
+            rep = _read_json(json_path)
+            public = isinstance(rep, dict) and (rep.get("summary") or {}).get("public") is True
+            if not public or not md_path.is_file():
+                return PublicReport(status="not_public", md_name=md_name, json_name=json_name)
+            return PublicReport(
+                status="ok", md_name=md_name, json_name=json_name,
+                markdown=md_path.read_text(encoding="utf-8", errors="replace"),
+                cve_count=len(rep.get("rules") or []) or None,
+                files=[(md_name, md_path.read_bytes()), (json_name, json_path.read_bytes())],
+            )
+    return PublicReport(status="missing")
 
 
 # Evaluation(schemas.py) 에 지금 있는 키만 화면에 쓴다.
@@ -983,6 +1024,183 @@ def label_counts(candidates: list[dict] | None, labels_doc: dict | None) -> dict
     return out
 
 
+# --------------------------------------------------------------------------- 팀원 PR 평가 결과 (#81 · #65 · #71)
+# 저장소 루트 evaluation/<retro|reach|baseline>/result.json (집계만 커밋, 후보별 rows.json 은 L5 로 커밋 안 함).
+# 파일이 없으면 None → 화면은 '… 결과 없음 (#NN 병합 후 연결)'. 값은 파일 그대로 (비율은 % 표기만).
+
+EVAL_RESULTS_DIR = Path("evaluation")
+RETRO_NONE = "회고 검증 결과 없음 (#81 병합 후 연결)"
+BASELINE_NONE = "grep 비교 결과 없음 (#71 병합 후 연결)"
+RESULT_SOURCES = {   # 이름 → (출처 파일, PR)
+    "retro": ("evaluation/retro/result.json", "#81"),
+    "reach": ("evaluation/reach/result.json", "#65"),
+    "baseline": ("evaluation/baseline/result.json", "#71"),
+}
+
+
+def _load_eval_result(name: str, root: Path | None) -> dict | None:
+    value = _read_json(_root(root) / EVAL_RESULTS_DIR / name / "result.json")
+    return value if isinstance(value, dict) else None
+
+
+LABEL_AGREEMENT_FILE = EVAL_RESULTS_DIR / "candidate-labeling" / "README.md"   # #83 (문서 그대로 표시)
+LABEL_AGREEMENT_NONE = "라벨 일치도 결과 없음 (#83 병합 후 연결)"
+LABEL_AGREEMENT_HELP = ("- 후보 식별자·위치는 문서에 없음 (L5)\n"
+                        "- Precision 범위(53건)가 evaluation.json(35건)과 다름")
+
+
+LABEL_AGREEMENT_RESULT = EVAL_RESULTS_DIR / "candidate-labeling" / "result.json"   # #83 집계 (숫자는 여기서)
+
+
+def load_label_agreement_result(root: Path | None = None) -> dict | None:
+    """#83 독립 라벨 일치도 집계 (evaluation/candidate-labeling/result.json). 없으면 None."""
+    value = _read_json(_root(root) / LABEL_AGREEMENT_RESULT)
+    return value if isinstance(value, dict) else None
+
+
+def label_agreement_kappa(result: dict | None):
+    """3분류(tp·hold·fp) Cohen's κ (agreement.three_class.cohen_kappa). 없으면 None."""
+    return (((result or {}).get("agreement") or {}).get("three_class") or {}).get("cohen_kappa")
+
+
+def label_agreement_revision(result: dict | None) -> str:
+    """snapshot.aosp_revision ('android17-qpr2-release@008444ab') 의 @ 뒤 해시. 없으면 ''."""
+    rev = str(((result or {}).get("snapshot") or {}).get("aosp_revision", "") or "")
+    return rev.rsplit("@", 1)[-1] if rev else ""
+
+
+def label_agreement_rows(result: dict) -> list[dict]:
+    """일치도 표: 항목 × 3분류(tp·hold·fp) / 2분류(tp·hold vs fp). 값은 파일 그대로."""
+    ag = result.get("agreement") or {}
+    cols = (("3분류 (tp·hold·fp)", ag.get("three_class") or {}), ("2분류 (tp·hold vs fp)", ag.get("binary_positive_vs_fp") or {}))
+    rows = [{"항목": "독립 라벨 대상 수", **{name: _v(ag.get("scope")) for name, _ in cols}}]
+    for label, get in (("일치 수", lambda c: (c.get("exact_agreement") or {}).get("count")),
+                       ("Pₒ (관측 일치도)", lambda c: (c.get("exact_agreement") or {}).get("rate")),
+                       ("Pₑ (우연 일치도)", lambda c: c.get("expected_agreement")),
+                       ("Cohen's κ", lambda c: c.get("cohen_kappa"))):
+        rows.append({"항목": label, **{name: _v(get(c)) for name, c in cols}})
+    return rows
+
+
+def label_count_rows(result: dict) -> list[dict]:
+    """counts: 구분별 tp·hold·fp·total, 그리고 독립 라벨 대상의 라벨러 A·B 3분류 수. 값은 파일 그대로."""
+    rows = [{"구분": k, **{x: v.get(x) for x in ("tp", "hold", "fp", "total")}}
+            for k, v in (result.get("counts") or {}).items() if isinstance(v, dict)]
+    three = (result.get("agreement") or {}).get("three_class") or {}
+    for who in ("A", "B"):
+        c = three.get(f"{who}_counts")
+        if isinstance(c, dict):
+            rows.append({"구분": f"라벨러 {who} (독립 라벨 대상)", **{x: c.get(x) for x in ("tp", "hold", "fp")},
+                         "total": None})
+    return rows
+
+
+def load_label_agreement(root: Path | None = None) -> str | None:
+    """#83 독립 라벨 일치도 문서 (evaluation/candidate-labeling/README.md) 원문. 숫자를 따로 뽑지 않는다."""
+    return _read_text(_root(root) / LABEL_AGREEMENT_FILE)
+
+
+def load_retro(root: Path | None = None) -> dict | None:
+    """#81 회고 검증 집계 (evaluation/retro/result.json)."""
+    return _load_eval_result("retro", root)
+
+
+def load_reach_summary(root: Path | None = None) -> dict | None:
+    """#65 도달성 집계 (evaluation/reach/result.json)."""
+    return _load_eval_result("reach", root)
+
+
+def load_baseline(root: Path | None = None) -> dict | None:
+    """#71 grep 비교 집계 (evaluation/baseline/result.json)."""
+    return _load_eval_result("baseline", root)
+
+
+def revision_warning(revision: str, target: "ScanTarget | None", what: str) -> str | None:
+    """결과 파일의 aosp_revision 이 스캔 기준(aosp_target.md 커밋)과 다르면 경고 문구."""
+    if not revision or not target or not target.commit or _same_revision(revision, target.commit):
+        return None
+    return f"{what} aosp_revision({revision[:8]}) 이 스캔 기준({target.commit[:8]}) 과 다름"
+
+
+def _counts_text(d: Any) -> str:
+    return " · ".join(f"{k} {v}" for k, v in d.items()) if isinstance(d, dict) and d else "–"
+
+
+def _v(x: Any) -> str:
+    return "–" if x is None or x == "" else str(x)
+
+
+def retro_summary_rows(retro: dict) -> list[dict]:
+    s = retro.get("summary") or {}
+    return [{"항목": k, "값": v} for k, v in (
+        ("규칙 시점 revision", _v(str(s.get("old_revision", "") or "")[:12])),
+        ("LLM 사용", _v(s.get("llm"))),
+        ("이후 공지 CVE 수", _v(s.get("later_cases"))),
+        ("이후 공지 상태별", _counts_text(s.get("later_status"))),
+        ("후보 수", _v(s.get("candidates"))),
+        ("규칙별 후보 수", _counts_text(s.get("candidates_by_rule"))),
+        ("일치 (method)", _v(s.get("method_matches"))),
+        ("일치 (file)", _v(s.get("file_matches"))),
+    )]
+
+
+def retro_match_rows(retro: dict, rule_cve: str | None = None) -> list[dict]:
+    """matches 표: 규칙 CVE · 이후 CVE · 수준 · 상태. rule_cve 를 주면 그 규칙 CVE 행만."""
+    rows = [m for m in (retro.get("summary") or {}).get("matches", []) or [] if isinstance(m, dict)]
+    if rule_cve is not None:
+        rows = [m for m in rows if m.get("rule_cve") == rule_cve]
+    return [{"규칙 CVE": m.get("rule_cve"), "이후 CVE": m.get("later_cve"), "수준": m.get("level"),
+             "상태": m.get("later_status")} for m in rows]
+
+
+def reach_summary_rows(reach: dict) -> list[dict]:
+    s = reach.get("summary") or {}
+    return [{"항목": k, "값": v} for k, v in (
+        ("분석 / 전체 후보", f"{_v(s.get('analyzed'))} / {_v(s.get('candidates'))}"),
+        ("status 분포", _counts_text(s.get("status"))),
+        ("fp 분석 · 제외", f"{_v(s.get('fp_analyzed'))} · {_v(s.get('fp_dropped'))}"),
+        ("tp·hold 분석 · 제외", f"{_v(s.get('tp_hold_analyzed'))} · {_v(s.get('tp_hold_dropped'))}"),
+        ("fp 제외 사유별", _counts_text(s.get("fp_dropped_by_reason"))),
+        ("measured_at", _v(s.get("measured_at"))),
+        ("aosp_revision", _v(str(s.get("aosp_revision", "") or "")[:12])),
+    )]
+
+
+def baseline_summary_rows(baseline: dict) -> list[dict]:
+    s = baseline.get("summary") or {}
+    red = s.get("review_reduction") or {}
+    return [{"항목": k, "값": v} for k, v in (
+        ("grep 결과", _v(s.get("grep_hits"))),
+        ("스캔 후보", _v(s.get("scan_candidates"))),
+        ("도달성 뒤", _v(s.get("after_reach"))),
+        ("tp · hold · fp", f"{_v(s.get('tp'))} · {_v(s.get('hold'))} · {_v(s.get('fp'))}"),
+        ("도달성 뒤 tp · tp+hold", f"{_v(s.get('tp_after_reach'))} · {_v(s.get('tp_hold_after_reach'))}"),
+        ("검토량 감소 (스캔 / grep)", pct(red.get("scan_vs_grep"))),
+        ("검토량 감소 (도달성 뒤 / grep)", pct(red.get("reach_vs_grep"))),
+    )]
+
+
+def baseline_metric_rows(baseline: dict) -> tuple[list[dict], str]:
+    """metrics(grep·scan·reach) 표와 설명 문구(note, ⓘ 용). 비율은 % 표기만."""
+    metrics = (baseline.get("summary") or {}).get("metrics") or {}
+    rows, notes = [], []
+    for name, m in metrics.items():
+        if not isinstance(m, dict):
+            continue
+        for key, value in m.items():
+            if key == "note":
+                notes.append(f"- **{name}**: {value}")
+            else:
+                rows.append({"구분": name, "지표": key, "값": pct(value)})
+    return rows, "\n".join(notes)
+
+
+def baseline_rule_rows(baseline: dict) -> list[dict]:
+    keys = ("grep_hits", "grep_files", "scan_candidates", "after_reach", "tp", "hold", "fp")
+    return [{"CVE": r.get("cve"), "템플릿": r.get("template_id"), "key_names": ", ".join(r.get("key_names") or []),
+             **{k: r.get(k) for k in keys}} for r in baseline.get("rules", []) or [] if isinstance(r, dict)]
+
+
 def candidate_list(data: Any) -> list[dict] | None:
     """CandidateSet / RankedCandidates(schemas.py) 의 ``candidates`` 목록. 파일이 없으면 None (= 스캔 전)."""
     if data is None:
@@ -1016,7 +1234,7 @@ def load_candidates(
 # Sink·회고의 문자열 모양은 대시보드 표시용. 후보 파일이 생기면 다시 확인.
 # TODO(D-7·#54): 상태(status: superseded 등)는 표 열이 아니라 배지 5종(inferred · flag_gated · superseded ·
 #   synthesized · exploratory)으로 표시 — 후보 데이터가 생긴 뒤.
-# 도달성(reachability)은 표 열이 아니라 후보 상세(candidate_detail). 지금 파일에는 없음 → REACH_NONE.
+# 도달성(reachability)은 표 열이 아니라 후보 상세(candidate_detail). 지금 파일에는 없음 → REACH_DETAIL_NONE.
 # public 은 열로 보이지 않지만 load_candidates 가 원래 dict 를 그대로 들고 있다 (#54 본문 6번).
 # 라벨: examples/output/labels.json 의 label(없으면 candidates.json label), fp 사유: labels.json fp_reason.
 # TODO(#54): #54 결정은 라벨러별 labels.<라벨러>.json. 지금 파일은 labels.json 하나에 항목마다 labeler.
@@ -1031,7 +1249,9 @@ PRIVATE_TEXT = "비공개 (L5)"       # 화면 표시
 PRIVATE_DETAIL_TEXT = "위치·코드·근거 비공개 (L5)"   # 비공개 후보 상세: 이 한 줄만
 MASK_NOTICE = "공개 기준 마스킹 적용 중 (L5)"
 MASK_HELP = "tp·hold·미라벨 후보의 위치·코드·근거는 표시하지 않음 (docs/limitations.md L5)"
-REACH_NONE = "도달성 결과 없음 (M3 #65)"
+REACH_NONE = "도달성 결과 없음 (#65 병합 후 연결)"   # 보고서 > 도달성 탭: evaluation/reach/result.json 이 없을 때
+# 후보 상세: #65 는 집계만 커밋하고 후보별 결과(rows.json)는 L5 로 커밋하지 않음
+REACH_DETAIL_NONE = "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성"
 LABELS_FILE = "labels.json"
 
 # 서비스 칸: location.file 에서 (#59 나연 님 리뷰, 실제 candidates.json 의 file 값 기준)
@@ -1091,7 +1311,7 @@ def label_detail(c: dict, labels_doc: dict | None) -> dict | None:
 def candidate_detail(c: dict, labels_doc: dict | None) -> list[tuple[str, str]] | None:
     """후보 상세(공개 후보만): (이름, 값) 목록. 비공개 후보는 None — 화면은 PRIVATE_DETAIL_TEXT 한 줄만.
 
-    값은 파일에 있는 것만. 도달성은 후보에 reachability 가 있으면 그 값, 없으면 REACH_NONE.
+    값은 파일에 있는 것만. 도달성은 후보에 reachability 가 있으면 그 값, 없으면 REACH_DETAIL_NONE.
     """
     if is_private(c, labels_doc):
         return None
@@ -1107,7 +1327,7 @@ def candidate_detail(c: dict, labels_doc: dict | None) -> list[tuple[str, str]] 
         ("missing_guard", str(c.get("missing_guard", "") or "")), ("reason", str(c.get("reason", "") or "")),
         ("라벨 note", str(detail.get("note") or "")), ("verified", str(detail.get("verified") or "")),
         ("도달성", json.dumps(reach, ensure_ascii=False) if isinstance(reach, (dict, list)) else str(reach)
-         if reach not in (None, "") else REACH_NONE),
+         if reach not in (None, "") else REACH_DETAIL_NONE),
     ]
     return rows
 

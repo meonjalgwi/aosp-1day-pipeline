@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -197,12 +198,20 @@ def test_patch_info_bulletin_help_real_0037() -> None:
 
 
 def test_overview_placeholders() -> None:
-    """숫자 카드 4개(st.metric), 회고 평가 요약은 '평가 전'. '화면 준비 중' 자리는 없음."""
+    """숫자 카드 4개(st.metric), 회고 평가 요약은 실제 파일이 있으면 그 값 (대기 문구는 tmp 저장소 테스트에서).
+    '화면 준비 중' 자리는 없음."""
     at = _run("views/overview.py")
     values = [m.value for m in at.markdown]
     assert "**숫자 카드**" not in values
     assert "**회고 평가 요약**" in values
-    assert any("평가 전" in v for v in values)
+    retro_path = ROOT / "evaluation/retro/result.json"
+    if retro_path.is_file():
+        s = json.loads(retro_path.read_text(encoding="utf-8"))["summary"]
+        assert (f"일치 method {s['method_matches']} · file {s['file_matches']} (규칙 {len(s['rules'])}개 전체)"
+                in [c.value for c in at.caption])
+        assert data.RETRO_NONE not in " ".join(values)
+    else:
+        assert f":gray[:material/hourglass_empty: **{data.RETRO_NONE}**]" in values
     assert not any("카드 범위를 팀에 확인" in c.value for c in at.caption)
     assert [m.label for m in at.metric] == ["수정 유형", "규칙 판정", "변종 후보 수", "판정 진행률"]
     assert [t.label for t in at.tabs] == ["패치 정보", "diff"]
@@ -1009,9 +1018,10 @@ def test_report_evaluation_real() -> None:
     line = next(c.value for c in at.caption if c.value.startswith("주 지표 Track A+B"))
     assert f"Precision {data.pct(ab['precision'])} · 오탐률 {data.pct(ab['fp_rate'])}" in line
     assert f"후보 {ab['candidates']} (tp {ab['tp']} · fp {ab['fp']} · hold {ab['hold']})" in line
-    assert ("κ –" in line) is (ev["kappa"] is None)
+    assert line.endswith("κ" + _expected_kappa_text(ROOT))
     inner = [t.label for t in at.tabs if t.label not in ("평가 결과", "보고서 미리보기", "다운로드")]
-    assert inner == [f"{data.load_scan_target().name} 반영", "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"]
+    assert inner == [f"{data.load_scan_target().name} 반영", "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유",
+                     "회고 검증", "도달성", "grep 비교", "라벨 일치도"]
     # Android 17 표는 첫 안쪽 탭 안에만 (평가 아래 예전 자리에는 굵은 제목이 없음)
     assert not any(m.value.endswith("패치 반영 (대표 5건)**") for m in at.markdown)
     assert any(c.value.endswith("패치 반영 (대표 5건)") for c in at.caption)
@@ -1060,7 +1070,8 @@ def test_candidate_detail_public_row(tmp_repo: Path) -> None:
     assert ":gray[missing_guard] PERMISSION" in md
     assert ":gray[reason] fake\\_reason" in md
     assert ":gray[라벨 note] 공개 근거 note" in md and ":gray[verified] 확인됨" in md
-    assert f":gray[도달성] {data.REACH_NONE}" in md   # 우리 문구는 이스케이프하지 않음
+    assert f":gray[도달성] {data.REACH_DETAIL_NONE}" in md   # 우리 문구는 이스케이프하지 않음
+    assert data.REACH_DETAIL_NONE == "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성"
     assert [c.value for c in at.code] == ["PubOneCall()"]
     assert list(at.dataframe[0].value["서비스"]) == ["fake", "비공개 (L5)"]
 
@@ -1115,7 +1126,7 @@ def _private_values(root: Path = ROOT) -> tuple[set[str], list[tuple[str, int]]]
     file 은 공개 후보와 같은 파일이면 'file:줄' 로만 본다 (같은 파일의 공개 fp 후보는 보여야 하므로).
     method·file 이름 하나만으로 된 값이 원래 패치 쪽 공개 파일(patterns/, validation_result, rules/, inventory)에
     글자 그대로 있으면 뺀다 (패치 메서드와 이름이 같은 경우 — 그 이름은 패치 정보로 이미 공개).
-    'file:줄' · snippet · note 는 항상 본다.
+    'file:줄' · snippet · note · 원본 후보 id 는 항상 본다 (마스킹된 값 "(비공개: L5)"·":masked-N" 은 빼고).
     돌려주는 값: (화면에 나오면 안 되는 문자열, 비공개 후보의 (CVE, 표 행 번호)).
     """
     public_patch = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in [
@@ -1140,6 +1151,9 @@ def _private_values(root: Path = ROOT) -> tuple[set[str], list[tuple[str, int]]]
                 privates.append(c)
                 rows.append((folder.name, i))
     for c in privates:
+        # 원본 후보 id (#84 나연 리뷰: 공개용 보고서에 남아 있었음). 이미 마스킹된 id(:masked-N)는 공개해도 되는 값이라 뺌
+        if c.get("id") and ":masked-" not in c["id"]:
+            secret.add(c["id"])
         for ref in (c["location"], (c.get("matched") or {}).get("sink") or {}):
             file, line = ref.get("file"), ref.get("start_line")
             if file and file != "(비공개: L5)":
@@ -1163,6 +1177,7 @@ def check_no_private_leak(root: Path = ROOT) -> dict[str, int]:
     - 비공개 행(private_rows)은 반드시 있어야 함. 각 행을 고르면 표의 서비스·메서드·Sink 가 '비공개 (L5)',
       상세는 '위치·코드·근거 비공개 (L5)' 한 줄.
     - 비공개 원본 값(secret)은 파일에 남아 있을 때만 비교 (#79 처럼 이미 마스킹돼 있으면 비교할 원본 값이 없음).
+    - 보고서 미리보기(M9 공개용 report*.md) 본문이 검사한 화면 글자에 있어야 하고, 내려받는 파일 내용도 함께 검사.
     data.REPO_ROOT 는 부르는 쪽이 root 로 맞춘다. 돌려주는 값은 개수만 (L5).
     """
     secret, private_rows = _private_values(root)
@@ -1186,6 +1201,11 @@ def check_no_private_leak(root: Path = ROOT) -> dict[str, int]:
         assert not at.exception, [e.value for e in at.exception]
         texts.append(_screen_text(at))
     shown = "\n".join(texts)
+    # 보고서 미리보기(M9 공개용 report*.md) 본문이 검사한 화면 글자에 들어 있어야 함 + 내려받는 파일 내용도 함께 검사
+    public_report = data.load_public_report()
+    if public_report.status == "ok":
+        assert public_report.markdown.strip() in shown
+        shown += "\n" + "\n".join(b.decode("utf-8") for _, b in public_report.files)
     leaked = sum(1 for s in secret if s in shown) if secret else 0
     if leaked:   # 값 자체는 출력하지 않음 (L5). assert 를 쓰면 pytest 가 값을 펼쳐 보여 줌
         pytest.fail(f"비공개 값 {leaked}개 / {len(secret)}개가 화면에 나옴", pytrace=False)
@@ -1193,8 +1213,321 @@ def check_no_private_leak(root: Path = ROOT) -> dict[str, int]:
 
 
 def test_no_private_candidate_leak_anywhere() -> None:
-    """실제 데이터: 모든 CVE × 5페이지(탭 내용 포함) + 비공개·공개 행을 고른 후보 상세의 화면 글자에
+    """실제 데이터: 모든 CVE × 5페이지(탭 내용, 보고서 미리보기·다운로드 파일 포함) + 비공개·공개 행을 고른 후보 상세의 화면 글자에
     비공개 후보의 file·method·sink·snippet·note 가 한 번도 나오지 않는다. 비공개 행은 '비공개 (L5)' 로 보인다.
     예외: 원래 패치 공개 파일(patterns/·validation_result·rules/·inventory)에 이미 있는 이름 하나(method·file)만 비교에서 빼고, file:줄·snippet·note 는 항상 비교한다.
     #79(마스킹된 데이터)에서는 비교할 원본 값이 없으므로 화면 표시만 확인한다."""
     check_no_private_leak(ROOT)
+
+
+# ----------------------------------------------------------------- 보고서 미리보기·다운로드 (M9 공개용)
+
+
+def test_report_preview_and_download_real() -> None:
+    rep = data.load_public_report()
+    assert rep.status == "ok"                                   # examples/output/report 는 저장소에 있음
+    raw = json.loads((ROOT / "examples/output/report" / rep.json_name).read_text(encoding="utf-8"))
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert not at.exception, [e.value for e in at.exception]
+    want = f":material/public: M9 공개용 보고서 · 대표 {len(raw['rules'])}건 전체 · {rep.md_name} (선택한 CVE 와 무관)"
+    assert [c.value for c in at.caption].count(want) == 2          # 미리보기·다운로드
+    assert rep.markdown.strip() in [m.value.strip() for m in at.markdown]   # 미리보기 본문
+    buttons = at.get("download_button")
+    assert len(buttons) == 2
+    assert [b.proto.label for b in buttons] == [rep.md_name, rep.json_name]
+
+
+def test_report_preview_not_public(tmp_repo: Path) -> None:
+    folder = tmp_repo / "examples/output/report"
+    folder.mkdir(parents=True)
+    (folder / "report.md").write_text("# 비공개 원본 보고서 내용\n", encoding="utf-8")
+    (folder / "report.json").write_text(json.dumps({"summary": {"public": False}}), encoding="utf-8")
+    at = _run("views/report.py", "CVE-2023-40105")
+    texts = [m.value for m in at.markdown]
+    assert texts.count(f":gray[:material/hourglass_empty: **{data.PUBLIC_REPORT_NOT_PUBLIC}**]") == 2
+    assert "# 비공개 원본 보고서 내용\n" not in texts and len(at.get("download_button")) == 0
+
+
+# ----------------------------------------------------------------- 팀원 PR 평가 결과 (#81 회고 · #65 도달성 · #71 grep)
+
+PR_RESULTS = {   # 이름 → 저장소 파일 (#81·#65·#71 병합으로 main 에 있음)
+    "retro": "evaluation/retro/result.json",
+    "reach": "evaluation/reach/result.json",
+    "baseline": "evaluation/baseline/result.json",
+}
+
+
+def _copy_from_worktree(root: Path, path: str) -> bytes:
+    """작업 트리의 파일을 tmp 루트 같은 위치에 복사 (원격 브랜치를 읽지 않음, 없으면 실패)."""
+    src = ROOT / path
+    assert src.is_file(), f"{path} 가 작업 트리에 없음"
+    (root / path).parent.mkdir(parents=True, exist_ok=True)
+    (root / path).write_bytes(src.read_bytes())
+    return src.read_bytes()
+
+
+def _copy_pr_results(root: Path) -> dict[str, dict]:
+    """세 result.json 을 작업 트리에서 tmp 에 복사 (값은 이 파일에서 꺼내 비교)."""
+    return {name: json.loads(_copy_from_worktree(root, path)) for name, path in PR_RESULTS.items()}
+
+
+def _with_real_outputs(root: Path) -> None:
+    """tmp 루트에 실제 examples/output·patterns·sources 복사 (evaluation.json·후보·라벨이 있는 상태로 화면 확인)."""
+    for name in ("examples/output", "patterns", "sources"):
+        shutil.copytree(ROOT / name, root / name, dirs_exist_ok=True)
+
+
+def _frame_with(at: AppTest, column: str, first: str | None = None):
+    for d in at.dataframe:
+        df = d.value
+        if column in df.columns and (first is None or (len(df) and df.iloc[0, 0] == first)):
+            return df
+    raise AssertionError(f"{column} 표 없음")
+
+
+def test_pr_results_missing_show_waiting_text(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)          # evaluation.json 은 있고 세 결과 파일만 없음
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert not at.exception, [e.value for e in at.exception]
+    md = [m.value for m in at.markdown]
+    for text in (data.RETRO_NONE, data.REACH_NONE, data.BASELINE_NONE):
+        assert f":gray[:material/hourglass_empty: **{text}**]" in md
+    ov = [m.value for m in _run("views/overview.py", "CVE-2023-40094").markdown]
+    assert f":gray[:material/hourglass_empty: **{data.RETRO_NONE}**]" in ov
+
+
+def test_pr_results_loaders(tmp_path: Path) -> None:
+    assert (data.load_retro(tmp_path), data.load_reach_summary(tmp_path), data.load_baseline(tmp_path)) == (None,) * 3
+    raw = _copy_pr_results(tmp_path)
+    assert data.load_retro(tmp_path) == raw["retro"]
+    assert data.load_reach_summary(tmp_path) == raw["reach"]
+    assert data.load_baseline(tmp_path) == raw["baseline"]
+
+
+def test_pr_results_tables_match_files(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)
+    raw = _copy_pr_results(tmp_repo)
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert not at.exception, [e.value for e in at.exception]
+    md = [m.value for m in at.markdown]
+    assert not any(t in " ".join(md) for t in (data.RETRO_NONE, data.REACH_NONE, data.BASELINE_NONE))
+    rs, cs, bs = raw["retro"]["summary"], raw["reach"]["summary"], raw["baseline"]["summary"]
+    # 회고 검증
+    retro = dict(zip(*_frame_with(at, "값", "규칙 시점 revision")[["항목", "값"]].T.values))
+    assert retro["규칙 시점 revision"] == rs["old_revision"][:12] and retro["LLM 사용"] == str(rs["llm"])
+    assert retro["이후 공지 CVE 수"] == str(rs["later_cases"])
+    assert retro["이후 공지 상태별"] == " · ".join(f"{k} {v}" for k, v in rs["later_status"].items())
+    assert retro["일치 (method)"] == str(rs["method_matches"]) and retro["일치 (file)"] == str(rs["file_matches"])
+    matches = _frame_with(at, "이후 CVE")
+    assert [list(r) for r in matches.values] == [[m["rule_cve"], m["later_cve"], m["level"], m["later_status"]]
+                                                 for m in rs["matches"]]
+    # 도달성
+    reach = dict(zip(*_frame_with(at, "값", "분석 / 전체 후보")[["항목", "값"]].T.values))
+    assert reach["status 분포"] == " · ".join(f"{k} {v}" for k, v in cs["status"].items())
+    assert reach["fp 분석 · 제외"] == f"{cs['fp_analyzed']} · {cs['fp_dropped']}"
+    assert reach["measured_at"] == cs["measured_at"]
+    # grep 비교
+    base = dict(zip(*_frame_with(at, "값", "grep 결과")[["항목", "값"]].T.values))
+    assert base["grep 결과"] == str(bs["grep_hits"]) and base["스캔 후보"] == str(bs["scan_candidates"])
+    assert base["tp · hold · fp"] == f"{bs['tp']} · {bs['hold']} · {bs['fp']}"
+    assert base["검토량 감소 (스캔 / grep)"] == data.pct(bs["review_reduction"]["scan_vs_grep"])
+    rules = _frame_with(at, "grep_hits")
+    assert list(rules["CVE"]) == [r["cve"] for r in raw["baseline"]["rules"]]
+    assert list(rules["grep_hits"]) == [r["grep_hits"] for r in raw["baseline"]["rules"]]
+    note = bs["metrics"]["grep"]["note"]
+    assert any(note in (c.help or "") for c in at.caption)                 # 설명 문구는 ⓘ
+    # 출처 ⓘ
+    for name, path in PR_RESULTS.items():
+        assert any(c.value.startswith(f":material/description: {path} · ") for c in at.caption)
+    # revision 이 스캔 기준과 같으면 경고 없음 / 다르면 경고
+    same = data.revision_warning(cs["aosp_revision"], data.load_scan_target(), "도달성 결과") is None
+    assert (not any("도달성 결과 aosp_revision" in c.value for c in at.caption)) is same
+
+
+def test_pr_results_revision_warning(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)
+    raw = _copy_pr_results(tmp_repo)
+    raw["reach"]["summary"]["aosp_revision"] = "1234567890abcdef"      # 가짜로 다르게
+    (tmp_repo / "evaluation/reach/result.json").write_text(json.dumps(raw["reach"]), encoding="utf-8")
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert any("도달성 결과 aosp_revision(12345678)" in c.value for c in at.caption)
+
+
+def test_overview_retro_card_with_file(tmp_repo: Path) -> None:
+    raw = _copy_pr_results(tmp_repo)
+    s = raw["retro"]["summary"]
+    for cve in {m["rule_cve"] for m in s["matches"]} | {"CVE-2023-40105"}:
+        at = _run("views/overview.py", cve)
+        assert not at.exception, [e.value for e in at.exception]
+        caps = [c.value for c in at.caption]
+        assert f"일치 method {s['method_matches']} · file {s['file_matches']} (규칙 {len(s['rules'])}개 전체)" in caps
+        want = [[m["rule_cve"], m["later_cve"], m["level"], m["later_status"]] for m in s["matches"] if m["rule_cve"] == cve]
+        if want:
+            assert [list(r) for r in _frame_with(at, "이후 CVE").values] == want
+        else:
+            assert f"{cve} 규칙의 일치 없음" in caps
+
+
+def test_no_private_leak_with_pr_results(tmp_repo: Path) -> None:
+    """세 결과 파일이 있어도 check_no_private_leak 통과 (모든 CVE × 5페이지 + 비공개 행 상세 + 보고서 미리보기·다운로드)."""
+    _with_real_outputs(tmp_repo)          # 실제 후보·라벨·보고서가 있는 상태
+    _copy_pr_results(tmp_repo)
+    shown = _screen_text(_run("views/report.py", "CVE-2023-40094"))
+    assert data.RETRO_NONE not in shown and data.BASELINE_NONE not in shown   # 세 파일이 실제로 화면에 연결된 상태
+    result = check_no_private_leak(tmp_repo)
+    assert result["leaked"] == 0
+
+
+# ----------------------------------------------------------------- #83 라벨 일치도 문서 (evaluation/candidate-labeling/README.md)
+
+LABEL_AGREEMENT_PATH = "evaluation/candidate-labeling/README.md"   # #83 병합으로 main 에 있음
+
+
+def _copy_label_agreement(root: Path) -> str:
+    return _copy_from_worktree(root, LABEL_AGREEMENT_PATH).decode("utf-8")
+
+
+def _expected_kappa_text(root: Path) -> str:
+    """주 지표 줄 κ 뒤에 올 글자를 표시 규칙 순서대로 파일에서 계산:
+    evaluation.json kappa → #83 result.json 3분류 κ → #83 README → '– (#83)'."""
+    ev = json.loads((root / "examples/output/evaluation/evaluation.json").read_text(encoding="utf-8"))
+    if ev.get("kappa") is not None:
+        return f" {ev['kappa']}"
+    result_path = root / "evaluation/candidate-labeling/result.json"
+    if result_path.is_file():
+        k = json.loads(result_path.read_text(encoding="utf-8"))["agreement"]["three_class"].get("cohen_kappa")
+        if k is not None:
+            return f" {k} (#83)"
+    if (root / "evaluation/candidate-labeling/README.md").is_file():
+        return ": 라벨 일치도 탭 (#83)"
+    return " – (#83)"
+
+
+def _kappa_line(at: AppTest) -> str:
+    return next(c.value for c in at.caption if c.value.startswith("주 지표 Track A+B"))
+
+
+def test_label_agreement_missing(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)
+    assert data.load_label_agreement(tmp_repo) is None
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert f":gray[:material/hourglass_empty: **{data.LABEL_AGREEMENT_NONE}**]" in [m.value for m in at.markdown]
+    ev = json.loads((tmp_repo / "examples/output/evaluation/evaluation.json").read_text(encoding="utf-8"))
+    if ev.get("kappa") is None:
+        assert _kappa_line(at).endswith("κ – (#83)")
+
+
+def test_label_agreement_shown_as_is(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)
+    doc = _copy_label_agreement(tmp_repo)
+    assert data.load_label_agreement(tmp_repo) == doc
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert not at.exception, [e.value for e in at.exception]
+    cap = next(c for c in at.caption if c.value == ":material/description: evaluation/candidate-labeling/README.md · #83")
+    assert cap.help == data.LABEL_AGREEMENT_HELP
+    assert doc.strip() in [m.value.strip() for m in at.markdown]          # 문서 그대로 (표로 다시 만들지 않음)
+    assert data.LABEL_AGREEMENT_NONE not in " ".join(m.value for m in at.markdown)
+    ev = json.loads((tmp_repo / "examples/output/evaluation/evaluation.json").read_text(encoding="utf-8"))
+    if ev.get("kappa") is None:
+        assert _kappa_line(at).endswith("κ: 라벨 일치도 탭 (#83)")
+
+
+def test_no_private_leak_with_label_agreement(tmp_repo: Path) -> None:
+    """#83 문서가 있어도 check_no_private_leak 통과."""
+    _with_real_outputs(tmp_repo)
+    doc = _copy_label_agreement(tmp_repo)
+    assert doc.strip() in _screen_text(_run("views/report.py", "CVE-2023-40094"))
+    assert check_no_private_leak(tmp_repo)["leaked"] == 0
+
+
+# ----------------------------------------------------------------- 유출 검사가 원본 id 를 실제로 잡는지 (#84 나연 리뷰)
+
+OLD_REPORT_COMMIT = "0275ba7"   # #79 마스킹 전 후보로 만든 공개용 보고서가 들어 있던 커밋
+
+
+def test_leak_check_catches_original_ids_in_old_report(tmp_repo: Path) -> None:
+    """예전 공개용 보고서(원본 tp·hold id 가 남아 있음)와 그때 labels·candidates 로 돌리면 검사가 실패해야 한다.
+    값은 출력하지 않고 개수만 (L5)."""
+    _with_real_outputs(tmp_repo)
+    out = tmp_repo / "examples/output"
+    for path in ("examples/output/labels.json", "examples/output/candidates.json",
+                 "examples/output/CVE-2023-40094/candidates.json", "examples/output/CVE-2023-40109/candidates.json",
+                 "examples/output/report/report_public.json", "examples/output/report/report_public.md"):
+        res = subprocess.run(["git", "-C", str(ROOT), "show", f"{OLD_REPORT_COMMIT}:{path}"], capture_output=True)
+        assert res.returncode == 0, f"{OLD_REPORT_COMMIT}:{path} 를 읽을 수 없음"   # 이 저장소 이력의 커밋 (원격 아님)
+        (tmp_repo / path).write_bytes(res.stdout)
+    labels = json.loads((out / "labels.json").read_text(encoding="utf-8"))["labels"]
+    original = [k for k, v in labels.items() if v.get("label") != "fp" and ":masked-" not in k]
+    assert original                                                     # 예전 데이터에는 원본 id 가 있음
+    report_text = "\n".join((out / "report" / n).read_text(encoding="utf-8")
+                            for n in ("report_public.json", "report_public.md"))
+    assert sum(i in report_text for i in original) == len(original)     # 예전 보고서에 원본 id 가 남아 있음
+    with pytest.raises(pytest.fail.Exception) as e:
+        check_no_private_leak(tmp_repo)
+    assert "비공개 값" in str(e.value) and not any(i in str(e.value) for i in original)   # 메시지에 값 없음
+
+
+LABEL_RESULT_PATH = "evaluation/candidate-labeling/result.json"
+
+
+def _copy_label_result(root: Path) -> dict:
+    return json.loads(_copy_from_worktree(root, LABEL_RESULT_PATH))
+
+
+def test_label_agreement_result_table(tmp_repo: Path) -> None:
+    """result.json 이 있으면 숫자는 그 파일에서 표로, README 는 '문서 보기' 안에. κ 줄은 result.json 값 (#83)."""
+    _with_real_outputs(tmp_repo)
+    raw = _copy_label_result(tmp_repo)
+    doc = _copy_label_agreement(tmp_repo)
+    assert data.load_label_agreement_result(tmp_repo) == raw
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert not at.exception, [e.value for e in at.exception]
+    three, binary = raw["agreement"]["three_class"], raw["agreement"]["binary_positive_vs_fp"]
+    table = _frame_with(at, "3분류 (tp·hold·fp)").set_index("항목")
+    assert table.loc["독립 라벨 대상 수", "3분류 (tp·hold·fp)"] == str(raw["agreement"]["scope"])
+    assert table.loc["일치 수", "3분류 (tp·hold·fp)"] == str(three["exact_agreement"]["count"])
+    assert table.loc["Pₒ (관측 일치도)", "3분류 (tp·hold·fp)"] == str(three["exact_agreement"]["rate"])
+    assert table.loc["Pₑ (우연 일치도)", "3분류 (tp·hold·fp)"] == str(three["expected_agreement"])
+    assert table.loc["Cohen's κ", "3분류 (tp·hold·fp)"] == str(three["cohen_kappa"])
+    assert table.loc["Cohen's κ", "2분류 (tp·hold vs fp)"] == str(binary["cohen_kappa"])
+    counts = _frame_with(at, "total").set_index("구분")
+    for group, v in raw["counts"].items():
+        assert [counts.loc[group, k] for k in ("tp", "hold", "fp", "total")] == [v["tp"], v["hold"], v["fp"], v["total"]]
+    assert counts.loc["라벨러 B (독립 라벨 대상)", "hold"] == three["B_counts"]["hold"]
+    assert _kappa_line(at).endswith(f"κ {three['cohen_kappa']} (#83)")
+    assert [e.label for e in at.expander] == ["문서 보기 (evaluation/candidate-labeling/README.md)"]
+    assert doc.strip() in [m.value.strip() for m in at.markdown]
+    # aosp_revision 은 '<브랜치>@<해시>' 형식 → @ 뒤 해시로 스캔 기준과 비교
+    rev = raw["snapshot"]["aosp_revision"].rsplit("@", 1)[-1]
+    assert data.label_agreement_revision(raw) == rev
+    same = data.revision_warning(rev, data.load_scan_target(), "라벨 일치도 결과") is None
+    assert (not any("라벨 일치도 결과 aosp_revision" in c.value for c in at.caption)) is same
+
+
+def test_label_agreement_result_revision_warning(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)
+    raw = _copy_label_result(tmp_repo)
+    raw["snapshot"]["aosp_revision"] = "android99-fake@1234567"          # 가짜로 다르게
+    (tmp_repo / LABEL_RESULT_PATH).write_text(json.dumps(raw), encoding="utf-8")
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert any("라벨 일치도 결과 aosp_revision(1234567)" in c.value for c in at.caption)
+
+
+def test_no_private_leak_with_label_result(tmp_repo: Path) -> None:
+    _with_real_outputs(tmp_repo)
+    _copy_label_result(tmp_repo)
+    _copy_label_agreement(tmp_repo)
+    assert check_no_private_leak(tmp_repo)["leaked"] == 0
+
+
+def test_no_merge_pending_text_on_real_screens() -> None:
+    """병합된 결과 파일이 모두 있으므로 실제 데이터 화면 어디에도 '병합 후 연결' 문구가 없음
+    (모든 CVE × 5페이지 + 후보가 있는 CVE 의 행 선택 상세)."""
+    for path in (*PR_RESULTS.values(), LABEL_RESULT_PATH, LABEL_AGREEMENT_PATH):
+        assert (ROOT / path).is_file(), path
+    texts = [_screen_text(_run(page, e.cve_id)) for e in data.load_cve_list() for page in PAGES]
+    for e in data.load_cve_list():
+        if data.load_candidates(e.cve_id):
+            texts.append(_screen_text(_select_row(_run("views/candidates.py", e.cve_id), e.cve_id, 0)))
+    found = sum(t.count("병합 후 연결") for t in texts)
+    assert found == 0, f"'병합 후 연결' {found}곳"
