@@ -1101,7 +1101,15 @@ def _screen_text(at: AppTest) -> str:
     return "\n".join(out)
 
 
-def _private_values() -> tuple[set[str], list[tuple[str, int]]]:
+L5_MASK_TEXT = "(비공개: L5)"   # PR #79 mask_l5.py 가 파일에 쓰는 값
+
+
+def _is_masked(c: dict) -> bool:
+    loc = c.get("location") or {}
+    return bool(c.get("masked")) or ":masked-" in str(c.get("id", "")) or loc.get("file") == L5_MASK_TEXT
+
+
+def _private_values(root: Path = ROOT) -> tuple[set[str], list[tuple[str, int]]]:
     """labels.json·candidates.json 에서 직접 꺼낸 비공개 후보 값 (기대값 하드코딩 없음).
 
     file 은 공개 후보와 같은 파일이면 'file:줄' 로만 본다 (같은 파일의 공개 fp 후보는 보여야 하므로).
@@ -1111,22 +1119,22 @@ def _private_values() -> tuple[set[str], list[tuple[str, int]]]:
     돌려주는 값: (화면에 나오면 안 되는 문자열, 비공개 후보의 (CVE, 표 행 번호)).
     """
     public_patch = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in [
-        *sorted((ROOT / "patterns").glob("*.json")),
-        *sorted((ROOT / "examples/output").glob("CVE-*/validation_result.json")),
-        *sorted((ROOT / "examples/output").glob("CVE-*/rules/*")),
-        ROOT / "dataset/cve_inventory.json",
+        *sorted((root / "patterns").glob("*.json")),
+        *sorted((root / "examples/output").glob("CVE-*/validation_result.json")),
+        *sorted((root / "examples/output").glob("CVE-*/rules/*")),
+        root / "dataset/cve_inventory.json",
     ])
-    labels = json.loads((ROOT / "examples/output/labels.json").read_text(encoding="utf-8"))["labels"]
+    labels = json.loads((root / "examples/output/labels.json").read_text(encoding="utf-8"))["labels"]
     secret: set[str] = set()
     rows: list[tuple[str, int]] = []
     public_files: set[str] = set()
     privates: list[dict] = []
-    for folder in sorted((ROOT / "examples/output").glob("CVE-*")):
+    for folder in sorted((root / "examples/output").glob("CVE-*")):
         path = folder / "candidates.json"
         if not path.is_file():
             continue
         for i, c in enumerate(json.loads(path.read_text(encoding="utf-8"))["candidates"]):
-            if labels.get(c["id"], {}).get("label") == "fp" and not c.get("masked"):
+            if labels.get(c["id"], {}).get("label") == "fp" and not _is_masked(c):
                 public_files.add(c["location"]["file"])
             else:
                 privates.append(c)
@@ -1149,23 +1157,44 @@ def _private_values() -> tuple[set[str], list[tuple[str, int]]]:
     return secret, rows
 
 
-def test_no_private_candidate_leak_anywhere() -> None:
-    """실제 데이터: 모든 CVE × 5페이지(탭 내용 포함) + 비공개·공개 행을 고른 후보 상세의 화면 글자에
-    비공개 후보의 file·method·sink·snippet·note 가 한 번도 나오지 않는다.
-    예외: 원래 패치 공개 파일(patterns/·validation_result·rules/·inventory)에 이미 있는 이름 하나(method·file)만 비교에서 빼고, file:줄·snippet·note 는 항상 비교한다."""
-    secret, private_rows = _private_values()
-    assert secret and private_rows          # 실제 데이터에 비공개 후보가 있어야 의미 있는 검사
+def check_no_private_leak(root: Path = ROOT) -> dict[str, int]:
+    """root 의 examples/output(원본 또는 #79 마스킹 형식)으로 화면을 돌려 비공개 후보 값이 나오지 않는지 확인.
+
+    - 비공개 행(private_rows)은 반드시 있어야 함. 각 행을 고르면 표의 서비스·메서드·Sink 가 '비공개 (L5)',
+      상세는 '위치·코드·근거 비공개 (L5)' 한 줄.
+    - 비공개 원본 값(secret)은 파일에 남아 있을 때만 비교 (#79 처럼 이미 마스킹돼 있으면 비교할 원본 값이 없음).
+    data.REPO_ROOT 는 부르는 쪽이 root 로 맞춘다. 돌려주는 값은 개수만 (L5).
+    """
+    secret, private_rows = _private_values(root)
+    assert private_rows                     # 실제 데이터에 비공개 후보가 있어야 의미 있는 검사
     texts: list[str] = []
     for entry in data.load_cve_list():
         for page in PAGES:
             at = _run(page, entry.cve_id)
             assert not at.exception, (page, entry.cve_id, [e.value for e in at.exception])
             texts.append(_screen_text(at))
-    for cve, row in private_rows + [(cve, 0) for cve in {c for c, _ in private_rows}]:
+    for cve, row in private_rows:
         at = _select_row(_run("views/candidates.py", cve), cve, row)
+        assert not at.exception, [e.value for e in at.exception]
+        df = at.dataframe[0].value
+        assert [df.iloc[row][k] for k in ("서비스", "메서드", "Sink")] == [data.PRIVATE_TEXT] * 3, (cve, row)
+        assert f":material/lock: {data.PRIVATE_DETAIL_TEXT}" in [c.value for c in at.caption], (cve, row)
+        assert not any(m.value.startswith(":gray[") for m in at.markdown) and len(at.code) == 0
+        texts.append(_screen_text(at))
+    for cve in {c for c, _ in private_rows}:   # 같은 CVE 의 공개 행을 고른 화면도 검사
+        at = _select_row(_run("views/candidates.py", cve), cve, 0)
         assert not at.exception, [e.value for e in at.exception]
         texts.append(_screen_text(at))
     shown = "\n".join(texts)
-    leaked = sum(1 for s in secret if s in shown)
+    leaked = sum(1 for s in secret if s in shown) if secret else 0
     if leaked:   # 값 자체는 출력하지 않음 (L5). assert 를 쓰면 pytest 가 값을 펼쳐 보여 줌
         pytest.fail(f"비공개 값 {leaked}개 / {len(secret)}개가 화면에 나옴", pytrace=False)
+    return {"private_rows": len(private_rows), "secret_values": len(secret), "leaked": leaked}
+
+
+def test_no_private_candidate_leak_anywhere() -> None:
+    """실제 데이터: 모든 CVE × 5페이지(탭 내용 포함) + 비공개·공개 행을 고른 후보 상세의 화면 글자에
+    비공개 후보의 file·method·sink·snippet·note 가 한 번도 나오지 않는다. 비공개 행은 '비공개 (L5)' 로 보인다.
+    예외: 원래 패치 공개 파일(patterns/·validation_result·rules/·inventory)에 이미 있는 이름 하나(method·file)만 비교에서 빼고, file:줄·snippet·note 는 항상 비교한다.
+    #79(마스킹된 데이터)에서는 비교할 원본 값이 없으므로 화면 표시만 확인한다."""
+    check_no_private_leak(ROOT)
