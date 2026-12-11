@@ -1,10 +1,8 @@
 <div align="center">
 
-# 먼잘귀 · aosp-1day-pipeline
+<img src="docs/img/readme/banner.svg" alt="먼잘귀 · aosp-1day-pipeline - 패치 한 건으로, 남아 있는 같은 결함을 찾는다" width="100%">
 
-**공개된 AOSP 보안 패치 한 건으로, 같은 결함이 남은 다른 코드를 찾는 도구**
-
-패치 → 탐지 규칙 생성 → 패치 전·후 코드로 차분 검증 → Android 17 스캔 → 도달성 필터 → 우선순위 → 보고서·대시보드
+<br>
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Target](https://img.shields.io/badge/%EC%8A%A4%EC%BA%94%20%EB%8C%80%EC%83%81-android17--qpr2--release%40008444ab-3DDC84?logo=android&logoColor=white)
@@ -49,6 +47,8 @@ Android 보안 공지의 패치는 결함 **한 곳**을 고칩니다. 그런데
 
 > 대표 CVE 5건(CVE-2023-40094 · CVE-2023-40105 · CVE-2023-40109 · CVE-2023-40111 · CVE-2024-0037)의 규칙으로 **Android 17 QPR2** 를 스캔한 결과입니다.
 
+<p align="center"><img src="docs/img/readme/funnel.svg" alt="검토할 위치: grep 735 → 규칙 스캔 35 → 도달성 필터 후 31 → LLM 상위 5 안에 tp·hold 2건" width="85%"></p>
+
 | | 결과 |
 |---|---|
 | 규칙 차분 검증 | 5건 모두 **PASS** (패치 전 탐지 · 패치 후 미탐지) |
@@ -57,6 +57,21 @@ Android 보안 공지의 패치는 결함 **한 곳**을 고칩니다. 그런데
 | 도달성 필터 (M3) | fp 4건 제거, tp·hold 제거 0건 |
 | LLM 우선순위 (M7) | tp·hold 순위 10·27위 → **1·4위** (35건 중) |
 | 동적 확인 (AVD) | 도구가 찾은 tp 1건: **Android 17 QPR2 (보안 패치 2026-10-05)** 에서 권한 없는 일반 앱이 검증 없는 경로에 입력을 보낼 수 있음을 확인 |
+
+<details>
+<summary>실행 화면 보기</summary>
+
+<br>
+
+**Android 17 스캔** (`scan-rules`, 후보 35건)
+
+<img src="evaluation/evidence/02-scan-rules-android17.png" alt="scan-rules 실행 결과: CVE 별 파싱 파일 수와 후보 수, 합계 35건" width="720">
+
+**동적 확인 환경** (AVD, Android 17 / API 37.2, 보안 패치 2026-10-05)
+
+<img src="docs/img/m8/getprop-a17.png" alt="adb getprop 결과: Android 17, SDK 37.2, user 빌드, 보안 패치 2026-10-05" width="420">
+
+</details>
 
 - tp 는 "원래 CVE 와 같은 유형의 검사가 빠진 **확인된 후보**"입니다. 영향 재현·제보는 아직 하지 않았고, 위치는 공개하지 않습니다 ([한계와 책임 있는 공개](#한계와-책임-있는-공개)).
 - Precision 은 낮습니다 (확정 tp 기준 1/35 = 2.9%). 오탐 원인과 줄인 방법, 남은 한계를 [평가](#평가)에 숨기지 않고 적었습니다.
