@@ -1,92 +1,196 @@
-# aosp-1day-pipeline (먼잘귀)
+<div align="center">
 
-공개 패치 기반 AOSP 유사 취약점 탐지 - 패치 기반 규칙 생성 파이프라인
+# 먼잘귀 · aosp-1day-pipeline
 
-가천대학교 P-실무프로젝트 팀 "먼잘귀(meonjalgwi)"의 프로젝트 리포지토리입니다.
+**공개된 AOSP 보안 패치 한 건으로, 같은 결함이 남은 다른 코드를 찾는 도구**
 
-## 팀
+패치 → 탐지 규칙 생성 → 패치 전·후 코드로 차분 검증 → Android 17 스캔 → 도달성 필터 → 우선순위 → 보고서·대시보드
 
-| 이름 | GitHub |
-| --- | --- |
-| 김나연 | [@zv9uvr](https://github.com/zv9uvr) |
-| 김현아 | [@gusdkcjs4](https://github.com/gusdkcjs4) |
-| 조서진 | [@seojinn0713](https://github.com/seojinn0713) |
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Target](https://img.shields.io/badge/%EC%8A%A4%EC%BA%94%20%EB%8C%80%EC%83%81-android17--qpr2--release%40008444ab-3DDC84?logo=android&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-406%20passed-brightgreen)
+![Dashboard](https://img.shields.io/badge/dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 
-## 프로젝트 개요
+가천대학교 P-실무프로젝트 · 팀 **먼잘귀(meonjalgwi)** · 2026.10 \~ 2026.12
 
-공개된 AOSP 보안 패치를 입력하면, 패치가 고친 결함 구조(Source–Guard–Sink)를 **탐지 규칙으로 생성하고 패치 전·후 코드로 검증(차분 오라클)** 한 뒤, 같은 결함이 남아 있는 다른 AOSP 코드 후보를 찾아 근거와 함께 대시보드로 보여주는 도구를 만듭니다. 1-Day 패치 이후의 유사 결함 분석을 빠르게 하는 것이 목적입니다.
+</div>
 
-- **지원 대상:** Android 보안 공지(2023~2025)에 AOSP 커밋 링크가 있는 패치 중 **Java(P0)·Kotlin(P1) 코드 변경으로 결함을 고친 것**. 템플릿에 없는 형식도 패치에서 규칙을 새로 생성·검증해 처리합니다 (모델 재학습이 아님).
-- **지원 대상 밖:** 네이티브(C/C++)·커널·벤더/비공개 수정, 리소스·설정만 바꾼 패치, 수정 지점을 분리할 수 없는 대규모 리팩터링 → 사유별 개수를 보고서 "한계"에 기록
-- **동적 확인 (M8, 일부):** 자동화·영향 재현은 제외하고, 도구 `tp` 후보 1건의 도달성만 AVD 에서 일반 앱 권한으로 수동 확인 ([docs/m8-dynamic-check.md](docs/m8-dynamic-check.md), 설치: [docs/avd-setup.md](docs/avd-setup.md)). 영향 재현·제보는 향후 과제
+---
 
-## 시스템 구성 (모듈)
+## 목차
+
+1. [무엇을 하는 도구인가](#무엇을-하는-도구인가)
+2. [핵심 결과](#핵심-결과)
+3. [파이프라인](#파이프라인)
+4. [빠른 시작](#빠른-시작)
+5. [평가](#평가)
+6. [한계와 책임 있는 공개](#한계와-책임-있는-공개)
+7. [문서 안내](#문서-안내)
+8. [팀과 일정](#팀과-일정)
+
+---
+
+## 무엇을 하는 도구인가
+
+Android 보안 공지의 패치는 결함 **한 곳**을 고칩니다. 그런데 같은 실수(권한 검사 누락, 타입 검증 없는 역직렬화 등)가 다른 서비스에도 남아 있는 경우가 많습니다.
+이 도구는 패치 diff 에서 "무엇이 빠져 있었는지"를 뽑아 **탐지 규칙**으로 바꾸고, 그 규칙이 **패치 전 코드는 잡고 패치 후 코드는 안 잡는지** 먼저 검증한 뒤에만 AOSP 전체를 스캔합니다.
+
+| 입력 | 출력 |
+|---|---|
+| CVE ID + 공개 패치 커밋 | 같은 결함 유형의 후보 위치, 근거(빠진 검사·호출 경로·도달성), 우선순위, 공개용 보고서, 대시보드 |
+
+- **지원 대상:** AOSP Framework(Java) 코드 변경으로 고친 패치 중 3가지 유형
+  - `GUARD_ADDITION` 권한·호출자 검사 추가 · `PRECONDITION_ADDITION` API 앞 조건 추가 · `API_REPLACEMENT` 위험 API 교체
+- **지원 대상 밖:** 네이티브(C/C++)·커널·벤더 코드, Kotlin, 리소스·설정만 바꾼 패치 → 처리하지 않고 사유를 남깁니다 (`OTHER`)
+
+---
+
+## 핵심 결과
+
+> 대표 CVE 5건(CVE-2023-40094 · CVE-2023-40105 · CVE-2023-40109 · CVE-2023-40111 · CVE-2024-0037)의 규칙으로 **Android 17 QPR2** 를 스캔한 결과입니다.
+
+| | 결과 |
+|---|---|
+| 규칙 차분 검증 | 5건 모두 **PASS** (패치 전 탐지 · 패치 후 미탐지) |
+| 스캔 후보 | **35건** → 라벨: 정탐(tp) 1 · 판단 보류(hold) 1 · 오탐(fp) 33 |
+| 단순 이름 검색(grep) 대비 | 검토할 위치 **735 → 35 → 31** (도달성 필터 후, **95.8% 감소**), tp·hold 유지 |
+| 도달성 필터 (M3) | fp 4건 제거, tp·hold 제거 0건 |
+| LLM 우선순위 (M7) | tp·hold 순위 10·27위 → **1·4위** (35건 중) |
+| 동적 확인 (AVD) | 도구가 찾은 tp 1건: **Android 17 QPR2 (보안 패치 2026-10-05)** 에서 권한 없는 일반 앱이 검증 없는 경로에 입력을 보낼 수 있음을 확인 |
+
+- tp 는 "원래 CVE 와 같은 유형의 검사가 빠진 **확인된 후보**"입니다. 영향 재현·제보는 아직 하지 않았고, 위치는 공개하지 않습니다 ([한계와 책임 있는 공개](#한계와-책임-있는-공개)).
+- Precision 은 낮습니다 (확정 tp 기준 1/35 = 2.9%). 오탐 원인과 줄인 방법, 남은 한계를 [평가](#평가)에 숨기지 않고 적었습니다.
+
+---
+
+## 파이프라인
+
+```mermaid
+flowchart LR
+    A["CVE · 패치 커밋"] --> B["M1 수집<br/>전·후 소스"]
+    B --> C["M2 패치 분석<br/>수정 유형 분류"]
+    C --> D["M5 규칙 생성<br/>템플릿 3종"]
+    D --> E{"차분 검증<br/>전 탐지 · 후 미탐지"}
+    E -- PASS --> F["M6 스캔<br/>Android 17"]
+    E -- FAIL / OTHER --> X["사유 기록"]
+    F --> G["M3 도달성<br/>Binder 진입점 · 권한 검사"]
+    G --> H["M7 우선순위<br/>도달성 점수 + LLM"]
+    H --> I["M9 보고서<br/>공개용 마스킹"]
+    I --> J["M10 대시보드"]
+```
+
+| 모듈 | 하는 일 | 상태 |
+|---|---|---|
+| **M1** Collector | 패치 커밋의 전·후 소스·diff 저장 (`scripts/add_cve.py`) | ✅ |
+| **M2** Patch Analyzer | Tree-sitter 로 추가된 검사·Sink 추출, 수정 유형 분류, Guard 사전 | ✅ |
+| **M3** Binder Path | 후보에서 호출자를 거슬러 AIDL 진입점까지, 경로 위 권한 검사 판정 (`resolved`·`restricted`·`guarded`·`none`·`unknown`) | ✅ |
+| **M4** Root Cause | LLM 원인 분석 → M7 의 LLM 판단 근거로 대신함 | ⬜ 뼈대만 |
+| **M5** Pattern / Rule | 템플릿 `perm_guard`·`api_guard`·`api_usage` + 차분 검증 (PASS / WARN / FAIL) | ✅ |
+| **M6** Scanner | PASS 규칙으로 고정 revision 스캔, 노이즈 예산 | ✅ |
+| **M7** Prioritizer | 도달성 점수 + LLM 질문 분해(앱 도달·검사 누락·영향). 외부 전송은 동의 시에만 | ✅ |
+| **M8** Verifier | AVD 수동 도달 확인 1건. 자동화·영향 재현은 향후 과제 | 🟨 일부 |
+| **M9** Reporter | 후보별 근거 보고서 (Markdown·JSON), 공개용 마스킹 `--public` | ✅ |
+| **M10** Dashboard | Streamlit, 5페이지(개요·취약 패턴·탐지 규칙·변종 후보·보고서) | ✅ 1차 · 2차 진행 중 |
+| **M11** Evaluation | hold-out 2회, grep 비교, 회고 검증, 독립 라벨 일치도 | ✅ |
+
+---
+
+## 빠른 시작
+
+```bash
+git clone https://github.com/meonjalgwi/aosp-1day-pipeline.git
+cd aosp-1day-pipeline
+python -m pip install -e ".[analysis]"
+
+# 대표 CVE 차분 검증 (AOSP 소스 없이 저장소 안의 전·후 소스로 실행)
+python -m aosp1day validate-rule CVE-2023-40105
+
+# 대시보드 (저장소의 결과 파일을 읽음)
+python -m aosp1day dashboard
+```
+
+Android 17 소스 받기부터 스캔·도달성·grep 비교·보고서·LLM 순위까지 전체 순서는 **[docs/run-guide.md](docs/run-guide.md)** (Windows PowerShell 기준) 에 있습니다.
+새 CVE 를 넣어 직접 후보를 찾는 방법은 [docs/hunt-guide.md](docs/hunt-guide.md) 를 보세요.
+
+---
+
+## 평가
+
+| 평가 | 무엇을 봤나 | 결과 | 자료 |
+|---|---|---|---|
+| hold-out 1 | 처음 보는 2025 공지 44건, 코드·정답 사전 고정 | 유형 분류 72.7%, 규칙 채택률 45.0%, 수정 위치 재탐지 40.9%, **잘못된 규칙이 검증을 통과한 경우 0건** | [evaluation/holdout](evaluation/holdout) |
+| hold-out 2 | 2024 공지 41건, 분류 일반화 | 유형 분류 65.9% (27/41) | [evaluation/holdout2](evaluation/holdout2) |
+| grep 대비 | 같은 Sink 이름 검색과 비교 | 검토 위치 735 → 31 (95.8% 감소) | [evaluation/baseline](evaluation/baseline) |
+| 도달성 필터 | 라벨 대비 제거 결과 | fp 33건 중 4건 제거, tp·hold 유지 | [evaluation/reach](evaluation/reach) |
+| 회고 검증 | 2023-12 시점 규칙으로 2024 패치 위치를 미리 잡는가 (LLM 끔) | 메서드 일치 0건 → 같은 유형이라도 API 가 다르면 못 잡음 | [evaluation/retro](evaluation/retro) |
+| 독립 라벨 | 35건을 서로 보지 않고 두 번 라벨 | 3분류 κ 0.157, 이진 κ 0.356, PABAK 0.829 (#83) | - |
+
+**정직하게 본 결론**
+
+- 차분 검증은 "패치를 재현하는 규칙"만 통과시키는 안전장치로 잘 작동합니다 (잘못된 규칙 0건).
+- 그러나 같은 유형의 **다른 API 로 구현된 변종**은 지금 규칙으로 잡기 어렵습니다 (회고 검증 0건). Sink 를 의미 단위로 추상화하는 것이 다음 과제입니다.
+- 오탐의 대부분은 시스템 내부 전용 코드(`INTERNAL_ONLY`)와 상위 호출자에서 이미 검사하는 경우(`INTERPROCEDURAL_GUARD`)입니다.
+
+---
+
+## 한계와 책임 있는 공개
+
+- **아직 패치되지 않은 것으로 보이는 후보(tp·hold)의 위치·코드·원본 ID 는 저장소·이슈·발표 자료에 올리지 않습니다.** 커밋하는 결과 파일은 `scripts/mask_l5.py` 로 가리고, `--check` 로 확인합니다.
+- 평가 결과 파일(`evaluation/**/result.json`)은 집계만 담습니다.
+- 정적 후보는 확정 취약점이 아닙니다. 확인된 후보는 영향 재현 후 Android VRP 제보를 검토합니다.
+- 전체 한계(L1\~L8)와 라벨 판정 기준표: [docs/limitations.md](docs/limitations.md)
+
+---
+
+## 문서 안내
+
+| 문서 | 내용 |
+|---|---|
+| [run-guide.md](docs/run-guide.md) | 새 PC 에서 처음부터 전체 실행 |
+| [hunt-guide.md](docs/hunt-guide.md) | 새 CVE 로 변종 후보 찾기 |
+| [feature-spec.md](docs/feature-spec.md) | 기능명세서 |
+| [design.md](docs/design.md) · [architecture.md](docs/architecture.md) | 상세 설계, 시스템 구조도 |
+| [walkthrough-cve-2023-40105.md](docs/walkthrough-cve-2023-40105.md) | CVE 한 건을 처음부터 끝까지 따라가는 예시 |
+| [limitations.md](docs/limitations.md) | 한계와 대응, 라벨 기준, 책임 있는 공개 |
+| [m8-dynamic-check.md](docs/m8-dynamic-check.md) · [avd-setup.md](docs/avd-setup.md) | AVD 동적 확인 (공개용 요약), 에뮬레이터 설치 |
+| [llm-verification.md](docs/llm-verification.md) | LLM 사용 범위와 검증 구조 |
+| [glossary.md](docs/glossary.md) | 용어 정리 |
+
+<details>
+<summary>디렉터리 구조</summary>
 
 ```
-CVE/패치 입력 → 패치 분석(수정 유형 분류) → 진입점·Source 경로 분석 → 결함 구조 정리
-→ 탐지 규칙 생성 + 차분 오라클 검증 → AOSP 유사 코드 스캔 → 후보 선별·우선순위화 → 보고서·대시보드
+aosp1day/        # 도구 본체 (analysis · ruleengine · dashboard · cli)
+sources/         # 대표 CVE 의 패치 전·후 원본 (SHA-256 기록)
+patterns/        # M2 추출 결과 (CVE 별 수정 패턴)
+baselines/       # 수동 정답
+dataset/         # CVE 목록·유형 커버리지·스캔 대상 고정
+examples/output/ # 대표 스캔 결과 (공개용 마스킹)
+evaluation/      # 평가 결과 (집계만)
+scripts/         # 평가·데이터·마스킹 스크립트
+modules/         # 모듈별 설명 (M1~M11)
+docs/            # 문서
+tests/           # pytest
 ```
 
-- **M1 Collector** - CVE/패치 커밋의 메타데이터·부모 커밋·diff·전/후 소스 저장, 지원 대상 데이터셋 구축
-- **M2 Patch Analyzer** - 변경 위치·보안 검사 추출, 수정 유형(`fix_kind`) 분류, 기능 플래그 처리
-- **M3 Binder Path / Source** - Binder 진입점·앱 제공 객체(Source)에서 변경 코드까지 경로, 도달성 3값
-- **M4 Root Cause (LLM)** - 근거 기반 Source–Guard–Sink 초안 (권한형 트랙)
-- **M5 Pattern / Rule** - 템플릿 규칙(T1)·LLM 합성 규칙(T2) 생성, 차분 오라클(패치 전 탐지·후 미탐지·대조군 예산)로 채택
-- **M6 Scanner / M7 Prioritizer** - 스캔 스냅샷 전체 스캔, 오탐 필터·점수·LLM 질문 분해 검토, 상위 후보 출력
-- **M9 Reporter** - 근거 diff·한계를 포함한 HTML/Markdown/JSON 보고서
-- **M10 Web Dashboard (최종 산출물)** - 상단 메뉴 5페이지(개요·취약 패턴·탐지 규칙·변종 후보·보고서), 페이지 안 요소는 탭 (미리 생성된 파일만 읽음)
-- **M11 Evaluation** - 규칙 채택률, Precision, 회고 검증, Vanir 베이스라인 비교
-- **M8 Verifier (일부)** - 수동 도달성 확인만 수행, 자동화·영향 재현은 향후 과제 (코드 뼈대만 유지)
+</details>
 
-기능 상세는 [docs/feature-spec.md](docs/feature-spec.md), 설계는 [docs/design.md](docs/design.md) 참고.
+---
 
-## 실행 방법
+## 팀과 일정
 
-새 PC 에서 설치부터 스캔·도달성 필터·grep 비교·보고서·LLM 순위까지 실행하는 순서는 [docs/run-guide.md](docs/run-guide.md) 에 있습니다.
+| 이름 | GitHub | 역할 |
+|---|---|---|
+| 조서진 | [@seojinn0713](https://github.com/seojinn0713) | A · CVE 데이터·전·후 소스, 웹 대시보드 |
+| 김나연 | [@zv9uvr](https://github.com/zv9uvr) | B · 패치 분석·도달성·우선순위·보고서·평가, 동적 확인 |
+| 김현아 | [@gusdkcjs4](https://github.com/gusdkcjs4) | C · 규칙 템플릿·차분 검증, 독립 라벨, 리뷰 (팀장) |
 
-## 진행 방식
+| 기간 | 내용 |
+|---|---|
+| 10/26 \~ 11/23 | 범위·설계 확정 |
+| 1주차 11/24 \~ 11/30 | 기준선 E2E: 패치 수집 → 패턴 추출 → 규칙 생성 → 차분 검증 |
+| 2주차 12/1 \~ 12/7 | 스캔 대상 고정, Android 17 스캔, 대시보드 착수, 중간 발표 |
+| 3주차 12/8 \~ 12/14 | 후보 검토·도달성·우선순위·보고서·평가 (개발 마감 12/14) |
+| 4주차 12/15 \~ 12/21 | 통합·발표 (**12/17**) |
 
-- 10/26\~11/23 범위·설계 확정 후, **11/24부터 4주 계획(1\~4주차, \~12/21)** 으로 진행.
-  - 1주차: 기준선 E2E (패치 수집 → 패턴 추출 → 규칙 생성 → 차분 검증)
-  - 2주차: 스캔·선별 · 3주차: 검토·평가 (개발 마감 12/14) · 4주차: 통합·발표 (발표 12/17)
-- 담당 (1\~4주차 같은 분담 유지)
-  - @seojinn0713 (서진) - A: CVE 데이터 정제·유형 커버리지
-  - @zv9uvr (나연) - B: 수정 유형 분석·패턴 추출
-  - @gusdkcjs4 (현아) - C: 규칙 템플릿·차분 검증
-
-자세한 주차별 계획은 [docs/roadmap.md](docs/roadmap.md) 참고.
-
-## 협업 규칙
-
-1. 작업 전 GitHub Issue를 만들고 담당자를 배정합니다.
-2. 이슈별로 브랜치를 만들어 작업합니다. (예: `feature/collector-agent`)
-3. 작업이 끝나면 PR을 생성하고, 팀원 최소 1명의 리뷰 승인을 받은 뒤 main에 merge합니다.
-4. PR 본문에 관련 이슈를 연결합니다. (`Closes #작업이슈`, `Refs #주차이슈`)
-
-## 디렉터리 구조
-
-```
-modules/
-  m01-collector/          # M1. Collector
-  m02-patch-analyzer/     # M2. Patch Analyzer
-  m03-binder-path/        # M3. Binder Path / Source
-  m04-root-cause/         # M4. Root Cause
-  m05-pattern-generator/  # M5. Pattern / Rule
-  m06-scanner/            # M6. Scanner
-  m07-prioritizer/        # M7. Prioritizer
-  m08-verifier/           # M8. Verifier - 자동화는 후속 범위 (수동 확인: docs/m8-dynamic-check.md)
-  m09-reporter/           # M9. Reporter
-  m10-dashboard/          # M10. Web Dashboard (최종 산출물)
-  m11-evaluation/         # M11. Evaluation
-docs/
-  roadmap.md        # 4주 계획 (11/24~12/21)
-  feature-spec.md   # 기능명세서 (v0.4)
-  glossary.md       # 용어 정리 (M·P·F 번호, 기술 용어)
-  design.md         # 상세 설계서 (모듈·클래스·메서드)
-  architecture.md   # 시스템 구조도 (Mermaid) + 참고 연구·도구
-  llm-verification.md  # LLM 사용·검증 구조와 근거 문헌
-  walkthrough-cve-2023-40105.md  # 실제 CVE 한 건 관통 예시 (기준선 1순위)
-  scope-v2.3.md     # 범위 확장: 지원 대상에 해당하는 AOSP 공개 패치, 3개 트랙, 위험 대응
-  novel-patterns.md # 패치 기반 규칙 생성 파이프라인: 차분 오라클, T1 템플릿 → T2 규칙 합성 → T3 탐색, 패턴 라이브러리
-  limitations.md    # 한계와 대응 L1~L8, 라벨 판정 기준표, 책임 있는 공개 절차
-```
+주차별 상세는 [docs/roadmap.md](docs/roadmap.md), 협업 방식은 이슈 → 브랜치 → PR(리뷰 승인 1명 이상) → Squash merge 입니다.
