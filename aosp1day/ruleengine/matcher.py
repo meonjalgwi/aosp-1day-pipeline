@@ -90,6 +90,8 @@ _GENERIC_CONTAINERS = {
     "TreeMap", "ArrayMap", "SparseArray", "SparseIntArray", "SparseBooleanArray", "SparseLongArray",
     "Queue", "Deque", "ArrayDeque", "Optional", "AtomicReference", "CopyOnWriteArrayList",
     "ConcurrentHashMap", "WeakHashMap", "Iterator", "StringBuilder",
+    # 거의 모든 시스템 코드가 들고 있는 만능 객체 (타입이 같아도 같은 기능이라는 근거가 없음)
+    "Context", "ContextImpl", "ContentResolver", "Handler", "Looper", "Binder", "IBinder",
 }
 
 _FAMILY_SUFFIX = re.compile(r"(?:Internal|Impl|Service|Stub|Proxy|Wrapper|Native)$")

@@ -134,3 +134,8 @@ def test_generic_container_receiver_also_needs_name(tmp_path: Path) -> None:
     result = validate_cve("CVE-TEST", pattern_path=pattern, sources_root=src, output_root=tmp_path / "out")
     assert result.before.target_hits == 1 and result.after.target_hits == 0
     assert _other_methods(result) == {"same"}
+
+
+def test_context_receiver_is_not_informative() -> None:
+    from aosp1day.ruleengine.matcher import _GENERIC_CONTAINERS
+    assert "Context" in _GENERIC_CONTAINERS

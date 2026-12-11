@@ -6,7 +6,7 @@
 
 | 번호 | 조건 | 내용 |
 |---|---|---|
-| 1 | receiver 타입 | 원본 호출 receiver 의 정적 타입(M2 `receiver_type`)을 규칙에 기록. 다른 위치는 같은 타입·하위 타입·같은 서비스 계층(IFoo / FooInternal / FooService / FooImpl)일 때만 후보. 타입을 모르면 남긴다 (놓침 방지). List·Map 같은 범용 컨테이너는 변수 이름도 같이 비교 |
+| 1 | receiver 타입 | 원본 호출 receiver 의 정적 타입(M2 `receiver_type`)을 규칙에 기록. 다른 위치는 같은 타입·하위 타입·같은 서비스 계층(IFoo / FooInternal / FooService / FooImpl)일 때만 후보. 타입을 모르면 남긴다 (놓침 방지). List·Map 같은 범용 컨테이너와 Context·ContentResolver·Handler 같은 만능 객체는 변수 이름도 같이 비교 |
 | 2 | 오버로드 | perm_guard 가 원본 지점 밖에서 이름만 보던 것을 인자 수·타입까지 비교 |
 | 3 | 값 출처 (간단판) | 원본 sink 인자가 메서드 입력(파라미터, Binder.getCallingUid 등)에서 왔으면 다른 위치도 그럴 때만 후보. 변수 이름이 아니라 출처로 비교 (지역 변수 대입 2단계까지) |
 | 4 | 위치 조건 | `super.x()` 타깃은 감싸는 클래스의 부모 타입으로 비교 (예: 생명주기 메서드 규칙) |
@@ -19,7 +19,7 @@
 |---|---|---|
 | 차분 검증 PASS / WARN / FAIL | 31 / 16 / 38 | **37 / 10** / 38 |
 | 엄격 기준 스캔에 쓰인 규칙 | 15 | 18 |
-| Android 17 후보 | 181 | **139** |
+| Android 17 후보 | 181 | **136** |
 | 변종 심기 63건: 탐지 / 놓침 / 오탐 / 정상 통과 | 32 / 11 / 8 / 12 | 32 / 11 / **5** / 15 |
 | 기존 tp 1·hold 1 | 탐지 | 탐지 (유지) |
 | LineageOS 회고 사례(lineage-sdk, CVE-2023-40109 규칙): 수정 전 탐지 / 수정 후 사라짐 | 예 / 예 | 예 / 예 (유지) |
@@ -29,6 +29,14 @@
 - 변종 심기 오탐 감소 3건은 모두 "이름만 같은 다른 오버로드"(N1). 남은 오탐 5건은 모두 "호출자가 검사"(C2, 메서드 하나만 보는 한계)
 - 놓침은 늘지 않음. 개발 중 한 번 늘었던 6건(CVE-2023-40105)은 Android 17 에서 같은 API 가 IBackupManager → BackupManagerInternal 로 옮겨 간 탓 → 서비스 계층 이름 묶기로 해결
 - 사라진 Android 17 후보 중 기존 라벨이 있는 것은 fp (INTERPROCEDURAL_GUARD) 였음
+
+## 새로 나온 Android 17 후보 검토
+- 수정 후 새로 나온 후보 11건을 코드로 확인: 모두 fp
+  - dump 4건(CVE-2025-26422): 검사가 PriorityDumper(doDump·dumpCritical) 안에 있거나 바로 위 조건에 있음
+  - killBackgroundProcesses 1건(CVE-2023-21266): 원 패치 위치. Android 17 에 같은 수정이 다른 모양으로 들어가 있음
+  - LockTask 1건(CVE-2025-26428): 같은 뜻의 조건(이미 잠김 여부)이 앞에 있고 시스템 내부 경로
+  - filterEquals 2건(CVE-2024-49724): 시스템 내부 Intent 비교, 패치가 막은 하위 클래스 문제와 무관
+  - sendOrderedBroadcastAsUser 3건(CVE-2025-48614): Context 타입 비교가 만든 오탐 → Context 를 만능 객체로 분류해 제거 (후보 139 → 136, 규칙은 PASS 유지)
 
 ## 남은 한계
 - 호출자가 검사하는 경우(C2), 검사 결과 무시·한쪽 분기, 다른 API 로 같은 실수는 그대로
