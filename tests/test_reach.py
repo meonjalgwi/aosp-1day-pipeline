@@ -27,6 +27,8 @@ interface IFoo {
     void sysCond(boolean b);
     void sysAssert(int x);
     void twoSites(int x);
+    void notWrapped(int x);
+    void aliasReassign(int userId);
 }
 """
 
@@ -104,6 +106,16 @@ public class FooService {
             int u = safeUser;
             sinkSanAlias(u);
         }
+        @Override public void notWrapped(int x) {
+            if (!(mContext.checkCallingPermission("android.permission.X") == PackageManager.PERMISSION_GRANTED)) {
+                sinkNotWrapped(x);
+            }
+        }
+        @Override public void aliasReassign(int userId) {
+            int u = mAm.handleIncomingUser(pid, uid, userId, false, ALLOW_NON_FULL, "s", null);
+            u = userId;
+            sinkAliasReassign(u);
+        }
         @Override public void allowThen(int x) {
             if (mContext.checkCallingPermission("android.permission.X") == PackageManager.PERMISSION_GRANTED) {
                 sinkAllow(x);
@@ -133,6 +145,8 @@ public class FooService {
     void sinkAllow(int x) {}
     void sinkSanRaw(int u) {}
     void sinkSanAlias(int u) {}
+    void sinkNotWrapped(int x) {}
+    void sinkAliasReassign(int u) {}
 }
 """
 
@@ -285,3 +299,16 @@ def test_assert_style_caller_restriction(tree: Path, ra: ReachAnalyzer):
     # android17 은 checkCallerIs* 가 assertCallerIs* 로 바뀜
     r = ra.analyze(F, "sysAssert", _line(tree, "sinkAssert(x);"), {"URI_PERMISSION"}).to_dict()
     assert r["status"] == "restricted"
+
+
+def test_negated_allow_comparison_is_not_protection(tree: Path, ra: ReachAnalyzer):
+    # !(… == GRANTED) 는 거부일 때 참 → 권한 없을 때 Sink 실행 → 보호 아님 (#65 5차 리뷰)
+    r = ra.analyze(F, "notWrapped", _line(tree, "sinkNotWrapped(x);"), PERM)
+    assert r.status == "resolved"
+    assert any("조건 방향" in x for x in r.paths[0][0].other_checks)
+
+
+def test_reassigned_sanitizer_alias_is_not_protection(tree: Path, ra: ReachAnalyzer):
+    # 정제 결과를 받은 변수에 원래 입력을 다시 넣으면 보호 아님 (#65 5차 리뷰)
+    r = ra.analyze(F, "aliasReassign", _line(tree, "sinkAliasReassign(u);"), {"CROSS_USER"})
+    assert r.status == "resolved"
