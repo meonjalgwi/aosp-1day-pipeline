@@ -1151,7 +1151,8 @@ def _private_values() -> tuple[set[str], list[tuple[str, int]]]:
 
 def test_no_private_candidate_leak_anywhere() -> None:
     """실제 데이터: 모든 CVE × 5페이지(탭 내용 포함) + 비공개·공개 행을 고른 후보 상세의 화면 글자에
-    비공개 후보의 file·method·sink·snippet·note 가 한 번도 나오지 않는다."""
+    비공개 후보의 file·method·sink·snippet·note 가 한 번도 나오지 않는다.
+    예외: 원래 패치 공개 파일(patterns/·validation_result·rules/·inventory)에 이미 있는 이름 하나(method·file)만 비교에서 빼고, file:줄·snippet·note 는 항상 비교한다."""
     secret, private_rows = _private_values()
     assert secret and private_rows          # 실제 데이터에 비공개 후보가 있어야 의미 있는 검사
     texts: list[str] = []

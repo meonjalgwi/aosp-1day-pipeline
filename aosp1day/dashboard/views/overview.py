@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import streamlit as st
 
 from aosp1day.dashboard import data, ui
@@ -125,7 +127,9 @@ def _diff(e: data.CveEntry) -> None:
         st.caption(f":material/info: diff 는 sources/{e.cve_id}/patch.diff 가 있는 CVE 만 제공")
         return
     if e.changed_files:
-        st.caption("바뀐 파일 " + " · ".join(e.changed_files))
+        # 파일 이름만 한 줄로 (경로가 길면 줄이 접혀 탭이 넘침), 전체 경로는 ⓘ
+        st.caption("바뀐 파일 " + " · ".join(Path(f).name for f in e.changed_files),
+                   help="\n".join(f"- `{f}`" for f in e.changed_files))
     st.code(diff, language="diff", height=DIFF_HEIGHT)
 
 
