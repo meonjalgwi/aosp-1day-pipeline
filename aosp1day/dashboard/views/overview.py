@@ -157,7 +157,7 @@ with right:
         key="retro_summary",
     ):
         if ui.eval_result() is None:
-            ui.empty_state("평가 전", "eval.json 이 아직 생성되지 않았습니다.")
+            ui.empty_state("회고 검증 결과 없음 (#81 병합 후 연결)")
         else:
             # eval.json 형식은 M11 에서 확정 전. 값을 추측해 표시하지 않는다.
             ui.empty_state("화면 준비 중", "eval.json 형식 확정 후 연결합니다.")

@@ -202,7 +202,7 @@ def test_overview_placeholders() -> None:
     values = [m.value for m in at.markdown]
     assert "**숫자 카드**" not in values
     assert "**회고 평가 요약**" in values
-    assert any("평가 전" in v for v in values)
+    assert ":gray[:material/hourglass_empty: **회고 검증 결과 없음 (#81 병합 후 연결)**]" in values
     assert not any("카드 범위를 팀에 확인" in c.value for c in at.caption)
     assert [m.label for m in at.metric] == ["수정 유형", "규칙 판정", "변종 후보 수", "판정 진행률"]
     assert [t.label for t in at.tabs] == ["패치 정보", "diff"]
@@ -1009,7 +1009,7 @@ def test_report_evaluation_real() -> None:
     line = next(c.value for c in at.caption if c.value.startswith("주 지표 Track A+B"))
     assert f"Precision {data.pct(ab['precision'])} · 오탐률 {data.pct(ab['fp_rate'])}" in line
     assert f"후보 {ab['candidates']} (tp {ab['tp']} · fp {ab['fp']} · hold {ab['hold']})" in line
-    assert ("κ –" in line) is (ev["kappa"] is None)
+    assert ("κ – (#83)" in line) is (ev["kappa"] is None)
     inner = [t.label for t in at.tabs if t.label not in ("평가 결과", "보고서 미리보기", "다운로드")]
     assert inner == [f"{data.load_scan_target().name} 반영", "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유"]
     # Android 17 표는 첫 안쪽 탭 안에만 (평가 아래 예전 자리에는 굵은 제목이 없음)
@@ -1150,7 +1150,7 @@ def _private_values() -> tuple[set[str], list[tuple[str, int]]]:
 
 
 def test_no_private_candidate_leak_anywhere() -> None:
-    """실제 데이터: 모든 CVE × 5페이지(탭 내용 포함) + 비공개·공개 행을 고른 후보 상세의 화면 글자에
+    """실제 데이터: 모든 CVE × 5페이지(탭 내용, 보고서 미리보기·다운로드 파일 포함) + 비공개·공개 행을 고른 후보 상세의 화면 글자에
     비공개 후보의 file·method·sink·snippet·note 가 한 번도 나오지 않는다.
     예외: 원래 패치 공개 파일(patterns/·validation_result·rules/·inventory)에 이미 있는 이름 하나(method·file)만 비교에서 빼고, file:줄·snippet·note 는 항상 비교한다."""
     secret, private_rows = _private_values()
@@ -1166,6 +1166,40 @@ def test_no_private_candidate_leak_anywhere() -> None:
         assert not at.exception, [e.value for e in at.exception]
         texts.append(_screen_text(at))
     shown = "\n".join(texts)
+    # 보고서 미리보기(M9 공개용 report*.md) 본문이 검사한 화면 글자에 들어 있어야 함 + 내려받는 파일 내용도 함께 검사
+    public_report = data.load_public_report()
+    if public_report.status == "ok":
+        assert public_report.markdown.strip() in shown
+        shown += "\n" + "\n".join(b.decode("utf-8") for _, b in public_report.files)
     leaked = sum(1 for s in secret if s in shown)
     if leaked:   # 값 자체는 출력하지 않음 (L5). assert 를 쓰면 pytest 가 값을 펼쳐 보여 줌
         pytest.fail(f"비공개 값 {leaked}개 / {len(secret)}개가 화면에 나옴", pytrace=False)
+
+
+# ----------------------------------------------------------------- 보고서 미리보기·다운로드 (M9 공개용)
+
+
+def test_report_preview_and_download_real() -> None:
+    rep = data.load_public_report()
+    if rep.status == "missing":
+        pytest.skip("examples/output/report 없음")
+    raw = json.loads((ROOT / "examples/output/report" / rep.json_name).read_text(encoding="utf-8"))
+    at = _run("views/report.py", "CVE-2023-40094")
+    assert not at.exception, [e.value for e in at.exception]
+    want = f":material/public: M9 공개용 보고서 · 대표 {len(raw['rules'])}건 전체 · {rep.md_name} (선택한 CVE 와 무관)"
+    assert [c.value for c in at.caption].count(want) == 2          # 미리보기·다운로드
+    assert rep.markdown.strip() in [m.value.strip() for m in at.markdown]   # 미리보기 본문
+    buttons = at.get("download_button")
+    assert len(buttons) == 2
+    assert [b.proto.label for b in buttons] == [rep.md_name, rep.json_name]
+
+
+def test_report_preview_not_public(tmp_repo: Path) -> None:
+    folder = tmp_repo / "examples/output/report"
+    folder.mkdir(parents=True)
+    (folder / "report.md").write_text("# 비공개 원본 보고서 내용\n", encoding="utf-8")
+    (folder / "report.json").write_text(json.dumps({"summary": {"public": False}}), encoding="utf-8")
+    at = _run("views/report.py", "CVE-2023-40105")
+    texts = [m.value for m in at.markdown]
+    assert texts.count(f":gray[:material/hourglass_empty: **{data.PUBLIC_REPORT_NOT_PUBLIC}**]") == 2
+    assert "# 비공개 원본 보고서 내용\n" not in texts and len(at.get("download_button")) == 0

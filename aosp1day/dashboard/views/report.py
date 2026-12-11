@@ -40,7 +40,7 @@ def _evaluation(ev: dict) -> None:
     labelers = ev.get("labelers") or {}
     st.caption(f"주 지표 Track A+B · Precision {data.pct(ab.get('precision'))} · 오탐률 {data.pct(ab.get('fp_rate'))} "
                f"· 후보 {ab.get('candidates', '–')} (tp {ab.get('tp', '–')} · fp {ab.get('fp', '–')} · "
-               f"hold {ab.get('hold', '–')}) · κ {'–' if kappa is None else kappa}",
+               f"hold {ab.get('hold', '–')}) · κ {'– (#83)' if kappa is None else kappa}",
                help="κ: 라벨러 두 명의 일치도. " + " · ".join(f"라벨러 {k}: {v}" for k, v in labelers.items()))
     # 첫 탭: 최신 Android 패치 반영 (예전에는 평가 아래 따로 있던 표. 탭 안 스크롤을 없애려고 옮김)
     target = ui.scan_target()
@@ -144,20 +144,45 @@ def _eval_tab() -> None:
         _scope_section()
 
 
+def _public_caption(rep: data.PublicReport) -> str:
+    count = f"대표 {rep.cve_count}건 전체" if rep.cve_count else "CVE 전체"
+    return f":material/public: M9 공개용 보고서 · {count} · {rep.md_name} (선택한 CVE 와 무관)"
+
+
 def _preview_tab() -> None:
     md = ui.optional(entry.cve_id, "report.md") if entry else None
-    if md is None:
+    if md is not None:   # CVE 별 report.md 가 있으면 그것을 먼저
+        st.caption(f"{entry.cve_id} · report.md")
+        with st.container(height=PREVIEW_HEIGHT, border=True):
+            st.markdown(md)
+        return
+    rep = ui.public_report()
+    if rep.status == "not_public":
+        ui.empty_state(data.PUBLIC_REPORT_NOT_PUBLIC, f"report/{rep.json_name} 의 summary.public 이 true 가 아님")
+        return
+    if rep.status != "ok":
         ui.empty_state(REPORT_PENDING, "report.md 가 아직 생성되지 않았습니다.")
         return
-    st.caption(f"{entry.cve_id} · report.md")
+    st.caption(_public_caption(rep))
     with st.container(height=PREVIEW_HEIGHT, border=True):
-        st.markdown(md)
+        st.markdown(rep.markdown)
 
 
 def _download_tab() -> None:
     files = ui.report_files(entry.cve_id) if entry else []
     if not files:
-        ui.empty_state(REPORT_PENDING, "내려받을 report.* 파일이 없습니다.")
+        rep = ui.public_report()
+        if rep.status == "not_public":
+            ui.empty_state(data.PUBLIC_REPORT_NOT_PUBLIC, f"report/{rep.json_name} 의 summary.public 이 true 가 아님")
+            return
+        if rep.status != "ok":
+            ui.empty_state(REPORT_PENDING, "내려받을 report.* 파일이 없습니다.")
+            return
+        st.caption(_public_caption(rep))
+        with st.container(horizontal=True, gap="small"):
+            for name, content in rep.files:
+                st.download_button(name, content, file_name=name, mime=data.REPORT_MIME.get(name),
+                                   icon=":material/download:", key=f"dl_public_{name}")
         return
     st.caption(f"{entry.cve_id} · 있는 파일만 표시")
     with st.container(horizontal=True, gap="small"):

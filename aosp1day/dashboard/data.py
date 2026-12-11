@@ -714,7 +714,8 @@ def load_optional(
 
 
 REPORT_FILES = ("report.md", "report.json", "report.html")   # M9 (design.md §10)
-REPORT_MIME = {"report.md": "text/markdown", "report.json": "application/json", "report.html": "text/html"}
+REPORT_MIME = {"report.md": "text/markdown", "report.json": "application/json", "report.html": "text/html",
+               "report_public.md": "text/markdown", "report_public.json": "application/json"}
 # TODO(F-1006·#54): 공개 모드(report_public.*, `_public` 만 읽기)는 4주차.
 
 
@@ -726,6 +727,46 @@ def report_files(cve_id: str, root: Path | None = None, local_output: bool | Non
         if path is not None:
             out.append((name, path.read_bytes()))
     return out
+
+
+# M9 공개용 보고서 (aosp1day report-candidates --public --out-dir examples/output/report).
+# CVE 전체를 묶은 한 파일. reporting.write() 는 --public 이면 report_public.md/json 으로 쓴다.
+# report.json 의 summary.public 이 true 일 때만 화면에 보이고 내려받게 한다 (L5).
+PUBLIC_REPORT_DIR = "report"
+PUBLIC_REPORT_NAMES = (("report_public.md", "report_public.json"), ("report.md", "report.json"))
+PUBLIC_REPORT_NOT_PUBLIC = "공개용 보고서 아님 (L5)"
+
+
+@dataclass
+class PublicReport:
+    status: str                       # ok | missing | not_public
+    md_name: str = ""
+    json_name: str = ""
+    markdown: str = ""
+    cve_count: int | None = None      # report.json rules 수 (묶은 CVE 수)
+    files: list[tuple[str, bytes]] = field(default_factory=list)   # 내려받기 (이름, 바이트) — ok 일 때만
+
+
+def load_public_report(root: Path | None = None, local_output: bool | None = None) -> PublicReport:
+    """<산출물 폴더>/report/ 의 M9 보고서. summary.public 이 true 가 아니면 내용은 넘기지 않는다."""
+    base = _root(root)
+    for d in _artifact_dirs(local_output):
+        folder = base / d / PUBLIC_REPORT_DIR
+        for md_name, json_name in PUBLIC_REPORT_NAMES:
+            md_path, json_path = folder / md_name, folder / json_name
+            if not md_path.is_file() and not json_path.is_file():
+                continue
+            rep = _read_json(json_path)
+            public = isinstance(rep, dict) and (rep.get("summary") or {}).get("public") is True
+            if not public or not md_path.is_file():
+                return PublicReport(status="not_public", md_name=md_name, json_name=json_name)
+            return PublicReport(
+                status="ok", md_name=md_name, json_name=json_name,
+                markdown=md_path.read_text(encoding="utf-8", errors="replace"),
+                cve_count=len(rep.get("rules") or []) or None,
+                files=[(md_name, md_path.read_bytes()), (json_name, json_path.read_bytes())],
+            )
+    return PublicReport(status="missing")
 
 
 # Evaluation(schemas.py) 에 지금 있는 키만 화면에 쓴다.
@@ -1031,7 +1072,7 @@ PRIVATE_TEXT = "비공개 (L5)"       # 화면 표시
 PRIVATE_DETAIL_TEXT = "위치·코드·근거 비공개 (L5)"   # 비공개 후보 상세: 이 한 줄만
 MASK_NOTICE = "공개 기준 마스킹 적용 중 (L5)"
 MASK_HELP = "tp·hold·미라벨 후보의 위치·코드·근거는 표시하지 않음 (docs/limitations.md L5)"
-REACH_NONE = "도달성 결과 없음 (M3 #65)"
+REACH_NONE = "도달성 결과 없음 (#65 병합 후 연결)"
 LABELS_FILE = "labels.json"
 
 # 서비스 칸: location.file 에서 (#59 나연 님 리뷰, 실제 candidates.json 의 file 값 기준)

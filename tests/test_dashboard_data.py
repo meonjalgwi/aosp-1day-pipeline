@@ -1105,3 +1105,69 @@ def test_candidate_detail_reachability_from_file() -> None:
     c = _cand_l5("CVE-0:fp1")
     c["reachability"] = "partial"
     assert dict(data.candidate_detail(c, LABELS_DOC))["도달성"] == "partial"
+
+
+# ----------------------------------------------------------------- M9 공개용 보고서 (examples/output/report)
+
+
+def _write_report(root: Path, public: bool | None, names=("report_public.md", "report_public.json")) -> None:
+    folder = root / "examples/output/report"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / names[0]).write_text("# 가짜 보고서\n", encoding="utf-8")
+    summary = {} if public is None else {"public": public}
+    (folder / names[1]).write_text(json.dumps({"summary": summary, "rules": [{}, {}]}), encoding="utf-8")
+
+
+def test_public_report_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    rep = data.load_public_report(root=tmp_path)
+    assert rep.status == "missing" and rep.files == [] and rep.markdown == ""
+
+
+@pytest.mark.parametrize("public", [False, None])
+def test_public_report_not_public(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, public) -> None:
+    """summary.public 이 true 가 아니면(false·키 없음) 내용·파일을 넘기지 않는다."""
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    _write_report(tmp_path, public)
+    rep = data.load_public_report(root=tmp_path)
+    assert rep.status == "not_public" and rep.files == [] and rep.markdown == ""
+
+
+def test_public_report_ok(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    _write_report(tmp_path, True)
+    rep = data.load_public_report(root=tmp_path)
+    assert rep.status == "ok" and rep.md_name == "report_public.md" and rep.cve_count == 2
+    assert rep.markdown == "# 가짜 보고서\n"
+    assert [n for n, _ in rep.files] == ["report_public.md", "report_public.json"]
+
+
+def test_public_report_plain_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """report.md/report.json 이름이어도 summary.public 이 true 면 쓴다."""
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    _write_report(tmp_path, True, names=("report.md", "report.json"))
+    assert data.load_public_report(root=tmp_path).md_name == "report.md"
+
+
+def test_public_report_real_has_no_private_values() -> None:
+    """실제 examples/output/report: 내려받는 두 파일에 비공개 후보 값이 없음 (값은 labels·candidates 에서, 출력은 개수만)."""
+    rep = data.load_public_report()
+    if rep.status == "missing":
+        pytest.skip("examples/output/report 없음")
+    assert rep.status == "ok"
+    labels = data.load_labels()["labels"]
+    top = json.loads((ROOT / "examples/output/candidates.json").read_text(encoding="utf-8"))["candidates"]
+    secret = set()
+    for c in top:
+        if labels.get(c["id"], {}).get("label") == "fp":
+            continue
+        secret.add(f"{c['file']}:{c['line']}")
+        for key in ("snippet",):
+            if c.get(key):
+                secret.add(c[key])
+        if labels.get(c["id"], {}).get("note"):
+            secret.add(labels[c["id"]]["note"])
+    text = "\n".join(b.decode("utf-8") for _, b in rep.files)
+    leaked = sum(1 for s in secret if s in text)
+    if leaked:
+        pytest.fail(f"공개용 보고서에 비공개 값 {leaked}개", pytrace=False)
