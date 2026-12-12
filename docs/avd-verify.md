@@ -67,3 +67,6 @@ system_server 의 `ClassCastException` 은 Binder 로 앱에 넘어가지 않으
 - 단위 시험: `tests/test_avd_verify.py` (가짜 AIDL·Parcelable·logcat)
 - 실제 확인 (2026-12-13, Android 17 sdk 37 ATD): 수동으로 만든 시험 앱으로 hold 후보 2건을 확인한 logcat 에 판정기를 돌려 같은 결론(2건 confirmed)을 냄.
   같은 두 후보에 대해 plan 이 만든 호출 바이트가 수동 시험 앱과 같은 자리에 Rect 를 넣음 (앞부분 값만 0·null 로 다름)
+- 자동 실행 (2026-12-13, 같은 환경, 위치 비공개): 후보 96건 중 대상 6건 → confirmed 3, hold 3.
+  confirmed 3건은 수동 확인 2건과 일치 + 정적 분석에서 hold 였던 1건이 새로 확인됨. hold 3건은 필드가 범용 Parcelable(형 변환 실패가 안 남음) 2건, 시작점 불확실 1건.
+  첫 실행부터 다운로드 없이 약 7분 (설치된 SDK·이미지 재사용)
