@@ -257,3 +257,18 @@ def test_run_logged_does_not_wait_for_inherited_handles(tmp_path: Path):
     t0 = time.time()
     rc = _run_logged(["sh", "-c", "echo hi; (sleep 20 &); exit 3"], tmp_path, 15)
     assert rc == 3 and time.time() - t0 < 10
+
+
+def test_bundle_has_single_crlf_even_with_windows_text_mode(tmp_path: Path, monkeypatch):
+    """Windows 의 write_text 는 \\n 을 \\r\\n 으로 바꾼다. 묶음 파일은 그 영향을 받지 않아야 한다."""
+    orig = Path.write_text
+
+    def win_write_text(self, data, encoding=None, errors=None, newline=None):
+        return orig(self, data.replace("\n", "\r\n") if newline is None else data, encoding=encoding, errors=errors,
+                    newline=newline)
+
+    monkeypatch.setattr(Path, "write_text", win_write_text)
+    out = write_bundle(tmp_path / "b", [], [], {})
+    for name in ("run.ps1", "cleanup.ps1", "README.txt"):
+        raw = (out / name).read_bytes()
+        assert raw.startswith(b"\xef\xbb\xbf") and b"\r\r" not in raw, name

@@ -41,6 +41,11 @@ def _template(name: str) -> str:
     return text.replace("\r\n", "\n")
 
 
+def _crlf_bom(text: str) -> bytes:
+    """Windows PowerShell 5.1 용: 줄 끝 CRLF 한 번만 + UTF-8 BOM."""
+    return b"\xef\xbb\xbf" + text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8")
+
+
 def write_bundle(out: Path, probes: list[Probe], skipped: list[Skipped], meta: dict,
                  api: str = "37", image_kind: str = "aosp_atd") -> Path:
     out = Path(out)
@@ -48,15 +53,16 @@ def write_bundle(out: Path, probes: list[Probe], skipped: list[Skipped], meta: d
     doc = {"meta": dict(meta, api=api, image_kind=image_kind),
            "probes": [p.to_dict() for p in probes],
            "skipped": [{"candidate_id": s.candidate_id, "reason": s.reason} for s in skipped]}
-    (out / "probes.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (out / "probes.json").write_bytes((json.dumps(doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     java = _template("MainActivity.java.tmpl").replace("/*PROBES*/", "\n".join(_probe_row(p) for p in probes))
-    (out / "app/java/kr/meonjalgwi/m8probe/MainActivity.java").write_text(java, encoding="utf-8")
-    (out / "app/AndroidManifest.xml").write_text(_template("AndroidManifest.xml"), encoding="utf-8")
+    (out / "app/java/kr/meonjalgwi/m8probe/MainActivity.java").write_bytes(java.encode("utf-8"))
+    (out / "app/AndroidManifest.xml").write_bytes(_template("AndroidManifest.xml").encode("utf-8"))
     run = _template("run.ps1").replace("__API__", api).replace("__IMAGE_KIND__", image_kind)
     # Windows PowerShell 5.1 은 BOM 없는 UTF-8 을 시스템 코드 페이지로 읽는다
-    (out / "run.ps1").write_text(run.replace("\n", "\r\n"), encoding="utf-8-sig")
-    (out / "cleanup.ps1").write_text(_template("cleanup.ps1").replace("\n", "\r\n"), encoding="utf-8-sig")
+    # write_text 는 Windows 에서 \n 을 \r\n 으로 또 바꾸므로 바이트로 쓴다 (\r\r\n 이 되면 줄 이음표 ` 가 깨짐)
+    (out / "run.ps1").write_bytes(_crlf_bom(run))
+    (out / "cleanup.ps1").write_bytes(_crlf_bom(_template("cleanup.ps1")))
     (out / "run.bat").write_bytes(_BAT_ELEVATE.format(script="run.ps1").encode("ascii"))
     (out / "cleanup.bat").write_bytes(_BAT_ELEVATE.format(script="cleanup.ps1").encode("ascii"))
-    (out / "README.txt").write_text(_README.replace("\n", "\r\n"), encoding="utf-8-sig")
+    (out / "README.txt").write_bytes(_crlf_bom(_README))
     return out
