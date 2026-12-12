@@ -55,7 +55,10 @@ class Job:
 
     def save(self) -> None:
         self.out.mkdir(parents=True, exist_ok=True)
-        (self.out / "job.json").write_text(json.dumps(self.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+        # 앱이 저장 중에 꺼져도 빈 파일이 남지 않게 임시 파일에 쓰고 바꿔 넣는다
+        tmp = self.out / "job.json.tmp"
+        tmp.write_text(json.dumps(self.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, self.out / "job.json")
 
 
 def scans_dir() -> Path:
@@ -170,9 +173,12 @@ def get(job_id: str) -> Job | None:
     f = scans_dir() / job_id / "job.json"
     if not f.is_file():
         return None
-    d = json.loads(f.read_text(encoding="utf-8"))
-    d["steps"] = [Step(**s) for s in d.get("steps", [])]
-    job = Job(**d)
+    try:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        d["steps"] = [Step(**s) for s in d.get("steps", [])]
+        job = Job(**d)
+    except (json.JSONDecodeError, OSError, TypeError, ValueError):
+        return None             # 깨진 기록(앱이 저장 중에 꺼짐)은 건너뛴다
     if job.state == "running":     # 앱이 꺼졌던 작업
         job.state, job.error = "failed", "앱이 종료되어 중단됨"
     return job

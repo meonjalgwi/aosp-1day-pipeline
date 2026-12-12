@@ -199,3 +199,13 @@ def test_scan_with_emulator_step(app, tree):
     assert work.is_relative_to(runtime.app_dir()) and (work / "probes.json").is_file()
     assert (work / "run.bat").is_file() and (work / "app/java/kr/meonjalgwi/m8probe/MainActivity.java").is_file()
     assert call("GET", "/api/app/state")[1]["windows"] is (os.name == "nt")
+
+
+def test_broken_job_file_is_skipped(app, tmp_path):
+    """앱이 job.json 을 쓰다 꺼져 빈 파일이 남아도 상태·기록 API 는 동작해야 한다."""
+    d = jobs.scans_dir() / "20261213-040638-d1cbd2"
+    d.mkdir(parents=True)
+    (d / "job.json").write_text("")
+    status, st, _ = call("GET", "/api/app/state")
+    assert status == 200 and all(h["id"] != d.name for h in st["history"])
+    assert call("GET", f"/api/app/job/{d.name}")[0] == 404
