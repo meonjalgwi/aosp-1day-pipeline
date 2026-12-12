@@ -65,13 +65,13 @@ def _evaluation(ev: dict) -> None:
             {"항목": "규칙 채택률 (PASS / HISTORICAL 제외 전체)",
              "값": f"{data.pct(rv.get('adoption_rate_target'))} (대상 {rv.get('target_non_historical', '–')})"},
         ]
-        st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto")
+        ui.table(pd.DataFrame(rows), hide_index=True, height="auto")
     with scan_tab:
-        st.dataframe(pd.DataFrame(data.scan_rows(ev)), hide_index=True, height="auto", placeholder="–")
+        ui.table(pd.DataFrame(data.scan_rows(ev)), hide_index=True, height="auto", placeholder="–")
     with acc_tab:
-        st.dataframe(pd.DataFrame(data.accuracy_rows(ev)), hide_index=True, height="auto", placeholder="–")
+        ui.table(pd.DataFrame(data.accuracy_rows(ev)), hide_index=True, height="auto", placeholder="–")
     with fp_tab:
-        st.dataframe(pd.DataFrame(data.fp_reason_rows(ev)), hide_index=True, height="auto", placeholder="–")
+        ui.table(pd.DataFrame(data.fp_reason_rows(ev)), hide_index=True, height="auto", placeholder="–")
     with retro_tab:
         _retro_tab()
     with reach_tab:
@@ -132,7 +132,7 @@ def _revision_check(revision: str, what: str) -> None:
 
 def _table(rows: list[dict]) -> None:
     if rows:
-        st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
+        ui.table(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
     else:
         st.caption("–")
 
@@ -196,7 +196,7 @@ def _eval_section() -> bool:
     st.caption(f"per_cve {len(per_cve)}건")
     if per_cve:
         rows = [{k: c.get(k) for k in data.EVAL_PER_CVE} for c in per_cve]
-        st.dataframe(pd.DataFrame(rows, columns=list(data.EVAL_PER_CVE)), hide_index=True, height=PER_CVE_HEIGHT,
+        ui.table(pd.DataFrame(rows, columns=list(data.EVAL_PER_CVE)), hide_index=True, height=PER_CVE_HEIGHT,
                      placeholder="–")
 
 
@@ -216,7 +216,7 @@ def _latest_section(compact: bool = False) -> None:
         return
     rows = [{"CVE": cve, "판정": c.get("verdict", "–"), "확인 위치": data.checked_in_text(c),
              "원래 위치 재탐지": c.get("rule_hits_at_original")} for cve, c in checks.items()]
-    st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
+    ui.table(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
 
 
 def _reason_table(items: list[data.ReasonCount], with_notes: bool) -> None:
@@ -227,7 +227,7 @@ def _reason_table(items: list[data.ReasonCount], with_notes: bool) -> None:
         st.caption("없음")
         return
     auto = 35 * (len(rows) + 1) + 3   # st.dataframe 의 "auto" 높이 (줄 35px + 머리 줄)
-    st.dataframe(pd.DataFrame(rows), hide_index=True, height=auto if auto <= REASON_TABLE_MAX else REASON_TABLE_MAX)
+    ui.table(pd.DataFrame(rows), hide_index=True, height=auto if auto <= REASON_TABLE_MAX else REASON_TABLE_MAX)
 
 
 def _scope_section() -> None:

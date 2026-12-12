@@ -406,6 +406,22 @@ def conflict_note(entry: data.CveEntry) -> None:
     )
 
 
+# --------------------------------------------------------------------------- 표 (가로 넘침 방지)
+
+TABLE_EDGE = 12   # st.dataframe 오른쪽 아래 크기 조절 손잡이가 표 밖으로 10px 나가므로 그만큼 비워 둠
+
+
+def table(df, **kwargs):
+    """칸 폭을 꽉 채우는 st.dataframe 대신. 오른쪽에 TABLE_EDGE px 를 비워, 크기 조절 손잡이(right:-10px)가
+    고정 높이 탭(overflow auto)에 가로 스크롤을 만들지 않게 한다 (#93: 보고서 > 평가 결과·변종 후보에서 화면이 옆으로 밀림).
+    대시보드의 표는 모두 이 함수로 그린다.
+    긴 칸(메모 등)은 표 안에서만 가로 스크롤."""
+    with st.container(horizontal=True, gap=None):
+        result = st.dataframe(df, width="stretch", **kwargs)
+        st.space(TABLE_EDGE)
+    return result
+
+
 # --------------------------------------------------------------------------- 구역 · 카드 · 빈 상태
 
 

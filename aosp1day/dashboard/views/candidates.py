@@ -90,7 +90,7 @@ with list_tab:
         st.caption(f"후보 {len(candidates)}개" + (f" · 위치 {data.PRIVATE_TEXT} {private}개" if private else ""),
                    help=_table_help())
         rows = [data.candidate_row(c, labels_doc, ranked=ranked) for c in candidates]
-        event = st.dataframe(pd.DataFrame(rows, columns=columns), hide_index=True, column_config=COLUMN_CONFIG,
+        event = ui.table(pd.DataFrame(rows, columns=columns), hide_index=True, column_config=COLUMN_CONFIG,
                              height=TABLE_HEIGHT if len(rows) > 6 else "auto", on_select="rerun",
                              selection_mode="single-row", key=f"{TABLE_KEY}_{entry.cve_id}")
         picked = list(event.selection.rows) if event is not None else []

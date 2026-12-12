@@ -1628,3 +1628,13 @@ def test_padding_bottom_matches_reclaimed_height() -> None:
     theme = tomllib.loads((ROOT / ".streamlit/config.toml").read_text(encoding="utf-8"))["theme"]
     assert theme["paddingBottom"] == f"{ui.PADDING_BOTTOM}px"
     assert ui.PADDING_RECLAIMED == ui.VIEWPORT_DESIGN - ui.VIEWPORT_MIN == 135
+
+
+def test_views_draw_tables_through_ui_table() -> None:
+    """표는 ui.table 로만 그린다: st.dataframe 의 크기 조절 손잡이(right:-10px)가 고정 높이 탭에
+    가로 스크롤을 만들어 화면이 옆으로 밀리던 문제(보고서 > 평가 결과·변종 후보) 재발 방지. 실제 측정은 README."""
+    views = ROOT / "aosp1day/dashboard/views"
+    direct = {p.name: p.read_text(encoding="utf-8").count("st.dataframe(") for p in sorted(views.glob("*.py"))}
+    assert all(n == 0 for n in direct.values()), direct
+    from aosp1day.dashboard import ui
+    assert ui.TABLE_EDGE >= 10

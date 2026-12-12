@@ -35,6 +35,7 @@
 - 후보 상세: 위치 `file:line`(스캔 대상 코드 기준) · snippet · missing_guard · reason · 라벨 note · verified · 도달성.
   도달성은 후보에 `reachability` 가 없어 "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성" (값이 생기면 그 값).
 - 발표 화면 크기: 1440×765 (발표 노트북, devicePixelRatio 2)와 1440×900 둘 다 페이지 스크롤 없음. 넘치는 내용은 칸·탭 안에서만 스크롤.
+- 가로 스크롤도 없음. 표는 모두 `ui.table` 로 그려 오른쪽 12px 를 비움 — `st.dataframe` 의 크기 조절 손잡이가 표 밖으로 10px 나가 고정 높이 탭에 가로 스크롤을 만들고 화면을 옆으로 밀던 문제(보고서 > 평가 결과·변종 후보). 긴 칸(제외 사유 메모 등)은 표 안에서만 가로 스크롤.
   페이지 아래 여백을 Streamlit 기본 140px 에서 5px 로 줄여(`.streamlit/config.toml` `paddingBottom`) 765 에서도 칸·탭 높이가 900 과 같음.
   900 보다 큰 창에서는 늘어난 만큼 칸·탭을 키움(`ui.vh`). 창 높이는 작은 JS 부품(`st.components.v2`)이 `window.innerHeight` 로 알려 주고, 값이 오기 전에는 765 기준으로 그림.
 

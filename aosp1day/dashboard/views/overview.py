@@ -171,6 +171,6 @@ with right:
                        f"(규칙 {len(s.get('rules') or [])}개 전체)", help=f"출처: `{path}` ({pr})")
             rows = data.retro_match_rows(retro, entry.cve_id if entry else None)
             if rows:
-                st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto")
+                ui.table(pd.DataFrame(rows), hide_index=True, height="auto")
             else:
                 st.caption(f"{entry.cve_id if entry else '–'} 규칙의 일치 없음")

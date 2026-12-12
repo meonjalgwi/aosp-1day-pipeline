@@ -51,7 +51,7 @@ def _hits(title: str, side: str, hits: list[dict]) -> None:
         st.caption("없음 (0건)")
         return
     rows = [{k: data.display_path(h.get(k, "")) for k in HIT_COLUMNS} for h in hits]   # 절대 경로는 화면에서만 상대 경로로
-    st.dataframe(pd.DataFrame(rows, columns=list(HIT_COLUMNS)), hide_index=True, height="auto")
+    ui.table(pd.DataFrame(rows, columns=list(HIT_COLUMNS)), hide_index=True, height="auto")
 
 
 def _locations_tab(r: data.RuleResult) -> None:

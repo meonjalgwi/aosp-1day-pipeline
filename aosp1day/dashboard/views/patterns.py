@@ -134,7 +134,7 @@ def _changes_tab() -> None:
         st.caption("–")
         return
     rows = [{k: c.get(k, "") for k in CHANGE_COLUMNS} for c in changes]
-    st.dataframe(pd.DataFrame(rows, columns=list(CHANGE_COLUMNS)), hide_index=True, height="auto")
+    ui.table(pd.DataFrame(rows, columns=list(CHANGE_COLUMNS)), hide_index=True, height="auto")
 
 
 pattern_tab, evidence_tab, changes_tab = st.tabs(["패턴", "근거 코드", "변경 메서드"], height=TAB_HEIGHT)
