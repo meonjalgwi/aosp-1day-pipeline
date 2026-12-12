@@ -47,6 +47,8 @@ class ApiShape:
     overloads: list[list[str]] | None = None
     params: list[str] | None = None
     receiver_type: str = ""
+    # 묶음 규칙으로 추가된 형제 API 의 위치 조건. "parcel_reader": Parcel 을 푸는 메서드 안에서만
+    context: str = ""
 
 
 @dataclass

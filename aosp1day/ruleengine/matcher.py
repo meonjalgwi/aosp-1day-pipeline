@@ -148,7 +148,16 @@ def _receiver_type_ok(call: Call, expected: str, method: Method | None = None) -
     return False
 
 
+def _is_parcel_reader(method: Method | None) -> bool:
+    if method is None:
+        return False
+    return method.name in ("createFromParcel", "readFromParcel") or any(
+        _simple_type(t) == "Parcel" for t, _ in method.params)
+
+
 def _call_matches_shape(call: Call, shape: ApiShape, method: Method | None = None) -> bool:
+    if shape.context == "parcel_reader" and not _is_parcel_reader(method):
+        return False
     return (
         call.name == _leaf(shape.name)
         and _same_overload(call, shape)
@@ -275,8 +284,24 @@ def _hit(
     )
 
 
+def _wrapper_guards(calls: list[Call], index: int, guard_names: set[str],
+                    file_calls: dict[str, set[str]] | None) -> bool:
+    """sink 앞에서 부른 같은 파일 helper 가 안에서 검사를 부르는가 (한 단계, 예: enforceAccess() -> checkCallingPermission)."""
+
+    if not file_calls:
+        return False
+    for earlier in calls[:index]:
+        if earlier.receiver not in ("", "this"):
+            continue
+        inner = file_calls.get(earlier.name)
+        if inner and inner & guard_names:
+            return True
+    return False
+
+
 def _match_perm_guard(
-    logical_file: str, method: Method, calls: list[Call], rule: RuleSpec
+    logical_file: str, method: Method, calls: list[Call], rule: RuleSpec,
+    file_calls: dict[str, set[str]] | None = None,
 ) -> list[RuleHit]:
     guard_names = {_leaf(api) for api in rule.guard_apis}
     conditional_guard_names = {
@@ -309,6 +334,9 @@ def _match_perm_guard(
             )
             and _guard_matches_target(earlier, target)
             for earlier in calls[:index]
+        ) or (
+            # 원본 지점 밖에서는 검사를 감싼 helper 도 검사로 인정 (원본 지점은 차분 검증 기준 유지)
+            target is None and _wrapper_guards(calls, index, guard_names, file_calls)
         )
         if not guarded:
             hits.append(
@@ -411,9 +439,11 @@ def match_methods(
     """파싱해 둔 메서드들에 규칙 하나를 적용한다."""
 
     hits: list[RuleHit] = []
+    # 같은 파일의 메서드별 호출 이름 (검사 래퍼 인식용: 메서드 안에서 검사를 부르는 helper)
+    file_calls = {method.name: {c.name for c in calls} for method, calls in methods}
     for method, calls in methods:
         if rule.template_id == "perm_guard":
-            hits.extend(_match_perm_guard(logical_file, method, calls, rule))
+            hits.extend(_match_perm_guard(logical_file, method, calls, rule, file_calls))
         elif rule.template_id == "api_guard":
             hits.extend(_match_api_guard(logical_file, method, calls, rule))
         elif rule.template_id == "api_usage":

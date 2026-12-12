@@ -154,3 +154,30 @@ def test_generated_enforce_permission_counts_as_guard(tmp_path: Path) -> None:
     result = validate_cve("CVE-TEST", pattern_path=pattern, sources_root=src, output_root=tmp_path / "out")
     assert result.before.target_hits == 1 and result.after.target_hits == 0
     assert _other_methods(result) == {"wrongName"}
+
+
+def test_guard_wrapper_in_same_file(tmp_path: Path) -> None:
+    others = ("    void wrapped(String p) { enforceAccess(p);\n privilegedAction(p); }\n"
+              "    void enforceAccess(String p) { checkPackage(p); }\n"
+              "    void notWrapped(String p) { log(p);\n privilegedAction(p); }\n")
+    src = _sources(
+        tmp_path,
+        "class Example { void run(String packageName) { privilegedAction(packageName); }\n" + others + "}",
+        "class Example { void run(String packageName) { checkPackage(packageName); privilegedAction(packageName); }\n"
+        + others + "}",
+    )
+    pattern = _write_json(tmp_path / "p.json", _perm(
+        {"call": "privilegedAction", "snippet": "privilegedAction(packageName)"}, "run(String)"))
+    result = validate_cve("CVE-TEST", pattern_path=pattern, sources_root=src, output_root=tmp_path / "out")
+    assert result.before.target_hits == 1 and result.after.target_hits == 0
+    assert _other_methods(result) == {"notWrapped"}
+
+
+def test_untyped_parcel_family_only_in_parcel_readers() -> None:
+    from aosp1day.ruleengine.spec import ApiShape
+    from aosp1day.ruleengine.templates import _untyped_family
+    fam = _untyped_family([ApiShape("readParcelableArray", 1, receiver_type="Parcel")])
+    names = {a.name for a in fam}
+    assert names == {"readParcelable", "readParcelableList", "readParcelableCreator"}
+    assert all(a.context == "parcel_reader" for a in fam)
+    assert _untyped_family([ApiShape("readParcelableArray", 2, receiver_type="Parcel")]) == []
