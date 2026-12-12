@@ -18,6 +18,43 @@ from .judge import judge, merge_into_candidates, read_logcat
 from .plan import build_plan
 
 
+def _run_logged(cmd: list[str], work: Path, timeout_s: int) -> int:
+    """출력은 파이프가 아니라 파일로 받는다. run.ps1 이 띄우는 adb 서버·에뮬레이터가 핸들을 물려받으면
+    파이프가 닫히지 않아 끝을 못 알아채기 때문 (프로세스 종료로 판단)."""
+    import time
+    log = work / "out" / "run-console.txt"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    flags = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if os.name == "nt" else {}
+    with open(log, "wb") as fh:
+        proc = subprocess.Popen(cmd, cwd=str(work), stdout=fh, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                close_fds=True, **flags)
+    pos, t0 = 0, time.time()
+
+    def drain() -> None:
+        nonlocal pos
+        try:
+            with open(log, "rb") as f:
+                f.seek(pos)
+                chunk = f.read()
+                pos += len(chunk)
+        except OSError:
+            return
+        for raw in chunk.decode("utf-8", "replace").splitlines():
+            line = raw.rstrip()
+            if line and not line.startswith("*"):
+                print(f"[avd] {line}", flush=True)
+
+    while proc.poll() is None:
+        drain()
+        if time.time() - t0 > timeout_s:
+            proc.kill()
+            print("[avd] 시간 초과", flush=True)
+            return 1
+        time.sleep(2)
+    drain()
+    return proc.returncode
+
+
 def run(candidates_path: Path, aosp_root: Path, work: Path, out_path: Path | None = None,
         api: str = "37", image_kind: str = "aosp_atd", timeout_s: int = 3 * 3600,
         service_overrides: dict[str, str] | None = None) -> int:
@@ -36,18 +73,7 @@ def run(candidates_path: Path, aosp_root: Path, work: Path, out_path: Path | Non
     else:
         cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(Path(work) / "run.ps1")]
         print("[avd] 에뮬레이터 실행 (처음에는 설치 때문에 30분~1시간)", flush=True)
-        try:
-            proc = subprocess.Popen(cmd, cwd=str(work), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    text=True, encoding="utf-8", errors="replace")
-            for line in proc.stdout:  # type: ignore[union-attr]
-                line = line.rstrip()
-                if line and not line.startswith("*"):
-                    print(f"[avd] {line}", flush=True)
-            rc = proc.wait(timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            rc = 1
-            print("[avd] 시간 초과", flush=True)
+        rc = _run_logged(cmd, Path(work), timeout_s)
         logcat = Path(work) / "out" / "logcat.txt"
         if logcat.is_file():
             summary["ran"] = True

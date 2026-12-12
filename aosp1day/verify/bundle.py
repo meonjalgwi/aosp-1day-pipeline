@@ -35,7 +35,10 @@ def _probe_row(p: Probe) -> str:
 
 
 def _template(name: str) -> str:
-    return resources.files("aosp1day.verify").joinpath("templates", name).read_text(encoding="utf-8")
+    # Windows 에서 체크아웃·빌드하면 템플릿이 CRLF 일 수 있다. 줄 끝을 LF 로 맞춘 뒤 필요한 곳에서 CRLF 로 바꾼다
+    # (안 그러면 \r\r\n 이 되어 PowerShell 줄 이음표 ` 가 깨짐)
+    text = resources.files("aosp1day.verify").joinpath("templates", name).read_text(encoding="utf-8")
+    return text.replace("\r\n", "\n")
 
 
 def write_bundle(out: Path, probes: list[Probe], skipped: list[Skipped], meta: dict,

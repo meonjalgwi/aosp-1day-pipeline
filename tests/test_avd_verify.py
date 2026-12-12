@@ -1,6 +1,7 @@
 """M8 verify-avd: AIDL 해석, Parcel 앞부분 계산, 서비스 이름, 판정, 묶음 생성 (가짜 코드만, L5)."""
 
 import json
+import os
 import textwrap
 from pathlib import Path
 
@@ -225,3 +226,34 @@ def test_judge_ignores_rect_from_other_processes():
              (APP, "I", "M8PROBE", "ALL|DONE")]
     verdicts, _ = judge({"probes": [PLAN["probes"][0]]}, _log(*rows))
     assert verdicts[0].verdict == "hold"
+
+
+def test_bundle_normalizes_crlf_templates(tmp_path: Path, monkeypatch):
+    """Windows 체크아웃(CRLF) 템플릿이어도 run.ps1 에 \\r\\r\\n 이 생기면 안 된다 (줄 이음표 ` 가 깨짐)."""
+    from aosp1day.verify import bundle
+    real = bundle.resources.files
+
+    class _CRLF:
+        def __init__(self, p):
+            self.p = p
+
+        def joinpath(self, *a):
+            return _CRLF(self.p.joinpath(*a))
+
+        def read_text(self, encoding="utf-8"):
+            return self.p.read_text(encoding=encoding).replace("\n", "\r\n")
+
+    monkeypatch.setattr(bundle.resources, "files", lambda pkg: _CRLF(real(pkg)))
+    out = write_bundle(tmp_path / "b", [], [], {})
+    raw = (out / "run.ps1").read_bytes()
+    assert b"\r\r\n" not in raw and b"`\r\n" in raw
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX 셸로 확인")
+def test_run_logged_does_not_wait_for_inherited_handles(tmp_path: Path):
+    """자식이 띄운 백그라운드 프로세스(adb 서버처럼)가 출력 핸들을 물려받아도 본 프로세스가 끝나면 돌아온다."""
+    import time
+    from aosp1day.verify.runner import _run_logged
+    t0 = time.time()
+    rc = _run_logged(["sh", "-c", "echo hi; (sleep 20 &); exit 3"], tmp_path, 15)
+    assert rc == 3 and time.time() - t0 < 10
