@@ -101,6 +101,14 @@ aosp1day web                  # http://127.0.0.1:8600 (다른 포트는 --port, 
   주소에 상태가 남음 (`#/candidates?cve=CVE-2024-0037&row=0`). 언어 버튼(EN/KO)은 UI 문구만 바꾸고 파일 원문은 그대로, 선택은 localStorage.
   글꼴: 영문·숫자 Poppins, 코드 IBM Plex Mono (Google Fonts, 오프라인이면 시스템 글꼴), 한글 Pretendard (`dashboard/static` 재사용).
 - 반응형: 1440×900 기준, 1280×800 에서 글자·여백 줄임, 1100 미만은 사이드바 아이콘만.
+- **정적 판 · GitHub Pages**: <https://meonjalgwi.github.io/aosp-1day-pipeline/> (main 에 머지될 때마다 자동 배포).
+  [`scripts/build_static_web.py`](../../scripts/build_static_web.py) 가 API 응답을 `data/*.json` 으로 미리 뽑아 서버 없이 열리는 폴더(`_site/`)를 만든다.
+  [`.github/workflows/pages.yml`](../../.github/workflows/pages.yml): `mask_l5.py --check` → `tests/test_web_api.py` → 빌드 → 배포. 마스킹 확인이 실패하면 배포하지 않는다.
+  처음 한 번: 레포 Settings → Pages → Source 를 "GitHub Actions" 로. 커밋된 데이터만 쓰므로 로컬 `output/` 결과는 들어가지 않는다.
+
+  ```bash
+  python scripts/build_static_web.py && python -m http.server -d _site 8700   # 로컬에서 정적 판 확인
+  ```
 - 테스트: `tests/test_web_api.py` — 모든 CVE × 4페이지 + 보고서 응답, 정적 파일 경로 막기, 그리고
   **모든 API 응답과 내려받기 파일에 비공개 후보의 file:줄·snippet·note·원본 id 가 없는지** (Streamlit `check_no_private_leak` 과 같은 기준).
   저장소 데이터는 이미 마스킹(#79)돼 있어 비교할 원본 값이 없으므로, **원본으로 실제 값 비교**는

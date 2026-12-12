@@ -248,3 +248,25 @@ def test_no_leak_with_original_unmasked_data(tmp_path: Path, monkeypatch: pytest
     leaked = sum(1 for s in secret if s in shown or json.dumps(s, ensure_ascii=False)[1:-1] in shown)
     if leaked:   # 값 자체는 출력하지 않음 (L5)
         pytest.fail(f"원본 비공개 값 {leaked}개 / {len(secret)}개가 응답에 나옴", pytrace=False)
+
+
+# ----------------------------------------------------------------- 정적 판 (GitHub Pages)
+
+
+def test_static_build_matches_api(tmp_path: Path) -> None:
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_static_web", ROOT / "scripts" / "build_static_web.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    out = tmp_path / "site"
+    mod.build(out)
+    html = (out / "index.html").read_text(encoding="utf-8")
+    assert "window.AOSP1DAY_STATIC = true" in html and "/static/" not in html
+    assert 'url("/static/' not in (out / "app.css").read_text(encoding="utf-8")
+    assert json.loads((out / "data" / "meta.json").read_text(encoding="utf-8")) == api.meta()
+    for cve in _cves():
+        for page in PAGES:
+            saved = json.loads((out / "data" / "cve" / cve / f"{page}.json").read_text(encoding="utf-8"))
+            assert saved == json.loads(server.route(f"/api/cve/{cve}/{page}", {})[2]), (cve, page)
+    assert (out / ".nojekyll").is_file()
+    assert not list(out.rglob("labels.json"))      # 원본 파일은 복사하지 않음 (API 응답만)

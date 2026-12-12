@@ -199,9 +199,20 @@ const codeText = (code, ko) => (S.lang === "en" && CODE_EN[code]) || ko || "";
 const procText = (s) => { if (S.lang !== "en" || !s) return s; let out = s; for (const [k, v] of PROC_EN) out = out.split(k).join(v); return out; };
 
 /* ------------------------------------------------------------------ data */
+/* 정적 판 (scripts/build_static_web.py, GitHub Pages): /api/* 대신 미리 뽑아 둔 data/*.json 을 읽는다 */
+const STATIC = !!window.AOSP1DAY_STATIC;
+function apiPath(u) {
+  if (!STATIC) return u;
+  let m;
+  if (u === "/api/meta") return "data/meta.json";
+  if ((m = u.match(/^\/api\/cve\/(CVE-[\d-]+)\/(\w+)$/))) return `data/cve/${m[1]}/${m[2]}.json`;
+  if ((m = u.match(/^\/api\/report\?cve=([\w-]+)$/))) return `data/report/${decodeURIComponent(m[1])}.json`;
+  if ((m = u.match(/^\/api\/report\/file\/([\w.\-]+)(?:\?cve=([\w-]+))?$/))) return m[2] ? `data/files/${m[2]}/${m[1]}` : `data/files/${m[1]}`;
+  return u;
+}
 let CACHE = {};
 async function get(url) {
-  if (!CACHE[url]) CACHE[url] = fetch(url).then((r) => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); });
+  if (!CACHE[url]) CACHE[url] = fetch(apiPath(url)).then((r) => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); });
   return CACHE[url];
 }
 
@@ -634,7 +645,7 @@ async function pageReport() {
     else if (pub.status !== "ok") panel = empty("report", "#a3999f", t("reportPending"), "");
     else panel = `<p class="caption">${esc(t("publicCap", pub.cve_count || "–", pub.md_name))}</p><div class="card inner fill scroll md">${md(pub.markdown)}</div>`;
   } else {
-    const btn = (name, q) => `<a class="btn-dl" href="/api/report/file/${encodeURIComponent(name)}${q}" download>${icon("download", 16)}${esc(name)}</a>`;
+    const btn = (name, q) => `<a class="btn-dl" href="${esc(apiPath(`/api/report/file/${encodeURIComponent(name)}${q}`))}" download>${icon("download", 16)}${esc(name)}</a>`;
     panel = `<div class="card"><h3>${esc(t("publicReport"))}</h3>
         ${pub.status === "ok" ? `<p class="sub">${esc(t("publicCap", pub.cve_count || "–", pub.md_name))}</p><div class="row" style="gap:10px">${pub.files.map((f) => btn(f, "")).join("")}</div>`
           : `<p class="caption">${esc(pub.status === "not_public" ? t("notPublic") : t("reportPending"))}</p>`}</div>
