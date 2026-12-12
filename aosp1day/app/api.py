@@ -120,7 +120,10 @@ def _merged(job: jobs.Job) -> tuple[dict | None, list[dict]]:
         r = ranked.get(c["id"], {})
         rows.append(dict(c, rank=r.get("rank"), score=r.get("score"), rule_score=r.get("rule_score"),
                          llm_score=r.get("llm_score"), llm=r.get("llm"), provenance=r.get("provenance")))
-    rows.sort(key=lambda x: (x["rank"] is None, x["rank"] or 0, x["id"]))
+    # 에뮬레이터에서 확인된 후보를 맨 위로, 판단 보류를 그다음으로 (그 안에서는 우선순위 순)
+    avd_order = {"confirmed": 0, "hold": 1}
+    rows.sort(key=lambda x: (avd_order.get(((x.get("filters") or {}).get("avd") or {}).get("verdict"), 2),
+                             x["rank"] is None, x["rank"] or 0, x["id"]))
     return cand_doc, rows
 
 

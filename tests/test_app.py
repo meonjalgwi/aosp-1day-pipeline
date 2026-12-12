@@ -209,3 +209,14 @@ def test_broken_job_file_is_skipped(app, tmp_path):
     status, st, _ = call("GET", "/api/app/state")
     assert status == 200 and all(h["id"] != d.name for h in st["history"])
     assert call("GET", f"/api/app/job/{d.name}")[0] == 404
+
+
+def test_emulator_confirmed_rows_come_first(app):
+    job = jobs.Job(id="20261213-050000-abcdef", root="/x", cves=[], reach=False, llm=False, created=0.0)
+    job.out.mkdir(parents=True)
+    cands = [{"id": "a", "cve_id": "C"}, {"id": "b", "cve_id": "C", "filters": {"avd": {"verdict": "hold"}}},
+             {"id": "c", "cve_id": "C", "filters": {"avd": {"verdict": "confirmed"}}}]
+    (job.out / "candidates.json").write_text(json.dumps({"candidates": cands}))
+    (job.out / "ranked_candidates.json").write_text(json.dumps({"candidates": [{"id": "a", "rank": 1}, {"id": "b", "rank": 2}, {"id": "c", "rank": 3}]}))
+    _, rows = app_api._merged(job)
+    assert [r["id"] for r in rows] == ["c", "b", "a"]
