@@ -1,7 +1,7 @@
 {
   "schema_version": "0.2",
-  "status": "draft",
-  "status_note": "나연 초안. 1주차 계획 '2. 공동 작업'대로 셋이 diff 를 같이 보고 합의한 뒤 status 를 agreed 로 바꾼다.",
+  "status": "agreed",
+  "status_note": "기준선 2건의 패치 diff, 수동 정답 서술, 탐지 위치와 기대 판정을 팀 검토로 확정했다. 이후 정답 변경은 별도 리뷰를 거친다.",
   "description": "기준선 2건 수동 정답. 팀 공통 JSON 형식(patch / vuln_pattern / rule)에 합의용 항목(manual)을 더했다. 추출기(patterns/<CVE>.json)와 차분 검증기의 테스트 기준. 줄 번호는 Gitiles 원본 기준 (before = parent, after = 패치 커밋).",
   "drafted_by": "김나연 (zv9uvr)",
   "drafted_at": "2026-11-28",
