@@ -102,6 +102,13 @@ def build_parser() -> argparse.ArgumentParser:
     rc.add_argument("--max-depth", type=int, default=8)
     rc.add_argument("--time-budget", type=float, default=40.0, help="후보 1건당 탐색 시간 상한(초)")
 
+    # 논리 필터 (M3 뒤): 근거 있는 경우만 제외 (중복·진입점 없음·모든 경로 보호·낡은 규칙·시스템 전용 진입점)
+    lf = sub.add_parser("filter-candidates", help="M3 결과에 논리 필터 적용 (filters.logic 기록, --drop 이면 제외)")
+    lf.add_argument("--candidates", required=True, help="reach 를 거친 후보 파일")
+    lf.add_argument("--aosp-root", required=True, help="frameworks/base 루트 (core/res/AndroidManifest.xml 포함 권장)")
+    lf.add_argument("--out", required=True)
+    lf.add_argument("--drop", action="store_true", help="제외 사유가 있는 후보를 결과에서 뺌 (기본은 표시만)")
+
     # M7 후보 우선순위 (규칙 점수 + LLM 질문 분해)
     rk = sub.add_parser("rank-candidates", help="M7 후보 우선순위: 도달성 점수 + LLM(claude CLI) 질문 분해 -> ranked_candidates.json")
     rk.add_argument("--candidates", help="후보 파일 (기본: <output-root>/candidates.json)")
@@ -246,6 +253,22 @@ def main(argv: list[str] | None = None) -> int:
             f"after_other={result.after.other_hits}"
         )
         return 0 if result.status in {"PASS", "WARN"} else 1
+
+    if args.command == "filter-candidates":
+        import json as _json
+        from pathlib import Path
+        from .filter import apply as _apply_filter
+        doc = _json.loads(Path(args.candidates).read_text(encoding="utf-8"))
+        cands = doc["candidates"] if isinstance(doc, dict) else doc
+        kept, stats = _apply_filter(cands, Path(args.aosp_root), drop=args.drop)
+        if isinstance(doc, dict):
+            doc["candidates"] = kept
+            doc.setdefault("meta", {})["logic_filter"] = dict(stats, drop=args.drop)
+        else:
+            doc = kept
+        Path(args.out).write_text(_json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"[filter] {stats} -> {args.out}")
+        return 0
 
     if args.command == "reach":
         import json as _json
