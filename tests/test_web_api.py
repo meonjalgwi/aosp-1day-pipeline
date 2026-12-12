@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,8 @@ from aosp1day.dashboard import data
 from aosp1day.web import api, server
 
 ROOT = Path(__file__).resolve().parents[1]
+# L5 원본(마스킹 전) 결과: 팀 비공개 보관소에서 받아 로컬에만 둔다 (docs/limitations.md L5, run-guide 5절). 커밋 안 됨.
+PRIVATE_DIR = Path(os.environ.get("AOSP1DAY_L5_PRIVATE_DIR", ROOT / "output" / "private"))
 PAGES = ("overview", "patterns", "rules", "candidates")
 
 
@@ -157,3 +160,91 @@ def test_report_file_only_serves_public_or_selected_cve_files() -> None:
             assert _get(f"/api/report/file/{name}")[0] == 200
     assert _get("/api/report/file/labels.json")[0] == 404
     assert _get("/api/report/file/candidates.json", {"cve": "CVE-2024-0037"})[0] == 404
+
+
+# ----------------------------------------------------------------- L5 원본으로 실제 값 비교 (로컬 전용)
+
+
+def _refs(c: dict) -> list[dict]:
+    """후보 하나의 위치 정보 묶음. 대시보드 형식(location·matched.sink)과 스캐너 평면 형식(file·line·snippet) 둘 다."""
+    refs = [c.get("location") or {}, (c.get("matched") or {}).get("sink") or {}]
+    if c.get("file"):
+        refs.append({"file": c["file"], "start_line": c.get("line"), "snippet": c.get("snippet"), "method": c.get("method")})
+    return [r for r in refs if isinstance(r, dict)]
+
+
+def _original_secrets(private: Path) -> set[str]:
+    """원본 labels.json + 원본 후보 파일(<dir>/candidates.json, <dir>/<CVE>/candidates.json)에서 비공개 후보 값."""
+    labels_doc = json.loads((private / "labels.json").read_text(encoding="utf-8"))
+    files = [private / "candidates.json", *sorted(private.glob("CVE-*/candidates.json"))]
+    public_files: set[str] = set()
+    privates: list[dict] = []
+    for f in files:
+        if not f.is_file():
+            continue
+        for c in json.loads(f.read_text(encoding="utf-8")).get("candidates", []):
+            if data.is_private(c, labels_doc):
+                privates.append(c)
+            else:
+                public_files |= {r["file"] for r in _refs(c) if r.get("file")}
+    secret: set[str] = set()
+    for c in privates:
+        if c.get("id") and ":masked-" not in c["id"]:
+            secret.add(c["id"])
+        for r in _refs(c):
+            if r.get("file") and r.get("start_line"):
+                secret.add(f"{r['file']}:{r['start_line']}")
+            if r.get("snippet") and r["snippet"] != data.L5_MASK:
+                secret.add(r["snippet"])
+        note = data.label_entry(c, labels_doc).get("note")
+        if note and note != data.L5_MASK:
+            secret.add(note)
+    return secret
+
+
+def _overlay_root(tmp: Path, private: Path) -> Path:
+    """저장소를 그대로 가리키되, examples/output 의 labels.json·<CVE>/candidates.json 만 원본으로 바꾼 임시 루트."""
+    root = tmp / "repo"
+    root.mkdir()
+    for p in ROOT.iterdir():
+        if p.name not in ("examples", "output", ".git"):
+            (root / p.name).symlink_to(p)
+    out = root / "examples" / "output"
+    out.mkdir(parents=True)
+    for p in (ROOT / "examples" / "output").iterdir():
+        if p.name.startswith("CVE-") and p.is_dir():
+            (out / p.name).mkdir()
+            for q in p.iterdir():
+                (out / p.name / q.name).symlink_to(q)
+            orig = private / p.name / "candidates.json"
+            if orig.is_file():
+                (out / p.name / "candidates.json").unlink(missing_ok=True)
+                (out / p.name / "candidates.json").symlink_to(orig)
+        elif p.name != "labels.json":
+            (out / p.name).symlink_to(p)
+    (out / "labels.json").symlink_to(private / "labels.json")
+    return root
+
+
+@pytest.mark.skipif(not (PRIVATE_DIR / "labels.json").is_file(),
+                    reason="L5 원본 없음 (output/private/labels.json). 원본을 가진 로컬에서만 실행")
+def test_no_leak_with_original_unmasked_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """원본(마스킹 전) 데이터를 넣고 화면 API 를 돌려도 비공개 후보의 원래 위치·코드·note·id 가 응답에 없어야 한다.
+
+    저장소 데이터는 이미 마스킹돼 있어 비교할 원본 값이 없으므로(#79), 실제 값 비교는 이 테스트로 한다.
+    """
+    secret = _original_secrets(PRIVATE_DIR)
+    assert secret, "원본에서 비공개 후보 값을 찾지 못함 (labels.json·candidates.json 위치 확인)"
+    monkeypatch.setattr(data, "REPO_ROOT", _overlay_root(tmp_path, PRIVATE_DIR))
+    monkeypatch.delenv(data.LOCAL_OUTPUT_ENV, raising=False)
+    bodies = [json.dumps(api.meta(), ensure_ascii=False)]
+    for cve in _cves():
+        for page in PAGES:
+            bodies.append(server.route(f"/api/cve/{cve}/{page}", {})[2].decode("utf-8"))
+        bodies.append(json.dumps(api.report(cve), ensure_ascii=False))
+    shown = "\n".join(bodies)
+    rows = [r for cve in _cves() for r in api.candidates(cve)["rows"]]
+    assert any(r["private"] for r in rows)   # 원본 라벨로도 비공개 행이 있어야 의미 있음
+    leaked = sum(1 for s in secret if s in shown or json.dumps(s, ensure_ascii=False)[1:-1] in shown)
+    if leaked:   # 값 자체는 출력하지 않음 (L5)
+        pytest.fail(f"원본 비공개 값 {leaked}개 / {len(secret)}개가 응답에 나옴", pytrace=False)

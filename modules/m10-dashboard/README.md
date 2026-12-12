@@ -103,6 +103,13 @@ aosp1day web                  # http://127.0.0.1:8600 (다른 포트는 --port, 
 - 반응형: 1440×900 기준, 1280×800 에서 글자·여백 줄임, 1100 미만은 사이드바 아이콘만.
 - 테스트: `tests/test_web_api.py` — 모든 CVE × 4페이지 + 보고서 응답, 정적 파일 경로 막기, 그리고
   **모든 API 응답과 내려받기 파일에 비공개 후보의 file:줄·snippet·note·원본 id 가 없는지** (Streamlit `check_no_private_leak` 과 같은 기준).
+  저장소 데이터는 이미 마스킹(#79)돼 있어 비교할 원본 값이 없으므로, **원본으로 실제 값 비교**는
+  `test_no_leak_with_original_unmasked_data` 가 한다. 원본(`output/private/labels.json`, `output/private/<CVE>/candidates.json`)이
+  있는 로컬에서만 돌고, 없으면 건너뜀. 다른 위치면 `AOSP1DAY_L5_PRIVATE_DIR=<폴더>`.
+
+  ```bash
+  python -m pytest -q tests/test_web_api.py -rs     # 원본이 있으면 1 skipped 가 아니라 전부 passed 여야 함
+  ```
 
 ## 공개 기준 (L5 마스킹)
 
