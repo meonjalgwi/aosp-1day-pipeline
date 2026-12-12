@@ -146,7 +146,9 @@ if (-not $okVar) { throw "no stable emulator setting (see out\emu*-out.txt)" }
 
 # ---------- 7. install, run, collect ----------
 cmd /c "adb logcat -G 16M >nul 2>&1"
-$r = adb install -r "$B\m8probe.apk" 2>&1 | Out-String; Write-Host $r.Trim()
+# 빌드마다 서명 키가 새로 만들어지므로 예전 시험 앱을 먼저 지운다 (INSTALL_FAILED_UPDATE_INCOMPATIBLE 방지)
+cmd /c "adb uninstall $Pkg >nul 2>&1"
+$r = cmd /c "adb install -r `"$B\m8probe.apk`" 2>&1" | Out-String; Write-Host $r.Trim()
 if ($r -notmatch "Success") { throw "install failed" }
 cmd /c "adb shell dumpsys package $Pkg > `"$Out\package.txt`" 2>&1"
 Step "run probes"
