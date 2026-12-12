@@ -21,5 +21,5 @@ a = Analysis([str(ROOT / "packaging" / "app_entry.py")], pathex=[str(ROOT)], bin
              hiddenimports=hiddenimports, excludes=["streamlit", "pytest", "matplotlib", "numpy", "pandas"],
              noarchive=False)
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name="AOSP1DAY-Scanner", console=True, upx=False,
+exe = EXE(pyz, a.scripts, a.binaries, a.datas, [("X utf8_mode=1", None, "OPTION")], name="AOSP1DAY-Scanner", console=True, upx=False,
           icon=None)

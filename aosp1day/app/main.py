@@ -55,7 +55,18 @@ def selftest(tree: str) -> int:
     return 0 if job.state == "done" and rows else 1
 
 
+def _utf8_stdio() -> None:
+    """exe 는 PYTHONUTF8 을 따르지 않아 콘솔 기본 인코딩(cp1252·cp949)으로 쓰다가 '→'·'—' 등에서 멈출 수 있다.
+    표준 출력을 UTF-8 로 고정한다 (앱이 하위 프로세스 출력을 UTF-8 로 읽음). 콘솔 화면은 Python 이 유니코드로 직접 쓴다."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")   # type: ignore[union-attr]
+        except (AttributeError, ValueError):
+            pass
+
+
 def main() -> int:
+    _utf8_stdio()
     if len(sys.argv) == 3 and sys.argv[1] == "app-selftest":
         return selftest(sys.argv[2])
     if len(sys.argv) > 1:
