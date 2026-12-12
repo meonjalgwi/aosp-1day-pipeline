@@ -33,7 +33,7 @@ _SYSTEM_UID = (r"(?:(?:android\.os\.)?Process\.(?:SYSTEM|ROOT|PHONE|BLUETOOTH|NF
                r"SYSTEM_UID|ROOT_UID|mSystemUid|sSystemUid)")
 _CALLING_UID = r"(?:(?:Binder|IPCThreadState|mInjector)\.)?getCallingUid\(\)"
 _EXIT = r"(?:throw\s+new\s+\w*(?:Security|IllegalState|IllegalArgument|Unsupported)\w*Exception|return\b)"
-_SYSTEM_NAME = re.compile(r"\b(?:enforce|assert|check)\w*(?:CallerIs|CallingIs|Is)?System\w*\s*\(|"
+_SYSTEM_NAME = re.compile(r"\b(?:enforce|assert|check)\w*?System(?:Or\w+|Uid|Caller|Server|Process|Only)?\s*\(|"
                           r"\benforceSystemOrRoot\w*\s*\(|\benforce(?:Calling)?(?:Shell|Root)\w*\s*\(")
 _PERM_CALL = re.compile(r"\b(enforce\w*Permission\w*|check\w*Permission\w*)\s*\(\s*([^;]*?)\)\s*;?", re.S)
 _PERM_NAME = re.compile(r"(?:android\.)?Manifest\.permission\.(\w+)|\"android\.permission\.(\w+)\"|\bpermission\.(\w+)\b")
@@ -57,8 +57,10 @@ def load_protection(root: Path) -> dict[str, str]:
 def _privileged(level: str) -> bool:
     parts = set(level.split("|"))
     # appop·development·instant 처럼 일반 앱이 받을 수 있는 경로가 붙으면 제외
-    return bool(parts & {"signature", "signatureOrSystem", "privileged", "internal", "role", "knownSigner"}) and not (
-        parts & {"normal", "dangerous", "appop", "development", "runtime", "instant", "pre23"})
+    # role(기본 전화·SMS 앱 등)·knownSigner(지정 인증서로 서명한 외부 앱)는 일반 앱도 받을 수 있어 보수적으로 제외
+    return bool(parts & {"signature", "signatureOrSystem", "privileged", "internal"}) and not (
+        parts & {"normal", "dangerous", "appop", "development", "runtime", "instant", "pre23",
+                 "role", "knownSigner"})
 
 
 class RouteChecker:

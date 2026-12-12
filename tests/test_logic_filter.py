@@ -107,3 +107,17 @@ def test_extended_scope_is_opt_in() -> None:
     ext = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                          env={**os.environ, "AOSP1DAY_SCOPE": "extended"}).stdout.strip()
     assert base == "False" and ext == "True"
+
+
+def test_role_and_known_signer_are_not_privileged():
+    from aosp1day.filter import _privileged
+    assert _privileged("signature|privileged")
+    assert not _privileged("signature|role")
+    assert not _privileged("signature|knownSigner")
+
+
+def test_system_name_ignores_branch_specific_checks():
+    from aosp1day.filter import _SYSTEM_NAME
+    assert _SYSTEM_NAME.search("enforceCallerIsSystem(")
+    assert _SYSTEM_NAME.search("enforceSystemOrRoot(")
+    assert not _SYSTEM_NAME.search("checkCanCloseSystemDialogs(")
