@@ -109,6 +109,24 @@ def build_parser() -> argparse.ArgumentParser:
     lf.add_argument("--out", required=True)
     lf.add_argument("--drop", action="store_true", help="제외 사유가 있는 후보를 결과에서 뺌 (기본은 표시만)")
 
+    # M8 자동 동적 확인 (AVD): 계획·시험 앱 묶음 생성 / logcat 판정
+    va = sub.add_parser("verify-avd", help="M8 AVD 동적 확인: plan(후보 -> 시험 앱·PC 실행 묶음) / judge(logcat -> 판정)")
+    vsub = va.add_subparsers(dest="avd_cmd", required=True)
+    vp = vsub.add_parser("plan", help="타입 없는 Parcelable 읽기 후보 -> probes.json + 시험 앱 + run.bat (저장소 밖 폴더에)")
+    vp.add_argument("--candidates", required=True)
+    vp.add_argument("--aosp-root", required=True)
+    vp.add_argument("--out", required=True, help="묶음 폴더 (후보 위치가 들어가므로 저장소 밖, L5)")
+    vp.add_argument("--only", action="append", default=[], help="이 후보 id 만 (여러 번 가능)")
+    vp.add_argument("--service", action="append", default=[], help="서비스 이름 지정: IFoo=name (여러 번 가능)")
+    vp.add_argument("--api", default="37", help="에뮬레이터 Android API (기본 37 = Android 17)")
+    vp.add_argument("--image-kind", default="aosp_atd", help="시스템 이미지 종류 (기본 aosp_atd: 화면 부담 적음)")
+    vj = vsub.add_parser("judge", help="PC 에서 가져온 logcat -> 판정 (미리 정한 기준, docs/avd-verify.md)")
+    vj.add_argument("--plan", required=True, help="plan 이 만든 probes.json")
+    vj.add_argument("--logcat", required=True)
+    vj.add_argument("--out", required=True, help="판정 결과 JSON")
+    vj.add_argument("--candidates", help="있으면 filters.avd 를 기록한 후보 파일을 --candidates-out 에 씀")
+    vj.add_argument("--candidates-out")
+
     # M7 후보 우선순위 (규칙 점수 + LLM 질문 분해)
     rk = sub.add_parser("rank-candidates", help="M7 후보 우선순위: 도달성 점수 + LLM(claude CLI) 질문 분해 -> ranked_candidates.json")
     rk.add_argument("--candidates", help="후보 파일 (기본: <output-root>/candidates.json)")
@@ -253,6 +271,42 @@ def main(argv: list[str] | None = None) -> int:
             f"after_other={result.after.other_hits}"
         )
         return 0 if result.status in {"PASS", "WARN"} else 1
+
+    if args.command == "verify-avd":
+        import json as _json
+        from pathlib import Path
+        if args.avd_cmd == "plan":
+            from .verify.bundle import write_bundle
+            from .verify.plan import build_plan
+            doc = _json.loads(Path(args.candidates).read_text(encoding="utf-8"))
+            cands = doc["candidates"] if isinstance(doc, dict) else doc
+            if args.only:
+                cands = [c for c in cands if c.get("id") in set(args.only)]
+            overrides = dict(x.split("=", 1) for x in args.service)
+            probes, skipped = build_plan(cands, Path(args.aosp_root), overrides)
+            out = write_bundle(Path(args.out), probes, skipped,
+                               {"candidates": str(args.candidates), "aosp_root": str(args.aosp_root)},
+                               api=args.api, image_kind=args.image_kind)
+            print(f"[verify-avd] probes {len(probes)}, skipped {len(skipped)} -> {out} (run.bat 을 PC 에서 실행)")
+            for p in probes:
+                if p.warnings:
+                    print(f"  {p.id} 경고: " + " / ".join(p.warnings))
+            return 0
+        from .verify.judge import judge as _judge, merge_into_candidates, read_logcat
+        plan = _json.loads(Path(args.plan).read_text(encoding="utf-8"))
+        verdicts, meta = _judge(plan, read_logcat(Path(args.logcat)))
+        Path(args.out).write_text(_json.dumps({"meta": meta, "verdicts": [v.to_dict() for v in verdicts]},
+                                              ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        from collections import Counter
+        print(f"[verify-avd] {dict(Counter(v.verdict for v in verdicts))} -> {args.out}")
+        if args.candidates:
+            doc = _json.loads(Path(args.candidates).read_text(encoding="utf-8"))
+            cands = doc["candidates"] if isinstance(doc, dict) else doc
+            n = merge_into_candidates(cands, verdicts)
+            dst = Path(args.candidates_out or args.candidates)
+            dst.write_text(_json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            print(f"[verify-avd] filters.avd {n}건 기록 -> {dst}")
+        return 0
 
     if args.command == "filter-candidates":
         import json as _json
