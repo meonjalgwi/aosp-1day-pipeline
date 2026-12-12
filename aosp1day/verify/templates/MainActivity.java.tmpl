@@ -1,0 +1,219 @@
+package kr.meonjalgwi.m8probe;
+
+import android.app.Activity;
+import android.graphics.Rect;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.Parcelable;
+import android.util.Log;
+import android.widget.TextView;
+
+import java.lang.reflect.Method;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+
+/**
+ * aosp1day verify-avd 가 생성한 M8 시험 앱. 권한을 하나도 요청하지 않는 일반 앱이다.
+ * 해 없는 이물 객체(android.graphics.Rect)만 보낸다. 로그는 ASCII, 태그 M8PROBE (judge 가 읽음).
+ *
+ * 조건 (docs/avd-verify.md)
+ *   Z: 잘못된 인터페이스 토큰 -> 후보 경로 전에 거부 (트랜잭션 코드·서비스 확인용)
+ *   N: 후보 자리에 null -> 역직렬화 통과, Rect 흔적 없음
+ *   B: 후보 자리에 Rect -> 타입 검사가 없으면 system_server 가 Rect 를 만든 뒤 실패(ClassCastException 등)
+ *   A: B 와 같은 바이트를 앱 안에서 타입 지정 읽기로 -> 고친 코드라면 만들기 전에 거부
+ */
+public class MainActivity extends Activity {
+    private static final String TAG = "M8PROBE";
+
+    // id, service, descriptor, code, oneway(1/0), args_before, prefix, target_b, target_n, expected_fqcn
+    // (토큰은 ' ' 로 구분)
+    static final String[][] PROBES = {
+/*PROBES*/
+    };
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        TextView tv = new TextView(this);
+        tv.setText("M8 probe: " + PROBES.length + " probes. Results in logcat (tag M8PROBE).");
+        setContentView(tv);
+        if (getIntent() != null && getIntent().getBooleanExtra("auto", false)) {
+            new Thread(this::runAll).start();
+        }
+    }
+
+    private static String oneLine(String s) {
+        if (s == null) return "";
+        return s.replace('\n', ' ').replace('\r', ' ').replace('|', '/');
+    }
+
+    private void log(String s) {
+        Log.i(TAG, s);
+    }
+
+    private void runAll() {
+        log("DEVICE|" + Build.VERSION.RELEASE + "|" + Build.VERSION.SDK_INT + "|" + Build.VERSION.SECURITY_PATCH
+                + "|" + Build.TYPE + "|" + Build.FINGERPRINT + "|uid=" + android.os.Process.myUid());
+        for (String[] p : PROBES) {
+            try {
+                runProbe(p);
+            } catch (Throwable t) {
+                log(p[0] + "|ALL|RESULT|PROBE_ERROR " + t.getClass().getName() + ": " + oneLine(t.getMessage()));
+            }
+        }
+        log("ALL|DONE");
+    }
+
+    private IBinder service(String name) {
+        try {
+            Class<?> sm = Class.forName("android.os.ServiceManager");
+            Method m = sm.getMethod("getService", String.class);
+            return (IBinder) m.invoke(null, name);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void runProbe(String[] p) throws Exception {
+        String id = p[0];
+        IBinder b = p[1].isEmpty() ? null : service(p[1]);
+        if (b == null) {
+            log(id + "|ALL|RESULT|NO_SERVICE " + p[1]);
+            return;
+        }
+        int code = Integer.parseInt(p[3]);
+        boolean oneway = "1".equals(p[4]);
+
+        Parcel z = Parcel.obtain();
+        z.writeInterfaceToken("kr.meonjalgwi.WrongInterface");
+        z.writeInt(0);
+        cond(id, "Z", b, code, oneway, z);
+
+        cond(id, "N", b, code, oneway, build(p, p[8]));
+        cond(id, "B", b, code, oneway, build(p, p[7]));
+
+        // A: 앱 안에서 타입 지정 읽기 (대조군)
+        String expected = p[9];
+        log(id + "|A|START");
+        if (expected.isEmpty()) {
+            log(id + "|A|RESULT|NA field type is generic");
+        } else {
+            Parcel a = Parcel.obtain();
+            String res;
+            try {
+                write(a, p[7]);
+                a.setDataPosition(0);
+                Class<?> cls = Class.forName(expected);
+                Object o = readTyped(a, p[7], cls);
+                res = "NO_EXCEPTION " + (o == null ? "null" : o.getClass().getName());
+            } catch (Throwable t) {
+                res = t.getClass().getName() + ": " + oneLine(t.getMessage());
+            } finally {
+                a.recycle();
+            }
+            log(id + "|A|RESULT|" + res);
+        }
+        log(id + "|A|END");
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private Object readTyped(Parcel a, String op, Class cls) {
+        ClassLoader cl = getClassLoader();
+        switch (op) {
+            case "pararr_rect": return a.readParcelableArray(cl, cls);
+            case "parlist_rect": return a.readParcelableList(new ArrayList(), cl, cls);
+            default: return a.readParcelable(cl, cls);
+        }
+    }
+
+    private Parcel build(String[] p, String target) {
+        Parcel d = Parcel.obtain();
+        d.writeInterfaceToken(p[2]);
+        ops(d, p[5]);
+        d.writeInt(1);          // typed object non-null
+        ops(d, p[6]);
+        write(d, target);
+        return d;
+    }
+
+    private void ops(Parcel d, String s) {
+        if (s == null || s.isEmpty()) return;
+        Deque<Boolean> active = new ArrayDeque<>();
+        for (String op : s.trim().split(" ")) {
+            if (op.startsWith("if:") || op.startsWith("ifnot:")) {
+                boolean v = flag(op.substring(op.indexOf(':') + 1));
+                if (op.startsWith("ifnot:")) v = !v;
+                boolean parent = active.isEmpty() || active.peek();
+                active.push(parent && v);
+                continue;
+            }
+            if (op.equals("endif")) {
+                if (!active.isEmpty()) active.pop();
+                continue;
+            }
+            if (!active.isEmpty() && !active.peek()) continue;
+            write(d, op);
+        }
+    }
+
+    private boolean flag(String spec) {
+        try {
+            String[] cm = spec.split("#");
+            Method m = Class.forName(cm[0]).getMethod(cm[1]);
+            m.setAccessible(true);
+            boolean v = (Boolean) m.invoke(null);
+            log("FLAG|" + spec + "|" + v);
+            return v;
+        } catch (Throwable t) {
+            log("FLAG|" + spec + "|UNKNOWN " + t.getClass().getSimpleName() + " (assume true)");
+            return true;
+        }
+    }
+
+    private void write(Parcel d, String op) {
+        if (op.startsWith("i:")) { d.writeInt(Integer.parseInt(op.substring(2))); return; }
+        switch (op) {
+            case "l:0": d.writeLong(0L); return;
+            case "f:0": d.writeFloat(0f); return;
+            case "d:0": d.writeDouble(0d); return;
+            case "s": d.writeString(null); return;
+            case "b": d.writeStrongBinder(null); return;
+            case "par_rect": d.writeParcelable(new Rect(1, 2, 3, 4), 0); return;
+            case "pararr_rect": d.writeParcelableArray(new Parcelable[]{new Rect(1, 2, 3, 4)}, 0); return;
+            case "parlist_rect": {
+                List<Rect> l = new ArrayList<>();
+                l.add(new Rect(1, 2, 3, 4));
+                d.writeParcelableList(l, 0);
+                return;
+            }
+            default: throw new IllegalArgumentException("unknown op " + op);
+        }
+    }
+
+    private void cond(String id, String c, IBinder b, int code, boolean oneway, Parcel data) {
+        log(id + "|" + c + "|START");
+        Parcel reply = Parcel.obtain();
+        String res;
+        try {
+            b.transact(code, data, reply, oneway ? IBinder.FLAG_ONEWAY : 0);
+            if (oneway) {
+                res = "ONEWAY_SENT";
+            } else {
+                reply.readException();
+                res = "NO_EXCEPTION avail=" + reply.dataAvail();
+            }
+        } catch (Throwable t) {
+            res = t.getClass().getName() + ": " + oneLine(t.getMessage());
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+        log(id + "|" + c + "|RESULT|" + res);
+        try { Thread.sleep(oneway ? 1500 : 400); } catch (InterruptedException ignored) { }
+        log(id + "|" + c + "|END");
+    }
+}

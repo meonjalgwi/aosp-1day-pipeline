@@ -96,7 +96,10 @@ class Reach:
                 "restricted_paths": self.restricted_paths, "entry_restrictions": sorted(set(self.entry_restrictions))[:5],
                 "open_paths": self.open_paths, "entry_guarded_paths": self.entry_guarded_paths,
                 "guard_stopped_paths": self.guard_stopped_paths, "unresolved": self.unresolved[:10],
-                "visited": self.visited, "note": self.note}
+                "visited": self.visited, "note": self.note,
+                # 논리 필터(aosp1day/filter.py)가 경로마다 호출자 제한을 다시 보도록 전부 남긴다 (각 20개까지)
+                "open_routes": [[hop(h) for h in r] for r in open_[:20]],
+                "restricted_routes": [[hop(h) for h in r] for r in self._restricted[:20]]}
 
 
 class AidlIndex:
@@ -676,7 +679,7 @@ def annotate(candidates: list[dict], analyzer: "ReachAnalyzer", *, drop: bool = 
         c.setdefault("filters", {})
         c["filters"] = dict(c["filters"], reach={k: r[k] for k in (
             "entry_paths", "open_paths", "restricted_paths", "entry_restrictions", "entry_guarded_paths",
-            "guard_stopped_paths", "unresolved", "visited", "note")})
+            "guard_stopped_paths", "unresolved", "visited", "note", "open_routes", "restricted_routes")})
         stats[r["status"]] = stats.get(r["status"], 0) + 1
         if log:
             log(f"[reach] {c.get('cve_id', '')} {c.get('cls', '')}.{c.get('method', '')} -> {r['status']}")

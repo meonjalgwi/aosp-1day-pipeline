@@ -92,7 +92,19 @@ def _shape_fields(item: dict[str, Any]) -> dict[str, Any]:
     arg_types = item.get("arg_types")
     overloads = item.get("overloads")
     params = item.get("params")
+    receiver_type = str(item.get("receiver_type") or "")
+    api = str(item.get("name") or item.get("call") or "")
+    snippet = str(item.get("snippet") or "")
+    receiver = str(item.get("receiver") or "") or (_receiver(snippet, _leaf_name(api)) if api else "")
+    implicit = bool(api) and bool(snippet) and not receiver and re.search(
+        rf"(?<![\w$.]){re.escape(_leaf_name(api))}\s*\(", snippet) is not None
+    if not receiver_type and implicit and item.get("file"):
+        # receiver 없는 호출(암묵적 this)은 그 파일의 클래스가 receiver 다.
+        receiver_type = Path(str(item["file"])).stem
+    if receiver in ("super", "this"):
+        receiver_type = ""   # 부모·자기 클래스는 이름으로 비교할 수 없다 (위치 조건으로 다룸)
     return {
+        "receiver_type": receiver_type,
         "arg_types": [str(t) for t in arg_types] if isinstance(arg_types, list) else [],
         "overloads": [list(map(str, o)) for o in overloads] if isinstance(overloads, list) and overloads else None,
         "params": [str(t) for t in params] if isinstance(params, list) else None,
@@ -169,6 +181,36 @@ def _target(
         predicate_apis=sorted(predicate_apis),
         predicate_shared_tokens=sorted(predicate_tokens),
     )
+
+
+# 같은 실수(타입을 지정하지 않은 역직렬화)의 형제 API: 이름 -> 타입 없는 버전의 인자 수.
+# 패치가 그중 하나를 타입 지정 버전으로 바꿨으면 나머지도 같은 실수로 본다 (예: Lineage Profile 수정 커밋은
+# readParcelableArray(null) 과 readParcelable(null) 을 함께 고침).
+UNTYPED_FAMILIES = {
+    # Parcelable 객체 읽기만. readValue·readMap 등 범용 컨테이너 읽기는 더 넓은 패턴이라 넣지 않음
+    # (Android 17 에서 22건 추가, 대부분 Integer·Long 같은 기본 타입 읽기)
+    "Parcel": {"readParcelable": 1, "readParcelableArray": 1, "readParcelableList": 2, "readParcelableCreator": 1},
+    "Bundle": {"getParcelable": 1, "getParcelableArray": 1, "getParcelableArrayList": 1,
+               "getSparseParcelableArray": 1, "getSerializable": 1},
+    "Intent": {"getParcelableExtra": 1, "getParcelableArrayExtra": 1, "getParcelableArrayListExtra": 1,
+               "getSerializableExtra": 1},
+}
+# Parcel 형제는 Parcel 을 푸는 메서드 안에서만 본다 (writeToParcel 반대편, 앱이 보낸 Parcel 을 system_server 가 풀 때)
+FAMILY_CONTEXT = {"Parcel": "parcel_reader"}
+
+
+def _untyped_family(unsafe_apis: list[ApiShape]) -> list[ApiShape]:
+    have = {(a.receiver_type, a.name) for a in unsafe_apis}
+    out: list[ApiShape] = []
+    for recv, members in UNTYPED_FAMILIES.items():
+        hit = any(rt == recv and n in members and next((a.argc for a in unsafe_apis if a.name == n), None)
+                  in (members[n], None) for rt, n in have)
+        if not hit:
+            continue
+        for name, argc in members.items():
+            if (recv, name) not in have:
+                out.append(ApiShape(name, argc, receiver_type=recv, context=FAMILY_CONTEXT.get(recv, "")))
+    return out
 
 
 def build_rule(
@@ -261,6 +303,7 @@ def build_rule(
             targets.append(
                 _target(index, api, "name", argc=api.get("argc"))
             )
+        unsafe_apis += _untyped_family(unsafe_apis)
         if not targets or not unsafe_apis:
             raise ValueError("RULE_INPUT_ERROR: api_usage requires unsafe_api")
 

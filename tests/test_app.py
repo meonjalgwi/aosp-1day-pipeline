@@ -121,7 +121,8 @@ def test_scan_end_to_end(app, tree):
     assert status == 200
     done = wait(job["id"])
     assert done.state == "done", done.log[-10:]
-    assert [s.state for s in done.steps] == ["done", "done", "done"]
+    assert [(s.name, s.state) for s in done.steps] == [("scan", "done"), ("reach", "done"), ("filter", "done"),
+                                                        ("rank", "done"), ("avd", "skipped")]
     status, res, _ = call("GET", f"/api/app/scan/{job['id']}/result")
     assert status == 200 and res["summary"]["provider"] == "none"
     rows = res["rows"]
@@ -130,6 +131,8 @@ def test_scan_end_to_end(app, tree):
     assert {"CVE-2023-40105", "CVE-2023-40094", "CVE-2023-40111", "CVE-2024-0037"} <= found
     assert [r["rank"] for r in rows] == list(range(1, len(rows) + 1))
     assert all(r["reachability"] for r in rows)
+    assert res["summary"]["logic_filter"] is not None and all(r["logic_drop"] in (True, False) for r in rows)
+    assert all(r["avd"] is None for r in rows)
     status, d, _ = call("GET", f"/api/app/scan/{job['id']}/candidate/0")
     assert status == 200 and d["context"]["line"] == d["line"]
     assert d["file"] and "(비공개" not in json.dumps(d, ensure_ascii=False)               # 로컬 결과는 마스킹 안 함
@@ -177,3 +180,43 @@ def test_rank_without_git(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     rc = prioritize.revision_check({"aosp_revision": ""}, tmp_path)
     assert rc["aosp_root"] == "" and rc["match"] is False
+
+
+@pytest.mark.skipif(not HAS_TS, reason="tree-sitter 없음")
+def test_scan_with_emulator_step(app, tree):
+    """에뮬레이터 확인을 켜면 avd 단계가 돈다. Windows 가 아니면 시험 묶음만 만들고 성공으로 끝난다."""
+    status, job, _ = call("POST", "/api/app/scan", {"root": str(tree), "reach": False, "avd": True, "extended": True,
+                                                    "cves": ["CVE-2023-40109"]})
+    assert status == 200
+    done = wait(job["id"])
+    assert done.state == "done", done.log[-10:]
+    assert done.avd and done.extended
+    assert [(s.name, s.state) for s in done.steps][-1] == ("avd", "done")
+    res = call("GET", f"/api/app/scan/{job['id']}/result")[1]
+    avd = res["summary"]["avd"]
+    assert avd is not None and avd["ran"] is (os.name == "nt" and avd["targets"] > 0)
+    work = Path(avd["work"])
+    assert work.is_relative_to(runtime.app_dir()) and (work / "probes.json").is_file()
+    assert (work / "run.bat").is_file() and (work / "app/java/kr/meonjalgwi/m8probe/MainActivity.java").is_file()
+    assert call("GET", "/api/app/state")[1]["windows"] is (os.name == "nt")
+
+
+def test_broken_job_file_is_skipped(app, tmp_path):
+    """앱이 job.json 을 쓰다 꺼져 빈 파일이 남아도 상태·기록 API 는 동작해야 한다."""
+    d = jobs.scans_dir() / "20261213-040638-d1cbd2"
+    d.mkdir(parents=True)
+    (d / "job.json").write_text("")
+    status, st, _ = call("GET", "/api/app/state")
+    assert status == 200 and all(h["id"] != d.name for h in st["history"])
+    assert call("GET", f"/api/app/job/{d.name}")[0] == 404
+
+
+def test_emulator_confirmed_rows_come_first(app):
+    job = jobs.Job(id="20261213-050000-abcdef", root="/x", cves=[], reach=False, llm=False, created=0.0)
+    job.out.mkdir(parents=True)
+    cands = [{"id": "a", "cve_id": "C"}, {"id": "b", "cve_id": "C", "filters": {"avd": {"verdict": "hold"}}},
+             {"id": "c", "cve_id": "C", "filters": {"avd": {"verdict": "confirmed"}}}]
+    (job.out / "candidates.json").write_text(json.dumps({"candidates": cands}))
+    (job.out / "ranked_candidates.json").write_text(json.dumps({"candidates": [{"id": "a", "rank": 1}, {"id": "b", "rank": 2}, {"id": "c", "rank": 3}]}))
+    _, rows = app_api._merged(job)
+    assert [r["id"] for r in rows] == ["c", "b", "a"]
