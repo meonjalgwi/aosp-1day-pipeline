@@ -142,6 +142,11 @@ def build_parser() -> argparse.ArgumentParser:
     web.add_argument("--port", type=int, default=8600)
     web.add_argument("--host", default="127.0.0.1")
 
+    # 데스크톱 앱 "내 코드 검사" (웹 대시보드 + 사용자 폴더 스캔)
+    app = sub.add_parser("app", help="M10 앱: 내 frameworks/base 폴더를 검증된 규칙으로 스캔 (로컬 전용)")
+    app.add_argument("--port", type=int, default=0, help="0 이면 빈 포트")
+    app.add_argument("--no-browser", action="store_true")
+
     return parser
 
 
@@ -175,6 +180,10 @@ def main(argv: list[str] | None = None) -> int:
         from .web.server import serve
         serve(args.host, args.port)
         return 0
+
+    if args.command == "app":
+        from .app.main import run_app
+        return run_app(args.port, open_browser=not args.no_browser)
 
     if args.command == "dashboard":
         import subprocess

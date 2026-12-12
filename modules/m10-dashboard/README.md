@@ -119,6 +119,44 @@ aosp1day web                  # http://127.0.0.1:8600 (다른 포트는 --port, 
   python -m pytest -q tests/test_web_api.py -rs     # 원본이 있으면 1 skipped 가 아니라 전부 passed 여야 함
   ```
 
+## 데스크톱 앱: 내 코드 검사 (Windows exe)
+
+공개 패치에서 만든 규칙을 **사용자가 가진 frameworks/base** 에 돌려, 같은 결함이 남은 위치를 찾는다.
+웹 대시보드와 같은 화면에 "내 코드 검사" 페이지가 더해진다.
+
+- **받기**: GitHub Releases 의 `AOSP1DAY-Scanner.exe` (태그 `app-v*` 를 올리면 `.github/workflows/app-release.yml` 이 빌드·첨부).
+  PR 마다 같은 워크플로가 exe 를 만들고 점검해 Actions 아티팩트로 올린다.
+- **실행**: exe 를 열면 콘솔 창이 뜨고 브라우저에서 `http://127.0.0.1:<port>/#/scan` 이 열린다. 콘솔 창을 닫으면 종료.
+  개발 중에는 `aosp1day app` (같은 화면).
+- **순서**: 폴더 선택 → 규칙(차분 검증 PASS 인 READY CVE) 선택 → 옵션 → 검사 시작
+  1. 규칙 스캔 `scan-rules --aosp-root <폴더> --allow-revision-mismatch`
+  2. 도달성 분석 `reach` (선택, 후보당 최대 40초)
+  3. 우선순위 `rank-candidates` — 기본은 규칙 점수(도달성)만, LLM 우선순위를 켜면 `--provider claude-cli --send-to-llm`
+- **결과**: 순위·점수·도달성·LLM 판단과, 사용자 트리에서 읽은 탐지 위치 앞뒤 코드. JSON 으로 내보낼 수 있다.
+  사용자 자신의 코드라 **L5 마스킹을 하지 않는다**. 결과는 `%LOCALAPPDATA%\aosp1day\scans\` (그 외 OS: `~/.aosp1day/scans/`) 에만 쓴다. 리포의 `output/` 과 섞이지 않는다.
+- **revision**: 사용자 트리는 기준 스냅샷(android17-qpr2-release@008444ab)과 다를 수 있어 결과는 "예비"로 표시한다.
+
+### Claude Code 연동 (선택)
+
+앱에 별도 로그인은 없다. LLM 우선순위는 **그 PC 에 설치·로그인된 Claude Code**(`claude -p`) 를 쓴다.
+
+- 첫 실행 때 외부 전송 동의를 묻는다. 동의하지 않으면 규칙 점수만 쓰고, Claude Code 카드에서 언제든 바꿀 수 있다.
+- 동의 + 설치가 확인되어야 "LLM 우선순위" 스위치가 켜진다. 서버도 동의 없이 오는 LLM 요청을 거절한다.
+- 보내는 것: 후보의 파일·줄·클래스·메서드 코드, 원래 패치 요약, 도달성 결과. 사용자의 Claude 계정 한도가 적용된다.
+- "로그인 창 열기" 는 새 터미널에서 `claude` 를 실행한다 (그 창에서 로그인 후 닫고 "연결 시험").
+
+### 보안
+
+- 서버는 127.0.0.1 에만 열고, `/api/app/*` 는 실행마다 새로 만드는 토큰(`X-App-Token`)과 Host 헤더를 확인한다.
+  다른 웹사이트가 이 로컬 서버로 스캔을 돌리거나 결과(원래 코드)를 읽지 못하게 하기 위함.
+- exe 에는 리포의 공개 데이터(마스킹된 상태)만 들어간다 (`packaging/aosp1day-app.spec`, 워크플로에서 `mask_l5.py --check` 먼저).
+
+### 점검
+
+- `pytest tests/test_app.py`: 토큰·입력 검사, 패치 전 원본 소스(`sources/<CVE>/before`)로 만든 트리를 실제로 스캔해 대표 CVE 후보가 나오는지, 가짜 `claude` 로 LLM 경로.
+- `AOSP1DAY-Scanner.exe app-selftest <폴더>`: 배포 파일이 앱과 같은 경로로 스캔까지 되는지 (CI 에서 실행).
+- 실제 Claude 호출은 CI·개발 환경에서 확인하지 않았다. Claude Code 가 로그인된 PC 에서 "연결 시험" 과 LLM 우선순위 검사를 한 번 돌려 확인할 것.
+
 ## 공개 기준 (L5 마스킹)
 
 [docs/limitations.md](../../docs/limitations.md) L5, PR #79 `scripts/mask_l5.py` 와 같은 기준을 항상 적용합니다 (전환 버튼 없음).

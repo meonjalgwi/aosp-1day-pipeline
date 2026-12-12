@@ -1,0 +1,80 @@
+# M10 앱 "내 코드 검사" Windows exe 빌드
+# - PR·수동 실행: exe 를 만들고 점검(app-selftest)한 뒤 Actions 아티팩트로 올림
+# - 태그 app-v* 푸시: 같은 과정 + GitHub Releases 에 exe 첨부
+name: app (Windows exe)
+
+on:
+  pull_request:
+    paths:
+      - "aosp1day/**"
+      - "packaging/**"
+      - "patterns/**"
+      - "config/**"
+      - ".github/workflows/app-release.yml"
+  workflow_dispatch:
+  push:
+    tags: ["app-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install "PyYAML>=6.0" "tree-sitter>=0.23" "tree-sitter-java>=0.23" pyinstaller pytest
+
+      - name: L5 check (공개 데이터만 들어가는지)
+        run: python scripts/mask_l5.py --check
+
+      - name: Tests (web + app)
+        run: python -m pytest -q tests/test_web_api.py tests/test_app.py
+
+      - name: Build exe
+        run: pyinstaller --noconfirm packaging/aosp1day-app.spec
+
+      - name: Self-test exe (패치 전 원본 소스로 만든 트리에서 후보가 나와야 함)
+        shell: pwsh
+        run: |
+          $tree = Join-Path $env:RUNNER_TEMP "fb"
+          New-Item -ItemType Directory -Force $tree | Out-Null
+          Get-ChildItem sources -Directory | ForEach-Object {
+            $before = Join-Path $_.FullName "before"
+            if (Test-Path $before) { Copy-Item -Recurse -Force (Join-Path $before "*") $tree }
+          }
+          $env:AOSP1DAY_APP_DIR = Join-Path $env:RUNNER_TEMP "appdata"
+          & dist\AOSP1DAY-Scanner.exe app-selftest $tree
+          if ($LASTEXITCODE -ne 0) { throw "app-selftest failed ($LASTEXITCODE)" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AOSP1DAY-Scanner-windows
+          path: dist/AOSP1DAY-Scanner.exe
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/app-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: AOSP1DAY-Scanner-windows
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" AOSP1DAY-Scanner.exe \
+            --repo "${GITHUB_REPOSITORY}" --title "AOSP 1-Day Scanner ${GITHUB_REF_NAME#app-v}" \
+            --notes "Windows 앱 '내 코드 검사'. 실행 후 브라우저에서 frameworks/base 폴더를 골라 검사합니다. 사용법: modules/m10-dashboard/README.md"

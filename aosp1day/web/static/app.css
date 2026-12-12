@@ -294,3 +294,54 @@ details.json summary { cursor: pointer; color: var(--muted); }
   .kpis { flex-wrap: wrap; } .kpi { flex: 1 1 40%; }
   .row.split { flex-direction: column; }
 }
+
+/* ------------------------------------------------------------------ app: 내 코드 검사 (scan.js, 앱 모드에서만 쓰임) */
+.t-muted { color: var(--muted); }
+.lbl { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; letter-spacing: .02em; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.pathrow { display: flex; gap: 8px; align-items: center; }
+.input { flex: 1; min-width: 0; background: var(--code-bg); border: 1px solid var(--border); border-radius: 999px; padding: 10px 16px; color: var(--text); font-size: 13px; outline: none; }
+.input:focus { border-color: var(--mauve-edge); box-shadow: 0 0 0 3px rgba(211, 162, 198, .12); }
+.input.mono { font-family: var(--mono); font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips .pill { padding: 7px 14px; font-size: 12px; font-family: var(--mono); }
+.pill:disabled, .btn-dl:disabled { opacity: .45; cursor: not-allowed; }
+a.pill { text-decoration: none; }
+.actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.actions.left { justify-content: flex-start; }
+.actions .pill { padding: 9px 16px; font-size: 13px; }
+.btn-dl { color: var(--text); }
+.opt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-inner); background: var(--card-2); cursor: pointer; }
+.opt.off { opacity: .55; cursor: not-allowed; }
+.opt input { position: absolute; opacity: 0; pointer-events: none; }
+.opt .sw { flex: none; width: 34px; height: 20px; margin-top: 2px; border-radius: 999px; background: var(--border); position: relative; transition: background .15s; }
+.opt .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--pill); transition: transform .15s; }
+.opt input:checked + .sw { background: #8c6382; box-shadow: inset 0 0 0 1px var(--mauve-edge); }
+.opt input:checked + .sw::after { transform: translateX(14px); background: var(--text); }
+.opt input:focus-visible + .sw { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opt .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.opt .tx b { font-size: 13px; font-weight: 500; }
+.opt .tx small { font-size: 12px; color: var(--muted); }
+.grid2.top { align-items: start; }
+.grid2.res { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+.grid2.res .card.tbl { overflow-x: auto; }
+.grid2.res td.trunc { max-width: 190px; }
+.cells.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cells .v.mono { font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stepc { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--r-inner); background: var(--card-2); }
+.stepc small { margin-left: auto; color: var(--muted); font-size: 12px; }
+.stepc.running { box-shadow: inset 0 0 0 1px var(--mauve-edge); }
+.stepc.running .dot { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+pre.code.log { max-height: 220px; overflow: auto; font-size: 11.5px; color: var(--muted); }
+pre.code.ctx { overflow: auto; max-height: 420px; font-size: 12px; line-height: 1.6; white-space: pre; }
+pre.code.ctx .ln { display: block; }
+pre.code.ctx .ln i { display: inline-block; width: 44px; color: #6c6068; font-style: normal; user-select: none; }
+pre.code.ctx .ln.hit { background: var(--accent-soft); border-radius: 6px; color: var(--accent-strong); }
+.notice.sm { padding: 5px 12px; font-size: 12px; font-weight: 400; }
+.title-row.sm { gap: 10px; }
+.modal-bg { position: fixed; inset: 0; background: rgba(6, 5, 6, .72); display: grid; place-items: center; z-index: 50; padding: 20px; }
+.modal { width: min(560px, 100%); padding: 24px; gap: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, .5); }
+.modal .body-t { margin: 0; font-size: 14px; line-height: 1.65; color: var(--pill); }
+@media (max-width: 1100px) { .steps { grid-template-columns: 1fr; } }
