@@ -95,3 +95,15 @@ def test_apply_keeps_unknown_and_drops_only_with_evidence(tmp_path: Path) -> Non
     assert reasons[2] == ["ENTRY_SYSTEM_ONLY"]    # 열린 경로가 모두 막힘
     assert reasons[3] == []                       # 하나라도 열려 있으면 남김
     assert reasons[4] == ["REACH_NONE"]
+
+
+def test_extended_scope_is_opt_in() -> None:
+    import os
+    import subprocess
+    import sys
+    code = "from aosp1day import config; print('apex' in ' '.join(config.DEFAULT_PATHS_BY_TEMPLATE['api_usage']))"
+    base = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                          env={k: v for k, v in os.environ.items() if k != "AOSP1DAY_SCOPE"}).stdout.strip()
+    ext = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                         env={**os.environ, "AOSP1DAY_SCOPE": "extended"}).stdout.strip()
+    assert base == "False" and ext == "True"
