@@ -55,6 +55,9 @@ jobs:
             if (Test-Path $before) { Copy-Item -Recurse -Force (Join-Path $before "*") $tree }
           }
           $env:AOSP1DAY_APP_DIR = Join-Path $env:RUNNER_TEMP "appdata"
+          # 사용자 PC 처럼 git·Python 이 없는 상태로 실행 (#97: git 없을 때 우선순위 단계 실패)
+          $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and $_ -notmatch '(?i)\\git\\|python|hostedtoolcache' }) -join ';'
+          if (Get-Command git -ErrorAction SilentlyContinue) { throw "git still on PATH" }
           & dist\AOSP1DAY-Scanner.exe app-selftest $tree
           if ($LASTEXITCODE -ne 0) { throw "app-selftest failed ($LASTEXITCODE)" }
 
