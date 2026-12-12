@@ -136,6 +136,38 @@ aosp1day web                  # http://127.0.0.1:8600 (다른 포트는 --port, 
   사용자 자신의 코드라 **L5 마스킹을 하지 않는다**. 결과는 `%LOCALAPPDATA%\aosp1day\scans\` (그 외 OS: `~/.aosp1day/scans/`) 에만 쓴다. 리포의 `output/` 과 섞이지 않는다.
 - **revision**: 사용자 트리는 기준 스냅샷(android17-qpr2-release@008444ab)과 다를 수 있어 결과는 "예비"로 표시한다.
 
+### 예시로 확인하기 (AOSP 소스 없이)
+
+대표 CVE 들의 **패치 전 원본 파일**(`sources/<CVE>/before/`)은 이미 frameworks/base 와 같은 폴더 구조로 들어 있다.
+이것들을 한 폴더로 합치면 규칙이 찾아내야 하는 코드만 담긴 작은 예시 트리가 된다 (공개 AOSP 파일 9개).
+
+1. 리포를 받는다. git 이 없으면 GitHub 에서 **Code → Download ZIP** 후 압축 풀기.
+2. 예시 폴더를 만든다. 리포 폴더에서 PowerShell:
+   ```powershell
+   New-Item -ItemType Directory -Force demo\frameworks_base | Out-Null
+   Get-ChildItem sources -Directory -Filter "CVE-*" | ForEach-Object {
+     Copy-Item -Recurse -Force (Join-Path $_.FullName "before\*") demo\frameworks_base
+   }
+   ```
+   macOS·Linux: `mkdir -p demo/frameworks_base && for d in sources/CVE-*/before; do cp -R "$d"/. demo/frameworks_base/; done`
+   (`demo/` 는 커밋하지 않는다.)
+3. `AOSP1DAY-Scanner.exe` 실행 → **Browse** 로 `demo\frameworks_base` 선택 → **Run scan**.
+4. 기대 결과 (도달성 분석 켬, LLM 끔):
+
+   | 순위 | 점수 | 규칙 | 위치 | 도달성 |
+   |---|---|---|---|---|
+   | 1 | 6 | CVE-2023-40105 perm_guard | ActivityManagerService.java:12943 | resolved |
+   | 2 | 6 | CVE-2023-40111 api_guard | MediaSessionRecord.java:1066 | resolved |
+   | 3 | 3 | CVE-2023-40094 perm_guard | ActivityTaskManagerService.java:3406 | restricted |
+   | 4 | 3 | CVE-2023-40109 api_usage | UsbConfiguration.java:175 | unknown |
+   | 5 | 0 | CVE-2024-0037 perm_guard | SaveUi.java:449 | none |
+   | 6 | 0 | CVE-2024-0037 perm_guard | RemoteInlineSuggestionViewConnector.java | none |
+
+   - 후보 6건, 규칙 5/5 에서 후보. CVE-2025-0086 은 패턴 파일이 없어 규칙 목록에 없다.
+   - 점수 = 도달성 점수(resolved 2 · restricted/unknown 1 · none 0) × 3 (+ LLM 을 켜면 LLM 점수)
+   - 예시 트리는 git 저장소가 아니라 "기준 스냅샷과 revision 이 다름(예비 결과)" 이 표시되는 것이 정상.
+   - 같은 확인을 CI 가 매 PR 마다 한다 (`app-selftest`, `.github/workflows/app-release.yml`).
+
 ### Claude Code 연동 (선택)
 
 앱에 별도 로그인은 없다. LLM 우선순위는 **그 PC 에 설치·로그인된 Claude Code**(`claude -p`) 를 쓴다.

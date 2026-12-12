@@ -30,3 +30,6 @@ evaluation/holdout*/sources/*/after/
 
 # M10 웹 대시보드 정적 판 (scripts/build_static_web.py, Pages 배포용)
 _site/
+
+# 앱 예시 트리 (modules/m10-dashboard/README.md "예시로 확인하기")
+/demo/
