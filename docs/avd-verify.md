@@ -7,6 +7,9 @@
 
 ## 흐름
 
+데스크톱 앱(`aosp1day app`, Windows exe)에서는 옵션 "에뮬레이터 확인" 을 켜면 아래 1~3 을 `verify-avd run` 한 단계로 자동 실행합니다
+(사용자 PC 안에서만 돌고 결과도 앱 폴더에만 씀). 명령줄로는:
+
 ```bash
 # 1. 계획 + 시험 앱 + PC 실행 묶음 (이 단계는 PC 가 필요 없음)
 python -m aosp1day verify-avd plan --candidates <후보.json> --aosp-root <frameworks/base> --out <저장소 밖 폴더>

@@ -11,18 +11,26 @@ const ST = {
     rulesPick: "Rules", rulesHelp: "READY CVEs whose rule passed the differential check (before: detected, after: clean).",
     options: "Options", optReach: "Reachability analysis", optReachSub: "Trace callers back to Binder entry points (≤40 s per candidate).",
     optLlm: "LLM priority (Claude Code)", optLlmSub: "Sends candidate locations and method code to your Claude account.",
+    optExt: "Extended scope", optExtSub: "Also scan apex modules, media, SystemUI, WM Shell, SettingsProvider/Lib.",
+    optAvd: "Emulator check (Android 17)", optAvdSub: "Sends a harmless foreign object from a no-permission test app and checks system_server (untyped Parcelable candidates). First run installs the SDK and image (30–60 min, ~14 GB).",
+    optAvdNoWin: "Windows only. On this OS the test bundle is created but not run.",
     llmNeedConsent: "Turn on consent in the Claude Code card first.", llmNeedInstall: "Claude Code is not installed on this PC.",
     run: "Run scan", running: "Scanning…", cancel: "Cancel",
     claude: "Claude Code", installed: "Installed", notInstalled: "Not installed", installGuide: "Install guide",
     consent: "External sending", consentOn: "Agreed", consentOff: "Not agreed", consentAsk: "Not asked yet",
     test: "Test connection", login: "Open login window", revoke: "Withdraw consent", agree: "Agree",
     testOk: "Connected", testing: "Testing…",
-    progress: "Progress", step_scan: "Rule scan", step_reach: "Reachability", step_rank: "Priority",
+    progress: "Progress", step_scan: "Rule scan", step_reach: "Reachability", step_filter: "Logic filter", step_rank: "Priority", step_avd: "Emulator check",
     s_pending: "Waiting", s_running: "Running", s_done: "Done", s_failed: "Failed", s_skipped: "Skipped",
     results: "Results", noResult: "No scan yet", noResultSub: "Pick your frameworks/base folder and run the scan.",
     noCands: "No candidates", noCandsSub: "No location matched the verified rules in this tree.",
     kCands: "Candidates", kReach: "Reachable (resolved)", kLlm: "LLM answered", kRules: "Rules with hits",
-    cols: ["#", "Score", "Rule", "Location", "Method", "Reach", "LLM"],
+    kKept: "After logic filter", kAvd: "Emulator confirmed",
+    cols: ["#", "Score", "Rule", "Location", "Method", "Reach", "Filter", "Emulator", "LLM"],
+    logic: "Logic filter", logicKept: "kept", avd: "Emulator check", avdNot: "not tested",
+    v_confirmed: "confirmed", v_fp: "fp", v_hold: "hold",
+    avdHelp: "confirmed: system_server built the foreign object a no-permission app sent before any permission check. Impact is not reproduced.",
+    avdWork: "Test bundle and logs",
     detail: "Candidate detail", ctx: "Code around the hit", missing: "Missing check", callPath: "Call path",
     llmReason: "LLM reasoning", noLlm: "LLM not used for this scan", export: "Export JSON",
     history: "Recent scans", open: "Open", local: "Local only — not masked (your own code)",
@@ -38,18 +46,26 @@ const ST = {
     rulesPick: "규칙", rulesHelp: "차분 검증을 통과한(패치 전 탐지 · 패치 후 미탐지) READY CVE 규칙",
     options: "옵션", optReach: "도달성 분석", optReachSub: "호출자를 거슬러 Binder 진입점까지 확인 (후보당 최대 40초)",
     optLlm: "LLM 우선순위 (Claude Code)", optLlmSub: "후보 위치와 메서드 코드를 내 Claude 계정으로 보냅니다.",
+    optExt: "확장 범위", optExtSub: "apex 모듈·media·SystemUI·WM Shell·SettingsProvider/Lib 도 검사",
+    optAvd: "에뮬레이터 확인 (Android 17)", optAvdSub: "권한 없는 시험 앱으로 해 없는 이물 객체를 보내 system_server 동작을 확인 (타입 없는 Parcelable 후보). 처음에는 SDK·이미지 설치 30분~1시간, 약 14GB",
+    optAvdNoWin: "Windows 에서만 실행됩니다. 이 OS 에서는 시험 묶음만 만듭니다.",
     llmNeedConsent: "Claude Code 카드에서 먼저 동의해 주세요.", llmNeedInstall: "이 PC 에 Claude Code 가 설치되어 있지 않습니다.",
     run: "검사 시작", running: "검사 중…", cancel: "중지",
     claude: "Claude Code", installed: "설치됨", notInstalled: "설치 안 됨", installGuide: "설치 안내",
     consent: "외부 전송", consentOn: "동의함", consentOff: "동의 안 함", consentAsk: "아직 묻지 않음",
     test: "연결 시험", login: "로그인 창 열기", revoke: "동의 철회", agree: "동의",
     testOk: "연결됨", testing: "시험 중…",
-    progress: "진행 상황", step_scan: "규칙 스캔", step_reach: "도달성", step_rank: "우선순위",
+    progress: "진행 상황", step_scan: "규칙 스캔", step_reach: "도달성", step_filter: "논리 필터", step_rank: "우선순위", step_avd: "에뮬레이터 확인",
     s_pending: "대기", s_running: "진행 중", s_done: "완료", s_failed: "실패", s_skipped: "건너뜀",
     results: "결과", noResult: "아직 검사하지 않았습니다", noResultSub: "frameworks/base 폴더를 고르고 검사를 시작하세요.",
     noCands: "후보 없음", noCandsSub: "이 트리에서 검증된 규칙과 맞는 위치가 없습니다.",
     kCands: "후보", kReach: "도달 가능 (resolved)", kLlm: "LLM 응답", kRules: "후보가 나온 규칙",
-    cols: ["#", "점수", "규칙", "위치", "메서드", "도달성", "LLM"],
+    kKept: "논리 필터 뒤", kAvd: "에뮬레이터 확인됨",
+    cols: ["#", "점수", "규칙", "위치", "메서드", "도달성", "필터", "에뮬레이터", "LLM"],
+    logic: "논리 필터", logicKept: "남김", avd: "에뮬레이터 확인", avdNot: "미시험",
+    v_confirmed: "확인된 후보", v_fp: "fp", v_hold: "판단 보류",
+    avdHelp: "확인된 후보: 권한 없는 앱이 보낸 이물 객체를 system_server 가 권한 검사 전에 만든 것까지 확인. 실제 영향은 재현하지 않음",
+    avdWork: "시험 묶음·로그",
     detail: "후보 상세", ctx: "탐지 위치 주변 코드", missing: "누락된 검사", callPath: "호출 경로",
     llmReason: "LLM 판단 근거", noLlm: "이 검사에서는 LLM 을 쓰지 않았습니다", export: "JSON 내보내기",
     history: "최근 검사", open: "열기", local: "로컬 전용 — 마스킹 없음 (내 코드)",
@@ -81,6 +97,7 @@ async function appApi(url, body) {
 const SC = {
   state: null, job: null, result: null, sel: 0, detail: null, test: null, busy: false, err: "",
   root: store.get("aosp1day.root") || "", cves: null, reach: store.get("aosp1day.reach") !== "0", llm: false, timer: null,
+  ext: store.get("aosp1day.ext") === "1", avd: store.get("aosp1day.avd") === "1",
 };
 
 async function loadState() { SC.state = await appApi("/api/app/state"); if (!SC.cves) SC.cves = new Set(SC.state.rules.map((r) => r.cve)); }
@@ -96,6 +113,10 @@ const btn = (label, attr, o = {}) => `<button class="${o.primary ? "btn-dl" : "p
 const toggle = (on, attr, label, sub, o = {}) => `<label class="opt${o.disabled ? " off" : ""}"><input type="checkbox" ${attr}${on ? " checked" : ""}${o.disabled ? " disabled" : ""}>
   <span class="sw" aria-hidden="true"></span><span class="tx"><b>${esc(label)}</b><small>${esc(sub)}</small></span></label>`;
 const REACH_COLOR = { resolved: "red", restricted: "orange", unknown: "muted", none: "green", guarded: "green" };
+const AVD_COLOR = { confirmed: "red", hold: "orange", fp: "green" };
+const avdCell = (v) => v ? `<span class="st"><i class="dot sm c-${AVD_COLOR[v] || "muted"}"></i>${esc(s2(`v_${v}`))}</span>` : "–";
+const logicCell = (x) => x.logic_drop == null ? "–" : x.logic_drop
+  ? `<span class="t-muted" title="${esc((x.logic_reasons || []).join(", "))}">${esc((x.logic_reasons || [])[0] || "drop")}</span>` : esc(s2("logicKept"));
 
 function setupCard() {
   const st = SC.state; const set = st.settings; const cl = st.claude;
@@ -111,6 +132,8 @@ function setupCard() {
       <div class="chips">${st.rules.map((r) => `<button class="pill" data-sc="rule" data-cve="${esc(r.cve)}" aria-pressed="${SC.cves.has(r.cve)}" data-tip="${esc([r.component, r.type, r.pattern_type, r.subject].filter(Boolean).join(" · "))}">${esc(r.cve)}</button>`).join("")}</div></div>
     <div class="field"><span class="lbl">${esc(s2("options"))}</span>
       ${toggle(SC.reach, 'data-sc="reach"', s2("optReach"), s2("optReachSub"))}
+      ${toggle(SC.ext, 'data-sc="ext"', s2("optExt"), s2("optExtSub"))}
+      ${toggle(SC.avd, 'data-sc="avd"', s2("optAvd"), st.windows === false ? `${s2("optAvdSub")} · ${s2("optAvdNoWin")}` : s2("optAvdSub"))}
       ${toggle(SC.llm, 'data-sc="llm"', s2("optLlm"), llmBlock || s2("optLlmSub"), { disabled: !!llmBlock })}</div>
     ${SC.err ? `<p class="warn-line">⚠ ${esc(SC.err)}</p>` : ""}
     <div class="actions">${running ? btn(s2("cancel"), 'data-sc="cancel"', { icon: "minus" }) : ""}
@@ -172,8 +195,23 @@ function detailCard() {
     </div>
     <span class="lbl">${esc(s2("ctx"))}</span>${codeCtx(d.context) || `<pre class="code wrap">${esc(d.snippet)}</pre>`}
     ${path ? item("route", "#a3999f", s2("callPath"), path, { sm: true }) : ""}
+    ${logicItem(d)}${avdItem(d)}
     ${llm ? item("zap", "#d3a2c6", `${s2("llmReason")} · priority ${llm.priority} · ${llm.impact}`, llm.reason, { sm: true }) : item("zap", "#a3999f", s2("noLlm"), "", { sm: true })}
   </div>`;
+}
+
+function logicItem(d) {
+  const lg = (d.filters || {}).logic; if (!lg) return "";
+  const ev = (lg.evidence || []).join(" · ");
+  return item(lg.drop ? "minus" : "check", lg.drop ? "#a3999f" : "#d3a2c6",
+    `${s2("logic")} · ${lg.drop ? (lg.reasons || []).join(", ") : s2("logicKept")}`, ev, { sm: true });
+}
+
+function avdItem(d) {
+  const av = (d.filters || {}).avd; if (!av) return "";
+  const col = { confirmed: "#f07a7a", hold: "#f0b37a", fp: "#5bd68a" }[av.verdict] || "#a3999f";
+  return item(av.verdict === "confirmed" ? "alert" : "check", col,
+    `${s2("avd")} · ${s2(`v_${av.verdict}`)}${av.cast_to ? ` · Rect → ${av.cast_to}` : ""}`, `${av.reason || ""} ${s2("avdHelp")}`, { sm: true });
 }
 
 function resultsBlock() {
@@ -184,11 +222,14 @@ function resultsBlock() {
   }
   const rows = r.rows; const sm = r.summary;
   const kpis = `<div class="kpis">${kpi(s2("kCands"), rows.length, { glow: true })}${kpi(s2("kReach"), rows.filter((x) => x.reachability === "resolved").length)}
-    ${kpi(s2("kLlm"), sm.llm_used ?? 0)}${kpi(s2("kRules"), `${sm.rules.filter((x) => x.candidates).length}/${sm.rules.length}`)}</div>`;
+    ${kpi(s2("kKept"), sm.logic_filter ? rows.filter((x) => x.logic_drop === false).length : "–")}
+    ${sm.avd ? kpi(s2("kAvd"), `${rows.filter((x) => x.avd === "confirmed").length}/${sm.avd.targets ?? 0}`) : kpi(s2("kLlm"), sm.llm_used ?? 0)}
+    ${kpi(s2("kRules"), `${sm.rules.filter((x) => x.candidates).length}/${sm.rules.length}`)}</div>`;
   const head = `<div class="title-row sm"><span class="caption">${tag(S.lang === "en" ? "Scanned" : "검사 대상")} <span class="mono">${esc(sm.aosp_root)}</span></span>
     <span class="spacer"></span>${SC.job ? `<small class="t-muted">${SC.job.steps.filter((x) => x.state === "done").map((x) => `${esc(s2(`step_${x.name}`))} ${x.seconds}s`).join(" · ")}</small>` : ""}
     ${btn(s2("export"), 'data-sc="export"', { icon: "download" })}</div>
-    ${sm.revision_matches === false ? `<p class="warn-line t-muted">${esc(s2("revisionNote"))}</p>` : ""}`;
+    ${sm.revision_matches === false ? `<p class="warn-line t-muted">${esc(s2("revisionNote"))}</p>` : ""}
+    ${sm.avd && sm.avd.work ? `<p class="warn-line t-muted">${esc(s2("avdWork"))}: <span class="mono">${esc(sm.avd.work)}</span>${sm.avd.device ? ` · ${esc(sm.avd.device.split("|").slice(1, 4).join(" / "))}` : ""}</p>` : ""}`;
   if (!rows.length) return `${head}${kpis}<div class="card fill">${empty("check", "#5bd68a", s2("noCands"), s2("noCandsSub"))}</div>`;
   const tbl = `<table><thead><tr>${s2("cols").map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map((x, i) =>
     `<tr class="click${i === SC.sel ? " sel" : ""}" data-sc-row="${i}"><td>${esc(dash(x.rank))}</td><td><b>${esc(dash(x.score))}</b></td>
@@ -196,6 +237,7 @@ function resultsBlock() {
       <td class="mono trunc" title="${esc(x.file)}:${esc(x.line)}">${esc(base(x.file))}:${esc(x.line)}</td>
       <td class="mono trunc" title="${esc(x.cls)}.${esc(x.method)}">${esc(x.method)}</td>
       <td>${x.reachability ? `<span class="st"><i class="dot sm c-${REACH_COLOR[x.reachability] || "muted"}"></i>${esc(x.reachability)}</span>` : "–"}</td>
+      <td class="nowrap">${logicCell(x)}</td><td class="nowrap">${avdCell(x.avd)}</td>
       <td>${x.llm_priority != null ? `P${esc(x.llm_priority)}` : "–"}</td></tr>`).join("")}</tbody></table>`;
   return `${head}${kpis}<div class="grid2 res"><div class="card tbl">${tbl}</div>${detailCard()}</div>`;
 }
@@ -205,7 +247,7 @@ function historyCard() {
   if (!h.length) return "";
   return `<div class="card"><h3>${icon("list", 18, "#d3a2c6")}${esc(s2("history"))}</h3><div class="items">${h.map((x) =>
     `<div class="item sm"><span class="ic">${icon(x.state === "done" ? "check" : "alert", 16, x.state === "done" ? "#5bd68a" : "#f0b37a")}</span>
-      <span class="tx"><span class="t mono one">${esc(x.root)}</span><span class="s">${esc(new Date(x.created * 1000).toLocaleString())} · ${esc(x.candidates ?? "–")} ${esc(s2("kCands"))}${x.llm ? " · LLM" : ""}</span></span>
+      <span class="tx"><span class="t mono one">${esc(x.root)}</span><span class="s">${esc(new Date(x.created * 1000).toLocaleString())} · ${esc(x.candidates ?? "–")} ${esc(s2("kCands"))}${x.llm ? " · LLM" : ""}${x.avd ? " · AVD" : ""}</span></span>
       ${btn(s2("open"), `data-sc="open" data-id="${esc(x.id)}"`)}</div>`).join("")}</div></div>`;
 }
 
@@ -268,7 +310,7 @@ async function act(b) {
     }
     if (a === "run") {
       SC.root = $("#sc-root").value.trim(); store.set("aosp1day.root", SC.root); SC.busy = true; redraw();
-      SC.job = await appApi("/api/app/scan", { root: SC.root, cves: [...SC.cves], reach: SC.reach, llm: SC.llm });
+      SC.job = await appApi("/api/app/scan", { root: SC.root, cves: [...SC.cves], reach: SC.reach, llm: SC.llm, avd: SC.avd, extended: SC.ext });
       SC.result = null; SC.detail = null; poll();
     }
   } catch (e) { SC.err = String(e.message || e); }
@@ -286,6 +328,8 @@ document.addEventListener("change", (e) => {
   const el = e.target.closest("input[data-sc]");
   if (el && el.dataset.sc === "reach") { SC.reach = el.checked; store.set("aosp1day.reach", SC.reach ? "1" : "0"); }
   if (el && el.dataset.sc === "llm") SC.llm = el.checked;
+  if (el && el.dataset.sc === "ext") { SC.ext = el.checked; store.set("aosp1day.ext", SC.ext ? "1" : "0"); }
+  if (el && el.dataset.sc === "avd") { SC.avd = el.checked; store.set("aosp1day.avd", SC.avd ? "1" : "0"); }
   if (e.target.id === "sc-root") { SC.root = e.target.value.trim(); store.set("aosp1day.root", SC.root); }
 });
 

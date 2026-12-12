@@ -1,4 +1,5 @@
-"""스캔 작업: scan-rules → reach(선택) → rank-candidates 를 하위 프로세스로 차례로 돌린다.
+"""스캔 작업: scan-rules → reach(선택) → filter-candidates → rank-candidates → verify-avd run(선택) 을
+하위 프로세스로 차례로 돌린다.
 
 결과는 앱 저장 폴더(runtime.app_dir()/scans/<id>/)에만 쓴다. 리포·공개 산출물과 섞이지 않으므로
 L5 마스킹 없이 원래 위치·코드를 보여준다 (사용자 자신의 코드).
@@ -38,6 +39,8 @@ class Job:
     reach: bool
     llm: bool
     created: float
+    avd: bool = False           # 에뮬레이터 확인 (verify-avd run, Windows 에서만 실제 실행)
+    extended: bool = False      # 확장 스캔 범위 (apex·media·SystemUI 등, AOSP1DAY_SCOPE=extended)
     state: str = "running"      # running | done | failed | cancelled
     steps: list[Step] = field(default_factory=list)
     log: list[str] = field(default_factory=list)
@@ -74,15 +77,24 @@ def commands(job: Job) -> list[tuple[str, list[str] | None]]:
     out, root = str(job.out), job.root
     rank = ["rank-candidates", "--aosp-root", root, "--output-root", out, "--allow-revision-mismatch"]
     rank += ["--provider", "claude-cli", "--send-to-llm"] if job.llm else ["--provider", "none"]
+    cands = str(job.out / "candidates.json")
     return [
         ("scan", ["scan-rules", *job.cves, "--aosp-root", root, "--output-root", out, "--allow-revision-mismatch"]),
         ("reach", ["reach", "--aosp-root", root, "--output-root", out] if job.reach else None),
+        ("filter", ["filter-candidates", "--candidates", cands, "--aosp-root", root, "--out", cands]),
         ("rank", rank),
+        ("avd", ["verify-avd", "run", "--candidates", cands, "--aosp-root", root, "--work", str(job.out / "avd")]
+         if job.avd else None),
     ]
+
+
+STEP_NAMES = ("scan", "reach", "filter", "rank", "avd")
 
 
 def _run(job: Job) -> None:
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+    if job.extended:
+        env["AOSP1DAY_SCOPE"] = "extended"
     flags = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if os.name == "nt" else {}
     try:
         for step, (name, args) in zip(job.steps, commands(job)):
@@ -127,9 +139,9 @@ def _run(job: Job) -> None:
         job.save()
 
 
-def start(root: str, cves: list[str], reach: bool, llm: bool) -> Job:
+def start(root: str, cves: list[str], reach: bool, llm: bool, avd: bool = False, extended: bool = False) -> Job:
     job = Job(id=_new_id(), root=root, cves=list(cves), reach=reach, llm=llm, created=time.time(),
-              steps=[Step("scan"), Step("reach"), Step("rank")])
+              avd=avd, extended=extended, steps=[Step(n) for n in STEP_NAMES])
     job.save()
     with _LOCK:
         _JOBS[job.id] = job
@@ -180,7 +192,7 @@ def history(limit: int = 20) -> list[dict]:
             except (json.JSONDecodeError, OSError):
                 n = None
         rows.append({"id": job.id, "root": job.root, "state": job.state, "created": job.created,
-                     "cves": job.cves, "reach": job.reach, "llm": job.llm, "candidates": n})
+                     "cves": job.cves, "reach": job.reach, "llm": job.llm, "avd": job.avd, "candidates": n})
         if len(rows) >= limit:
             break
     return rows

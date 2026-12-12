@@ -16,6 +16,7 @@ GET  /api/app/scan/<id>/export          결과 JSON 내려받기
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
@@ -67,7 +68,7 @@ def rules() -> list[dict]:
 
 
 def state() -> dict:
-    return {"app": True, "settings": load_settings(), "claude": claude.status(), "rules": rules(),
+    return {"app": True, "windows": os.name == "nt", "settings": load_settings(), "claude": claude.status(), "rules": rules(),
             "history": jobs.history(), "scans_dir": str(jobs.scans_dir())}
 
 
@@ -92,7 +93,8 @@ def start_scan(body: dict) -> dict:
         raise BadRequest("LLM 외부 전송 동의가 없습니다")
     if llm and not claude.status()["installed"]:
         raise BadRequest("Claude Code 가 설치되어 있지 않습니다")
-    job = jobs.start(str(root), cves, reach=bool(body.get("reach", True)), llm=llm)
+    job = jobs.start(str(root), cves, reach=bool(body.get("reach", True)), llm=llm,
+                     avd=bool(body.get("avd")), extended=bool(body.get("extended")))
     return job.to_dict()
 
 
@@ -138,12 +140,21 @@ def result(job_id: str) -> dict | None:
             "aosp_root": doc.get("aosp_root"), "aosp_revision": doc.get("aosp_revision"),
             "revision_matches": doc.get("revision_matches"),
             "scanned_at": doc.get("scanned_at"), "rules": doc.get("rules", []), "excluded": doc.get("excluded", []),
-            "reach": (doc.get("meta") or {}).get("reach"), "llm_used": ranked.get("llm_used"),
+            "reach": (doc.get("meta") or {}).get("reach"), "logic_filter": (doc.get("meta") or {}).get("logic_filter"),
+            "avd": (doc.get("meta") or {}).get("avd"), "llm_used": ranked.get("llm_used"),
             "llm_errors": ranked.get("llm_errors", [])[:5], "provider": ranked.get("provider"),
         },
-        "rows": [{k: r.get(k) for k in ROW_KEYS} | {"llm_priority": (r.get("llm") or {}).get("priority")}
+        "rows": [{k: r.get(k) for k in ROW_KEYS} | {"llm_priority": (r.get("llm") or {}).get("priority")} | _filter_cols(r)
                  for r in rows],
     }
+
+
+def _filter_cols(c: dict) -> dict:
+    """논리 필터(filters.logic)·에뮬레이터 확인(filters.avd) 요약 열."""
+    f = c.get("filters") or {}
+    logic, avd = f.get("logic") or {}, f.get("avd") or {}
+    return {"logic_drop": logic.get("drop"), "logic_reasons": logic.get("reasons") or [],
+            "avd": avd.get("verdict")}
 
 
 def _context(root: Path, rel: str, line: int) -> dict | None:

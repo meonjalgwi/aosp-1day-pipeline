@@ -131,8 +131,13 @@ aosp1day web                  # http://127.0.0.1:8600 (다른 포트는 --port, 
 - **순서**: 폴더 선택 → 규칙(차분 검증 PASS 인 READY CVE) 선택 → 옵션 → 검사 시작
   1. 규칙 스캔 `scan-rules --aosp-root <폴더> --allow-revision-mismatch`
   2. 도달성 분석 `reach` (선택, 후보당 최대 40초)
-  3. 우선순위 `rank-candidates` — 기본은 규칙 점수(도달성)만, LLM 우선순위를 켜면 `--provider claude-cli --send-to-llm`
-- **결과**: 순위·점수·도달성·LLM 판단과, 사용자 트리에서 읽은 탐지 위치 앞뒤 코드. JSON 으로 내보낼 수 있다.
+  3. 논리 필터 `filter-candidates` — 중복·진입점 없음·낡은 규칙·시스템 전용 진입점·모든 경로 보호를 표시 (빼지는 않음)
+  4. 우선순위 `rank-candidates` — 기본은 규칙 점수(도달성)만, LLM 우선순위를 켜면 `--provider claude-cli --send-to-llm`
+  5. 에뮬레이터 확인 `verify-avd run` (선택, Windows) — 타입 없는 Parcelable 읽기 후보를 Android 17 에뮬레이터에서
+     권한 없는 시험 앱으로 확인. 처음에는 SDK·ATD 이미지 설치(30분~1시간, 약 14GB). 다른 OS 에서는 시험 묶음만 만든다.
+     자세한 방법·판정 기준: [docs/avd-verify.md](../../docs/avd-verify.md)
+  - 옵션 "확장 범위" 를 켜면 apex 모듈·media·SystemUI 등도 스캔한다 (`AOSP1DAY_SCOPE=extended`)
+- **결과**: 순위·점수·도달성·논리 필터 사유·에뮬레이터 판정·LLM 판단과, 사용자 트리에서 읽은 탐지 위치 앞뒤 코드. JSON 으로 내보낼 수 있다.
   사용자 자신의 코드라 **L5 마스킹을 하지 않는다**. 결과는 `%LOCALAPPDATA%\aosp1day\scans\` (그 외 OS: `~/.aosp1day/scans/`) 에만 쓴다. 리포의 `output/` 과 섞이지 않는다.
 - **revision**: 사용자 트리는 기준 스냅샷(android17-qpr2-release@008444ab)과 다를 수 있어 결과는 "예비"로 표시한다.
 

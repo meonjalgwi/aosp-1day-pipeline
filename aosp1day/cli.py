@@ -120,6 +120,14 @@ def build_parser() -> argparse.ArgumentParser:
     vp.add_argument("--service", action="append", default=[], help="서비스 이름 지정: IFoo=name (여러 번 가능)")
     vp.add_argument("--api", default="37", help="에뮬레이터 Android API (기본 37 = Android 17)")
     vp.add_argument("--image-kind", default="aosp_atd", help="시스템 이미지 종류 (기본 aosp_atd: 화면 부담 적음)")
+    vr = vsub.add_parser("run", help="plan + (Windows 면) 에뮬레이터 실행 + judge + 후보 파일에 filters.avd 기록 (앱 단계)")
+    vr.add_argument("--candidates", required=True)
+    vr.add_argument("--aosp-root", required=True)
+    vr.add_argument("--work", required=True, help="묶음·로그 폴더")
+    vr.add_argument("--out", help="후보 출력 (기본: --candidates 에 덮어씀)")
+    vr.add_argument("--service", action="append", default=[])
+    vr.add_argument("--api", default="37")
+    vr.add_argument("--image-kind", default="aosp_atd")
     vj = vsub.add_parser("judge", help="PC 에서 가져온 logcat -> 판정 (미리 정한 기준, docs/avd-verify.md)")
     vj.add_argument("--plan", required=True, help="plan 이 만든 probes.json")
     vj.add_argument("--logcat", required=True)
@@ -275,6 +283,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "verify-avd":
         import json as _json
         from pathlib import Path
+        if args.avd_cmd == "run":
+            from .verify.runner import run as _avd_run
+            return _avd_run(Path(args.candidates), Path(args.aosp_root), Path(args.work),
+                            Path(args.out) if args.out else None, api=args.api, image_kind=args.image_kind,
+                            service_overrides=dict(x.split("=", 1) for x in args.service))
         if args.avd_cmd == "plan":
             from .verify.bundle import write_bundle
             from .verify.plan import build_plan

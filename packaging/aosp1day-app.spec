@@ -9,10 +9,13 @@ datas = [
     (str(ROOT / "aosp1day" / "web" / "static"), "aosp1day/web/static"),
     (str(ROOT / "aosp1day" / "dashboard" / "static"), "aosp1day/dashboard/static"),
     (str(ROOT / "aosp1day" / "ruleengine" / "templates"), "aosp1day/ruleengine/templates"),
+    (str(ROOT / "aosp1day" / "verify" / "templates"), "aosp1day/verify/templates"),
 ]
 for d in ("config", "dataset", "patterns", "sources", "baselines", "evaluation", "examples"):
     datas.append((str(ROOT / d), d))
-binaries, hiddenimports = [], ["aosp1day.app.main", "aosp1day.web.server", "aosp1day.analysis.reach"]
+binaries, hiddenimports = [], ["aosp1day.app.main", "aosp1day.web.server", "aosp1day.analysis.reach",
+                                 "aosp1day.filter", "aosp1day.verify.runner", "aosp1day.verify.plan",
+                                 "aosp1day.verify.judge", "aosp1day.verify.bundle", "aosp1day.verify.aidl"]
 for pkg in ("tree_sitter", "tree_sitter_java"):
     d, b, h = collect_all(pkg)
     datas += d; binaries += b; hiddenimports += h

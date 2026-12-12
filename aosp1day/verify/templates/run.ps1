@@ -5,7 +5,8 @@
 param(
     [string]$Api = "__API__",
     [string]$ImageKind = "__IMAGE_KIND__",
-    [string]$Avd = "m8probe"
+    [string]$Avd = "m8probe",
+    [switch]$KeepEmulator
 )
 $ErrorActionPreference = "Continue"
 $ProgressPreference = "SilentlyContinue"
@@ -65,6 +66,8 @@ $yes | sdkmanager --install "platform-tools" "emulator" $img "platforms;android-
 # ---------- 3. hypervisor ----------
 $acc = & "$Sdk\emulator\emulator.exe" -accel-check 2>&1 | Out-String
 if ($acc -notmatch "usable") {
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $isAdmin) { throw "NEED_ADMIN: 하이퍼바이저 드라이버(AEHD) 설치에 관리자 권한이 필요합니다. 이 폴더의 run.bat 을 한 번 실행한 뒤 다시 시도하세요 ($Root)" }
     Step "AEHD install"
     $rel = Invoke-RestMethod "https://api.github.com/repos/google/android-emulator-hypervisor-driver/releases/latest"
     $asset = $rel.assets | Where-Object { $_.name -like "*windows*.zip" } | Select-Object -First 1
@@ -156,8 +159,11 @@ for ($t = 0; $t -lt 300; $t += 5) {
 Start-Sleep 3
 cmd /c "adb logcat -d -b all -v threadtime > `"$Out\logcat.txt`" 2>&1"
 Step "ALL DONE (probes finished=$done) -> out\logcat.txt"
+if (-not $KeepEmulator) { Step "stop emulator"; Stop-Emu }
 } catch {
     Write-Host "RUN FAILED: $_" -ForegroundColor Red
+    $failed = $true
 } finally {
     Stop-Transcript | Out-Null
 }
+if ($failed) { exit 1 }
