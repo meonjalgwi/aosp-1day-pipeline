@@ -1173,3 +1173,31 @@ def test_public_report_real_has_no_private_values() -> None:
     leaked = sum(1 for s in secret if s in text)
     if leaked:
         pytest.fail(f"공개용 보고서에 비공개 값 {leaked}개", pytrace=False)
+
+
+def test_candidate_row_score_dash_when_not_ranked() -> None:
+    """candidates.json(M6) 만 있으면 점수는 SCORE_NONE, ranked 이면 파일 값 그대로 (#93)."""
+    c = {"id": "X:1", "score": 0.0, "location": {"file": "a/B.java", "method": "m()"}}
+    assert data.candidate_row(c, None, ranked=False)["점수"] == data.SCORE_NONE == "–"
+    assert data.candidate_row(c, None)["점수"] == 0.0
+
+
+def test_candidates_source(tmp_path: Path) -> None:
+    folder = tmp_path / "examples/output/CVE-0"
+    folder.mkdir(parents=True)
+    assert data.candidates_source("CVE-0", tmp_path) is None
+    (folder / "candidates.json").write_text('{"candidates": []}', encoding="utf-8")
+    assert data.candidates_source("CVE-0", tmp_path) == "candidates.json"
+    (folder / "ranked_candidates.json").write_text('{"candidates": []}', encoding="utf-8")
+    assert data.candidates_source("CVE-0", tmp_path) == data.RANKED_FILE == "ranked_candidates.json"
+
+
+def test_label_criteria_from_doc(tmp_path: Path) -> None:
+    """docs/limitations.md 기준표 절의 표 줄만 그대로. 절이 없으면 None."""
+    real = data.label_criteria()
+    doc = (data.REPO_ROOT / "docs/limitations.md").read_text(encoding="utf-8")
+    assert real and all(line in doc.splitlines() for line in real.splitlines())
+    assert [line.split("|")[1].strip() for line in real.splitlines()[2:]] == ["`tp`", "`fp`", "`hold`"]
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/limitations.md").write_text("# 없음\n", encoding="utf-8")
+    assert data.label_criteria(tmp_path) is None

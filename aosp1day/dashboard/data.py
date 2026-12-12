@@ -9,7 +9,10 @@ pytest 로 바로 확인할 수 있고, 화면 쪽(ui.py)에서 ``st.cache_data`
   examples/output/<CVE>/rules/, validation_result.json      탐지 규칙·차분 검증
   sources/<CVE>/source.json, patch.diff                     패치 정보
   baselines/ground_truth.json                               기준선 정답 (초안)
-  examples/output/<CVE>/…                                   아직 없는 산출물 (후보·보고서 등)
+  examples/output/<CVE>/candidates.json, examples/output/labels.json   후보·라벨 (#79 L5 마스킹본)
+  examples/output/report/report_public.*                    M9 공개용 보고서 (CVE 전체를 묶은 한 파일)
+  examples/output/evaluation/evaluation.json                후보 평가 (scripts/evaluate_candidates.py)
+  evaluation/<retro|reach|baseline|candidate-labeling>/     팀원 PR 평가 집계 (#81·#65·#71·#83)
   examples/output/<CVE>/latest_check.json                   최신 Android 패치 반영 판정 (scripts/check_latest_patch.py)
   dataset/aosp_target.md                                    스캔 대상 브랜치·커밋 (표의 값만 읽음)
 
@@ -659,9 +662,10 @@ def load_source(cve_id: str, root: Path | None = None) -> SourceInfo | None:
     return SourceInfo(cve_id=cve_id, meta=meta, diff=_read_text(folder / diff_name), folder=folder)
 
 
-# --------------------------------------------------------------------------- 아직 없는 산출물
+# --------------------------------------------------------------------------- CVE 별 산출물 (있을 때만)
 
-# M1~M4·M6·M7·M9 산출물 (design.md §1). 생성 전이면 None.
+# M1~M4·M6·M7·M9 산출물 (design.md §1). 지금 커밋된 것은 candidates.json(대표 5건)뿐이고,
+# cve.json·patch_analysis.json·call_path.json·root_cause.json·ranked_candidates.json·report.* 는 생성 전이라 None.
 OPTIONAL_ARTIFACTS = (
     "cve.json",
     "patch_analysis.json",
@@ -716,7 +720,8 @@ def load_optional(
 REPORT_FILES = ("report.md", "report.json", "report.html")   # M9 (design.md §10)
 REPORT_MIME = {"report.md": "text/markdown", "report.json": "application/json", "report.html": "text/html",
                "report_public.md": "text/markdown", "report_public.json": "application/json"}
-# TODO(F-1006·#54): 공개 모드(report_public.*, `_public` 만 읽기)는 4주차.
+# CVE 별 report.* 는 M9 가 CVE 별로 쓸 때만 있다. 공개 모드(F-1006)는 아래 load_public_report 로 연결됨
+# (examples/output/report/report_public.*, summary.public 이 true 일 때만 표시).
 
 
 def report_files(cve_id: str, root: Path | None = None, local_output: bool | None = None) -> list[tuple[str, bytes]]:
@@ -769,8 +774,8 @@ def load_public_report(root: Path | None = None, local_output: bool | None = Non
     return PublicReport(status="missing")
 
 
-# Evaluation(schemas.py) 에 지금 있는 키만 화면에 쓴다.
-# TODO(M11): 회고·Vanir 키는 M11 에서 정한 뒤 연결 (지금 Evaluation 에 없음 → 만들지 않음).
+# eval.json(schemas.Evaluation) 은 evaluation/evaluation.json 이 없을 때만 쓰는 대체 경로 (지금 커밋된 eval.json 없음).
+# Evaluation 에 있는 키만 화면에 쓴다. 회고 검증은 evaluation/retro(#81)로 연결됨, Vanir 비교는 미실시 (limitations.md L7).
 EVAL_METRICS = ("analysis_accuracy", "detection_rate", "false_positive_rate", "time_saved")
 EVAL_PER_CVE = ("cve_id", "method_match", "root_cause_match", "reproduced", "tool_minutes")
 
@@ -1209,36 +1214,56 @@ def candidate_list(data: Any) -> list[dict] | None:
     return [c for c in items if isinstance(c, dict)]
 
 
+CANDIDATE_FILES = ("ranked_candidates.json", "candidates.json")   # M7 순위 결과 우선, 없으면 M6 스캔 결과
+RANKED_FILE = CANDIDATE_FILES[0]
+
+
 def load_candidates(
     cve_id: str, root: Path | None = None, local_output: bool | None = None
 ) -> list[dict] | None:
     """ranked_candidates.json(M7) 우선, 없으면 candidates.json(M6). 둘 다 없으면 None."""
-    for name in ("ranked_candidates.json", "candidates.json"):
+    for name in CANDIDATE_FILES:
         data = load_optional(cve_id, name, root, local_output)
         if data is not None:
             return candidate_list(data)
     return None
 
 
+def candidates_source(cve_id: str, root: Path | None = None, local_output: bool | None = None) -> str | None:
+    """load_candidates 가 읽은 파일 이름 (ranked_candidates.json / candidates.json). 없으면 None."""
+    for name in CANDIDATE_FILES:
+        if find_optional(cve_id, name, root, local_output) is not None:
+            return name
+    return None
+
+
+# 점수: candidates.json(M6) 의 score 0.0 은 "순위 안 매김" 기본값(schemas.Candidate.score)이라 점수로 보이지 않는다.
+# ranked_candidates.json(M7) 이 있으면 그 파일의 score 를 그대로 쓴다 (연결 지점: candidate_row(ranked=True)).
+SCORE_NONE = "–"
+RANKING_NOTE = "M7 순위 결과 미반영 (#93)"
+
+
 # 변종 후보 표 열: design.md §12 candidate_table 열(서비스·메서드·Sink·누락 Guard·점수·검토·라벨)
 # + #54 본문 4번 회고(Candidate.retro). 제안서 V3 의 신뢰도 = 점수, 회고 검증 상태 = 회고.
-# 출처 필드 (design.md §2 Candidate, schemas.py 확장은 M6 PR 에서. 여기서는 읽기만):
+# 출처 필드 (design.md §2 Candidate = schemas.Candidate. 여기서는 읽기만):
 #   서비스   : location.file 에서 모듈·패키지 (service_name)
 #   메서드   : location.method (CodeRef, side="aosp")
 #   Sink     : matched["sink"] (CodeRef) → "file:start_line"
 #   누락 Guard: missing_guard
-#   점수     : score
-#   검토     : review.verdict (CandidateReview, M7)
+#   점수     : score (ranked_candidates.json 일 때만. candidates.json 이면 SCORE_NONE)
+#   검토     : review.verdict (CandidateReview, M7) — 남은 일: LLM 검토 결과가 후보 파일에 없어 빈 칸
 #   라벨     : label
 #   회고     : retro (RetroMatch, M11) → "later_cve · level"
-# Sink·회고의 문자열 모양은 대시보드 표시용. 후보 파일이 생기면 다시 확인.
-# TODO(D-7·#54): 상태(status: superseded 등)는 표 열이 아니라 배지 5종(inferred · flag_gated · superseded ·
-#   synthesized · exploratory)으로 표시 — 후보 데이터가 생긴 뒤.
+# Sink·회고의 문자열 모양은 대시보드 표시용 (Sink 는 candidates.json 의 matched.sink CodeRef 로 확인함).
+# 회고(retro)는 지금 후보 파일에 없어 빈 칸 — 회고 집계는 보고서 > 회고 검증 (evaluation/retro, #81).
+# 남은 일 (D-7, design.md §12 render_badges): 상태(status: superseded 등)와 배지 5종(inferred · flag_gated ·
+#   superseded · synthesized · exploratory). 지금 후보 파일에 status·flag_gated 값이 없어 표시하지 않음.
 # 도달성(reachability)은 표 열이 아니라 후보 상세(candidate_detail). 지금 파일에는 없음 → REACH_DETAIL_NONE.
 # public 은 열로 보이지 않지만 load_candidates 가 원래 dict 를 그대로 들고 있다 (#54 본문 6번).
 # 라벨: examples/output/labels.json 의 label(없으면 candidates.json label), fp 사유: labels.json fp_reason.
-# TODO(#54): #54 결정은 라벨러별 labels.<라벨러>.json. 지금 파일은 labels.json 하나에 항목마다 labeler.
-#            라벨 저장 버튼은 만들지 않음 (읽기만).
+# #54 결정 3(라벨러별 labels.<라벨러>.json)은 실제로 labels.json 하나(항목마다 labeler) + #83 독립 라벨
+#   (evaluation/candidate-labeling, 집계만)로 바뀜. 라벨 판정 기준표는 '라벨' 열 머리 ⓘ (label_criteria).
+# 남은 일: 라벨 저장 (design.md §12 save_label) — 대시보드는 읽기만.
 CANDIDATE_COLUMNS = ("서비스", "메서드", "Sink", "누락 Guard", "점수", "검토", "라벨", "fp 사유", "회고")
 
 # 비공개 후보 (docs/limitations.md L5, PR #79 scripts/mask_l5.py 와 같은 기준):
@@ -1332,6 +1357,23 @@ def candidate_detail(c: dict, labels_doc: dict | None) -> list[tuple[str, str]] 
     return rows
 
 
+LIMITATIONS_FILE = Path("docs/limitations.md")
+LABEL_CRITERIA_HEADING = "## 라벨 판정 기준표 (L4)"
+
+
+def label_criteria(root: Path | None = None) -> str | None:
+    """docs/limitations.md '라벨 판정 기준표 (L4)' 절의 표(tp·fp·hold 조건)를 문서 그대로. 없으면 None.
+
+    변종 후보 표 '라벨' 열 머리 ⓘ (design.md §12 save_label 의 기준표 표시). 문구를 바꾸거나 요약하지 않는다.
+    """
+    text = _read_text(_root(root) / LIMITATIONS_FILE)
+    if text is None or LABEL_CRITERIA_HEADING not in text:
+        return None
+    section = text.split(LABEL_CRITERIA_HEADING, 1)[1].split("\n## ", 1)[0]
+    rows = [line for line in section.splitlines() if line.startswith("|")]
+    return "\n".join(rows) or None
+
+
 def fp_reason_help(labels_doc: dict | None) -> str:
     """fp 사유 열 ⓘ: labels.json fp_reasons 의 코드 → 설명."""
     reasons = (labels_doc or {}).get("fp_reasons") or {}
@@ -1358,10 +1400,11 @@ def _code_ref_text(ref: Any) -> str:
     return f"{file}:{line}" if file and line else file
 
 
-def candidate_row(c: dict, labels_doc: dict | None = None) -> dict[str, Any]:
+def candidate_row(c: dict, labels_doc: dict | None = None, ranked: bool = True) -> dict[str, Any]:
     """후보 하나 → 표 한 줄 (CANDIDATE_COLUMNS). 값이 없으면 빈 문자열.
 
     비공개 후보(is_private)는 서비스·메서드·Sink 를 PRIVATE_TEXT 로 (라벨·fp 사유·누락 Guard 는 보임).
+    ranked=False (M7 순위 결과 없이 candidates.json 만 읽음) 이면 점수는 SCORE_NONE.
     """
     location = c.get("location") or {}
     review = c.get("review") or {}
@@ -1372,7 +1415,7 @@ def candidate_row(c: dict, labels_doc: dict | None = None) -> dict[str, Any]:
         "메서드": PRIVATE_TEXT if private else (location.get("method", "") if isinstance(location, dict) else ""),
         "Sink": PRIVATE_TEXT if private else _code_ref_text((c.get("matched") or {}).get("sink")),
         "누락 Guard": c.get("missing_guard", ""),
-        "점수": c.get("score", ""),
+        "점수": c.get("score", "") if ranked else SCORE_NONE,
         "검토": review.get("verdict", "") if isinstance(review, dict) else "",
         "라벨": candidate_label(c, labels_doc),
         "fp 사유": str(label_entry(c, labels_doc).get("fp_reason") or ""),

@@ -13,9 +13,10 @@ import streamlit as st
 
 from aosp1day.dashboard import data, ui
 
-TAB_HEIGHT = 560
-SCM_HEIGHT = 300        # .scm 코드 칸. 넘치면 칸 안에서만 스크롤
-JSON_HEIGHT = 470       # 원본 JSON 칸
+# 높이 px 는 1440×900 기준. 발표 노트북(1440×765)까지는 그대로, 900 보다 큰 창에서는 ui.vh 가 늘린다.
+TAB_HEIGHT = ui.vh(560)
+SCM_HEIGHT = ui.vh(300)        # .scm 코드 칸. 넘치면 칸 안에서만 스크롤
+JSON_HEIGHT = ui.vh(470)       # 원본 JSON 칸
 HIT_COLUMNS = ("file", "method", "line", "api", "snippet", "reason", "target_id")
 N_HELP = "WARN 기준 N값은 아직 정하지 않음 (docs/design.md 차분 검증 N값)"
 

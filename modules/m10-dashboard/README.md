@@ -4,6 +4,7 @@
 - 담당: 서진 (@seojinn0713)
 - 기능명세: [docs/feature-spec.md](../../docs/feature-spec.md) M10 (Streamlit 단독, 화면 D-1·D-3~D-7·D-9) · [docs/design.md](../../docs/design.md) §12
 - 화면 구성 결정: [#54](https://github.com/meonjalgwi/aosp-1day-pipeline/issues/54) — 상단 메뉴 5페이지, 각 페이지 안 요소는 탭. 미리 만든 파일만 읽음(실행·저장 버튼 없음)
+- #54 결정 3(라벨러별 파일 `labels.<라벨러>.json`)은 실제로는 `labels.json` 하나(항목마다 `labeler`) + #83 독립 라벨(`evaluation/candidate-labeling/`, 집계만)로 바뀌었습니다.
 
 ## 입력 / 출력
 
@@ -23,15 +24,19 @@
 | | (오른쪽) 회고 평가 요약 | `evaluation/retro/result.json`(#81) 의 일치 수(method·file) + 선택한 CVE 가 규칙 CVE 인 matches 행. 파일이 없으면 "회고 검증 결과 없음 (#81 병합 후 연결)" |
 | 취약 패턴 | 패턴 · 근거 코드 · 변경 메서드 | 유형별 역할 카드(Source·Guard·Sink / 추가된 조건·대상 API / 위험·안전 API), 카드별 줄 번호 기준, Guard 위치마다 `mode · effect`(#58) |
 | 탐지 규칙 | 규칙 원문 · 탐지 위치 · 원본 JSON | `.scm` 원문과 판정, 차분 검증 ①②③·허용 상한·분석 한계, 패치 전·후 탐지 위치 표, 원본 JSON(로컬 절대 경로는 상대 경로로) |
-| 변종 후보 | 후보 목록 | 9열 표(서비스·메서드·Sink·누락 Guard·점수·검토·라벨·fp 사유·회고) + 행을 고르면 아래 후보 상세 |
+| 변종 후보 | 후보 목록 | 9열 표(서비스·메서드·Sink·누락 Guard·점수·검토·라벨·fp 사유·회고) + 행을 고르면 아래 후보 상세. 점수는 M7 순위 결과가 있을 때만 (아래) |
 | 보고서 | 평가 결과 | 왼쪽: `evaluation.json` 주 지표 줄(Track A+B Precision·오탐률·κ) + 안쪽 탭 9개 (아래 "평가 결과 안쪽 탭"). 오른쪽: 제외 사유·보류 사유 표(기록 수, 합계 없음) |
 | | 보고서 미리보기 · 다운로드 | M9 공개용 보고서 (아래 "보고서 탭"). 선택한 CVE 의 `report.md` 가 있으면 그것을 먼저 |
 
 - 서비스 칸: `location.file` 이 `services/core/java/com/android/server/<패키지>/…` 이면 패키지(예: `wm`, `media`), `services/<모듈>/…` 이면 모듈(예: `autofill`), 그 밖은 파일 경로 그대로.
 - 라벨: `labels.json` 의 label, 없으면 `candidates.json` 의 label. fp 사유 설명은 열 머리 ⓘ (`labels.json` fp_reasons). 라벨 저장 버튼은 없음.
+- 라벨 판정 기준표: "라벨" 열 머리 ⓘ 에 [docs/limitations.md](../../docs/limitations.md) "라벨 판정 기준표 (L4)" 의 표(tp·fp·hold 조건)를 문서에서 그대로 읽어 보여 줌 (design.md §12).
+- 점수: `candidates.json`(M6) 의 `score` 0.0 은 "순위 안 매김" 기본값이라 `ranked_candidates.json`(M7)이 없으면 "–". 후보 수 캡션 ⓘ 에 "M7 순위 결과 미반영 (#93)". `ranked_candidates.json` 이 생기면 그 파일의 score 를 그대로 씀.
 - 후보 상세: 위치 `file:line`(스캔 대상 코드 기준) · snippet · missing_guard · reason · 라벨 note · verified · 도달성.
   도달성은 후보에 `reachability` 가 없어 "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성" (값이 생기면 그 값).
-- 1440×900 한 화면에 맞춤. 넘치는 내용은 칸·탭 안에서만 스크롤.
+- 발표 화면 크기: 1440×765 (발표 노트북, devicePixelRatio 2)와 1440×900 둘 다 페이지 스크롤 없음. 넘치는 내용은 칸·탭 안에서만 스크롤.
+  페이지 아래 여백을 Streamlit 기본 140px 에서 5px 로 줄여(`.streamlit/config.toml` `paddingBottom`) 765 에서도 칸·탭 높이가 900 과 같음.
+  900 보다 큰 창에서는 늘어난 만큼 칸·탭을 키움(`ui.vh`). 창 높이는 작은 JS 부품(`st.components.v2`)이 `window.innerHeight` 로 알려 주고, 값이 오기 전에는 765 기준으로 그림.
 
 ## 보고서 탭 (M9 공개용 보고서)
 
@@ -120,6 +125,9 @@ python scripts/check_latest_patch.py                 # examples/output 의 대�
 .venv/bin/python -m pytest -q tests/test_dashboard_data.py tests/test_dashboard_app.py tests/test_check_latest_patch.py
 ```
 
+화면 테스트(AppTest)는 창 높이 765·900 두 경우로 페이지마다 예외가 없는지, 높이가 창에 맞춰 바뀌는지 확인합니다 (765·900 은 같은 높이, 그보다 큰 창은 늘어남)
+(AppTest 에서는 JS 가 돌지 않아 `session_state["viewport_h"]` 로 넣음). 실제 브라우저 측정은 headless Chrome 으로 1440×765(DPR 2)·1440×900 에서 했습니다.
+
 ## 데이터 출처
 
 모든 파일 읽기는 [`aosp1day/dashboard/data.py`](../../aosp1day/dashboard/data.py) 한 곳에서 합니다. 화면은 읽기만 합니다.
@@ -144,13 +152,19 @@ python scripts/check_latest_patch.py                 # examples/output 의 대�
 | `examples/output/report/report_public.md` · `report_public.json` | M9 공개용 보고서 (`summary.public` true 일 때만 표시) |
 | `evaluation/retro/result.json` · `evaluation/reach/result.json` · `evaluation/baseline/result.json` | 회고 검증(#81) · 도달성(#65) · grep 비교(#71) 집계 (집계만 커밋, 후보별 rows.json 은 커밋 안 함) |
 | `evaluation/candidate-labeling/README.md` | 독립 라벨 일치도(#83) |
-| `examples/output/<CVE>/report.*` · `ranked_candidates.json` | 아직 없음 · 후보는 `candidates.json` 사용 |
+| `examples/output/<CVE>/report.*` · `ranked_candidates.json` | 아직 없음 · 후보는 `candidates.json` 사용 (점수 "–") |
+| `docs/limitations.md` "라벨 판정 기준표 (L4)" | "라벨" 열 머리 ⓘ (표 부분을 문서 그대로) |
 
 ## 남은 일
 
 - 후보별 도달성: #65 는 집계(`evaluation/reach/result.json`)만 커밋하고 후보별 결과(`rows.json`)는 L5 로 커밋하지 않음.
   그래서 후보 상세의 도달성은 후보에 `reachability` 가 생기기 전까지 "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성".
-- superseded: 후보 상태 배지(superseded 등 design.md §12 5종)는 아직 구현하지 않음.
+- 배지 5종·superseded: 후보 상태 배지(inferred · flag_gated · superseded · synthesized · exploratory, design.md §12)는 아직 구현하지 않음. 지금 후보 파일에 `status`·`flag_gated` 값이 없음.
+- 라벨 저장: design.md §12 `save_label`(근거 줄 입력·라벨러 기록)은 만들지 않음. 대시보드는 읽기만.
+- LLM 검토: "검토" 열(`review.verdict`, M7)은 후보 파일에 값이 없어 빈 칸.
+- 점수: M7 순위 결과(`ranked_candidates.json`)가 생기면 자동으로 그 점수를 표시.
+- 진입점 경로·원인 (D-3·D-4): `call_path.json`·`root_cause.json` 이 없어 개요에 표시하지 않음.
+- 한/영 보고서 전환 (D-9): M9 공개용 보고서는 한국어 하나.
 
 ## 구현 위치
 

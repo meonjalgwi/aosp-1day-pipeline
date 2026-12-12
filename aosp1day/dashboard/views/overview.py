@@ -2,6 +2,7 @@
 
 숫자 카드(#54 확정: 선택한 CVE 기준): 수정 유형 · 규칙 판정 · 변종 후보 수 · 판정 진행률.
 값이 없으면 0 이 아니라 '스캔 전' · '규칙 없음' · '–' (#59 현아 님 리뷰).
+남은 일 (D-3·D-4): 진입점 경로(call_path.json)·원인(root_cause.json, inferred) — 산출물이 없어 표시하지 않음.
 """
 
 from __future__ import annotations
@@ -14,7 +15,8 @@ import streamlit as st
 from aosp1day.dashboard import data, ui
 
 EMPTY = "–"
-TAB_HEIGHT = 405   # 숫자 카드(보조 문구 줄 포함)가 들어가 420 → 405 (1440×900 한 화면)
+# 높이 px 는 1440×900 기준. 발표 노트북(1440×765)까지는 그대로, 900 보다 큰 창에서는 ui.vh 가 늘린다.
+TAB_HEIGHT = ui.vh(405)   # 숫자 카드(보조 문구 줄 포함)가 들어가 420 → 405
 
 entry = ui.current_cve()
 
@@ -55,8 +57,10 @@ def _kpi_row(e: data.CveEntry | None) -> None:
 _kpi_row(entry)
 
 
-ROW_HEIGHTS = (155, 96)   # 1행(취약 메서드 목록이 길 수 있음) / 2행. 넘치면 칸 안에서만 스크롤
-ROW_HEIGHTS_WITH_EXCLUSION = (100, 90)   # 제외 정보 상자가 위에 있을 때: 1행을 줄여 탭 높이 안에 맞춤
+# 1행(취약 메서드 목록이 길 수 있음) / 2행. 넘치면 칸 안에서만 스크롤. 탭이 줄어든 만큼 1행이 주로 나눠 가짐
+ROW_HEIGHTS = (ui.vh(155, 0.5), ui.vh(96, 0.15))
+# 제외 정보 상자가 위에 있을 때: 1행을 줄여 탭 높이 안에 맞춤
+ROW_HEIGHTS_WITH_EXCLUSION = (ui.vh(100, 0.2), ui.vh(90, 0.15))
 
 
 def _cell(label: str, value: str, help: str | None = None, height: int = 96) -> None:
@@ -113,7 +117,7 @@ def _patch_info(e: data.CveEntry) -> None:
                 _cell(label, value, help, height)
 
 
-DIFF_HEIGHT = 248   # diff 코드 칸 높이. 넘치면 이 칸 안에서만 스크롤
+DIFF_HEIGHT = ui.vh(248)   # diff 코드 칸 높이. 넘치면 이 칸 안에서만 스크롤
 
 
 def _diff(e: data.CveEntry) -> None:

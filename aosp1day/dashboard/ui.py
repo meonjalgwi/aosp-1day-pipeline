@@ -72,6 +72,15 @@ def candidates(cve_id: str) -> list[dict] | None:
 
 
 @st.cache_data(show_spinner=False)
+def candidates_source(cve_id: str) -> str | None:
+    return data.candidates_source(cve_id)
+
+
+@st.cache_data(show_spinner=False)
+def label_criteria() -> str | None:
+    return data.label_criteria()
+
+
 @st.cache_data(show_spinner=False)
 def labels() -> dict | None:
     return data.load_labels()
@@ -230,6 +239,62 @@ def verdict_text(verdict: str) -> str:
     return f":{color}-badge[{icon} {verdict or '판정 없음'}]"
 
 
+# --------------------------------------------------------------------------- 화면 높이 (발표 노트북)
+# 칸·탭 높이(px)는 1440×900 기준으로 잡고, 900 보다 큰 창에서는 늘린다 (#93).
+# 발표 노트북은 1440×765 (devicePixelRatio 2). 아래 여백을 줄여(config.toml paddingBottom) 765 에서도 900 과 같은 높이.
+# Streamlit 은 창 크기를 알려 주지 않아서
+# 작은 JS 부품(st.components.v2)이 window.innerHeight 를 보내고, 값이 오기 전에는 가장 작은 765 로 그린다
+# (페이지가 넘치지 않게). 색·구성은 바꾸지 않는다.
+
+VIEWPORT_KEY = "viewport_h"   # 테스트는 이 값을 직접 넣어 765·900 을 확인 (AppTest 에서는 JS 가 돌지 않음)
+VIEWPORT_DESIGN = 900         # 페이지들의 px 높이를 잡은 기준
+VIEWPORT_MIN = 765            # 발표 노트북. 이보다 작은 창은 765 로 보고 그림 (페이지 스크롤이 생길 수 있음)
+VIEWPORT_MAX = 1200
+MIN_BOX = 60                  # 칸 하나의 최소 높이
+# 페이지 아래 여백: Streamlit 기본 140px 를 .streamlit/config.toml paddingBottom 5px 로 줄여 되찾은 높이.
+# 1440×900 에서 잡은 칸 높이는 창이 765 까지 작아져도 그대로 둔다 (765 보다 작은 창은 765 로 보고 그림).
+PADDING_DEFAULT = 140
+PADDING_BOTTOM = 5            # config.toml [theme] paddingBottom 과 같은 값 (테스트로 확인)
+PADDING_RECLAIMED = PADDING_DEFAULT - PADDING_BOTTOM   # 135 = 900 - 765
+
+_VIEWPORT_JS = """
+export default function(component) {
+  const { setStateValue } = component;
+  const send = () => setStateValue("h", window.innerHeight);
+  send();
+  let timer;
+  window.addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(send, 200); });
+}
+"""
+_viewport_probe = st.components.v2.component("aosp1day_viewport_probe", js=_VIEWPORT_JS)
+
+
+def viewport_probe() -> None:
+    """창 높이를 받아 session_state[VIEWPORT_KEY] 에 둔다. 머리 줄(가로)에 1px 로 넣어 높이를 차지하지 않음."""
+    result = _viewport_probe(key="viewport_probe", on_h_change=lambda: None, width=1)
+    h = getattr(result, "h", None) if result is not None else None
+    if isinstance(h, (int, float)) and h > 0:
+        st.session_state[VIEWPORT_KEY] = int(h)
+
+
+def viewport_height() -> int:
+    h = st.session_state.get(VIEWPORT_KEY) or VIEWPORT_MIN
+    return max(VIEWPORT_MIN, min(VIEWPORT_MAX, int(h)))
+
+
+def vh(px: int, share: float = 1.0) -> int:
+    """1440×900 기준 높이 px 를 지금 창 높이에 맞춤: 900 과의 차이 중 share 만큼을 이 칸이 나눠 가진다.
+
+    창이 900 보다 작으면 줄인 아래 여백(PADDING_RECLAIMED)만큼은 줄이지 않는다 → 765~900 에서는 900 과 같은 높이.
+    900 보다 크면 늘어난 만큼 키운다. 한 화면에 세로로 쌓인 칸들의 share 합은 1 이하로 둔다
+    (예: 탭 1.0, 탭 안 표 0.5 · 상세 0.5).
+    """
+    diff = viewport_height() - VIEWPORT_DESIGN
+    if diff < 0:
+        diff = min(0, diff + PADDING_RECLAIMED)
+    return max(MIN_BOX, round(px + share * diff))
+
+
 # --------------------------------------------------------------------------- 페이지 머리 · 필터 줄
 
 
@@ -239,6 +304,7 @@ def page_header(title: str, icon: str) -> None:
     with st.container(horizontal=True, vertical_alignment="bottom", gap="small"):
         st.markdown(f"## {icon} {title}", width="content")
         st.caption(_summary(entry), width="stretch")
+        viewport_probe()
         if st.button(
             "다시 읽기",
             icon=":material/refresh:",
