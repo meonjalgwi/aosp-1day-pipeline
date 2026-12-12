@@ -165,8 +165,8 @@ def rank(candidates: list[dict], *, root: Path, client: LlmClient | None, patter
 
 def revision_check(candidates_doc: dict, root: Path, reach_doc: dict | None = None) -> dict:
     """후보·AOSP 소스·도달성 결과가 같은 revision 인지 (#74 리뷰)."""
-    import subprocess
-    head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    from .ruleengine.scanner import git_revision   # git 이 없거나 git 저장소가 아니면 "" (앱 사용자 PC, #97)
+    head = git_revision(root)
     revs = {"candidates": candidates_doc.get("aosp_revision", "") or "", "aosp_root": head,
             "reach": ((reach_doc or {}).get("summary") or {}).get("aosp_revision", "") or ""}
     short = {k: v[:12] for k, v in revs.items() if v}

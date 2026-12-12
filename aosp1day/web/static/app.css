@@ -335,6 +335,7 @@ a.pill { text-decoration: none; }
 .stepc.running .dot { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 pre.code.log { max-height: 220px; overflow: auto; font-size: 11.5px; color: var(--muted); }
+pre.code, .card.tbl, .body { scrollbar-color: #4b3446 transparent; color-scheme: dark; }
 pre.code.ctx { overflow: auto; max-height: 420px; font-size: 12px; line-height: 1.6; white-space: pre; }
 pre.code.ctx .ln { display: block; }
 pre.code.ctx .ln i { display: inline-block; width: 44px; color: #6c6068; font-style: normal; user-select: none; }

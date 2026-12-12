@@ -169,3 +169,11 @@ def test_scan_with_llm_consent(app, tree, tmp_path, monkeypatch):
     assert res["summary"]["provider"] == "claude-cli"
     assert res["summary"]["llm_used"] == len(res["rows"]) > 0
     assert all(r["llm_priority"] == 5 for r in res["rows"])
+
+
+def test_rank_without_git(tmp_path, monkeypatch):
+    """git 이 없는 PC (앱 사용자): revision 확인이 예외 없이 '불일치'로 끝나야 한다."""
+    from aosp1day import prioritize
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    rc = prioritize.revision_check({"aosp_revision": ""}, tmp_path)
+    assert rc["aosp_root"] == "" and rc["match"] is False
