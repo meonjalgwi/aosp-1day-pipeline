@@ -599,8 +599,12 @@ def test_candidates_keep_public_and_map_columns(tmp_path: Path) -> None:
     rows = [data.candidate_row(c, fp_labels) for c in cands]
     assert list(rows[0]) == list(data.CANDIDATE_COLUMNS)
     assert rows[0] == {"서비스": "services/X.java", "메서드": "doX(int)", "Sink": "services/X.java:12",
-                       "누락 Guard": "UID_PACKAGE_BINDING", "점수": 0.7, "검토": "likely", "라벨": "fp",
+                       "누락 Guard": "UID_PACKAGE_BINDING", "점수": data.SCORE_NONE, "검토": "likely", "라벨": "fp",
                        "fp 사유": "INTERNAL_ONLY", "회고": "CVE-0000-0002 · guard"}
+    # candidates.json(M6) 에서 읽었으므로 점수는 '–' (#93). 같은 내용을 ranked_candidates.json 으로 두면 파일 값
+    (folder / "ranked_candidates.json").write_text(json.dumps({"candidates": [FAKE_CANDIDATE]}), encoding="utf-8")
+    ranked = data.load_candidates("CVE-X", root=tmp_path, local_output=False)
+    assert data.candidate_row(ranked[0], fp_labels)["점수"] == FAKE_CANDIDATE["score"] == 0.7
     # 두 번째 후보는 labels 에 없음 → 라벨은 candidates.json 값, 위치는 비공개
     assert rows[1]["라벨"] == "unreviewed" and rows[1]["메서드"] == data.PRIVATE_TEXT
     assert len(data.CANDIDATE_COLUMNS) == 9
@@ -1173,3 +1177,43 @@ def test_public_report_real_has_no_private_values() -> None:
     leaked = sum(1 for s in secret if s in text)
     if leaked:
         pytest.fail(f"공개용 보고서에 비공개 값 {leaked}개", pytrace=False)
+
+
+def test_candidate_row_score_dash_when_not_ranked() -> None:
+    """candidates.json(M6) 만 있으면 점수는 SCORE_NONE, ranked 이면 파일 값 그대로 (#93)."""
+    c = {"id": "X:1", "score": 0.0, "location": {"file": "a/B.java", "method": "m()"}}
+    assert data.candidate_row(c, None, ranked=False)["점수"] == data.SCORE_NONE == "–"
+    assert data.candidate_row(c, None)["점수"] == 0.0
+
+
+def test_candidates_source(tmp_path: Path) -> None:
+    folder = tmp_path / "examples/output/CVE-0"
+    folder.mkdir(parents=True)
+    assert data.candidates_source("CVE-0", tmp_path) is None
+    (folder / "candidates.json").write_text('{"candidates": []}', encoding="utf-8")
+    assert data.candidates_source("CVE-0", tmp_path) == "candidates.json"
+    (folder / "ranked_candidates.json").write_text('{"candidates": []}', encoding="utf-8")
+    assert data.candidates_source("CVE-0", tmp_path) == data.RANKED_FILE == "ranked_candidates.json"
+
+
+def test_label_criteria_from_doc(tmp_path: Path) -> None:
+    """docs/limitations.md 기준표 절의 표 줄만 그대로. 절이 없으면 None."""
+    real = data.label_criteria()
+    doc = (data.REPO_ROOT / "docs/limitations.md").read_text(encoding="utf-8")
+    assert real and all(line in doc.splitlines() for line in real.splitlines())
+    assert [line.split("|")[1].strip() for line in real.splitlines()[2:]] == ["`tp`", "`fp`", "`hold`"]
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/limitations.md").write_text("# 없음\n", encoding="utf-8")
+    assert data.label_criteria(tmp_path) is None
+
+
+def test_candidate_row_infers_ranking_from_loaded_file() -> None:
+    """ranked 인자 없이 불러도(웹 판 api.py) load_candidates 가 읽은 파일로 점수 '–' 를 고른다."""
+    cands = data.load_candidates("CVE-2023-40094")
+    assert data.candidates_source("CVE-2023-40094") == "candidates.json"
+    assert {data.candidate_row(c)["점수"] for c in cands} == {data.SCORE_NONE}
+    assert all(c.source == "candidates.json" for c in cands)
+    raw = json.loads((data.REPO_ROOT / "examples/output/CVE-2023-40094/candidates.json").read_text(encoding="utf-8"))
+    assert cands == raw["candidates"] and all(set(c) == set(r) for c, r in zip(cands, raw["candidates"]))   # 내용은 파일 그대로
+    import pickle
+    assert pickle.loads(pickle.dumps(cands[0])).source == "candidates.json"   # st.cache_data 를 거쳐도 유지

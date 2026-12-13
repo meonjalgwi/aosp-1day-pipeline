@@ -46,6 +46,7 @@ baseFontSize = 14
 baseRadius = "0.5rem"
 buttonRadius = "0.5rem"
 paddingTop = "1.25rem"
+paddingBottom = "5px"                 # 기본 140px → 5px: 발표 노트북(1440×765)에서 칸·탭 높이를 줄이지 않게 (ui.PADDING_RECLAIMED)
 headingFontWeights = [700, 700, 600, 600, 600, 600]
 headingFontSizes = ["2rem", "2rem", "1.0rem", "0.95rem", "0.9rem", "0.85rem"]
 

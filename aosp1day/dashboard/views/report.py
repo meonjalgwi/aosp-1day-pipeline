@@ -3,11 +3,12 @@
 #54 합의: 상단 메뉴 5페이지, 각 페이지 안 요소는 탭으로. eval.json 상세 결과는 보고서 화면 (본문 4번·정리표).
 - 평가 결과 탭: 전체 CVE 기준 (상단 CVE 선택과 무관). evaluation/evaluation.json(scripts/evaluate_candidates.py)을
   먼저, 없으면 eval.json(Evaluation 에 있는 키만), 둘 다 없으면 '평가 전' + 범위 밖 사유 표.
-  TODO(#54): 나연 님이 말한 '전체 요약'(유형별 개수·전체 PASS 등)은 카드 범위 질문에 현아 님 답이 온 뒤.
-  TODO(M11): 회고·Vanir 키는 M11 에서 정한 뒤 연결.
-- 보고서 미리보기 탭: 선택한 CVE 의 report.md.
-- 다운로드 탭: 선택한 CVE 의 report.* (파일 있을 때만).
-  TODO(F-1006·#54): 공개 모드(_public) 는 4주차.
+  #54 에서 숫자 카드는 선택한 CVE 기준, 전체 요약은 보고서로 정함 → 안쪽 탭 9개(규칙 유효성·유사 결함 탐지·
+  회고 검증(#81)·도달성(#65)·grep 비교(#71)·라벨 일치도(#83) 등)와 오른쪽 제외·보류 사유 표.
+  Vanir 비교는 미실시 (docs/limitations.md L7).
+- 보고서 미리보기 탭: 선택한 CVE 의 report.md 가 있으면 그것, 없으면 M9 공개용 보고서(report/report_public.md, CVE 전체).
+- 다운로드 탭: 선택한 CVE 의 report.* 가 있으면 그것, 없으면 공개용 report_public.md·json (summary.public 이 true 일 때만).
+- 남은 일: 한/영 보고서 전환 (D-9) — M9 공개용 보고서는 한국어 하나.
 """
 
 from __future__ import annotations
@@ -17,15 +18,18 @@ import streamlit as st
 
 from aosp1day.dashboard import data, ui
 
-TAB_HEIGHT = 540   # 위에 스캔 기준 줄이 있어 560 → 540 (1440×900 한 화면)
-PREVIEW_HEIGHT = 450   # report.md 미리보기 칸. 넘치면 칸 안에서만 스크롤
+# 높이 px 는 1440×900 기준. 발표 노트북(1440×765)까지는 그대로, 900 보다 큰 창에서는 ui.vh 가 늘린다.
+TAB_HEIGHT = ui.vh(540)   # 위에 스캔 기준 줄이 있어 560 → 540
+PREVIEW_HEIGHT = ui.vh(450)   # report.md 미리보기 칸. 넘치면 칸 안에서만 스크롤
 EVAL_PENDING = "평가 전 (M11)"
 REPORT_PENDING = "보고서 생성 전 (M9)"
 
 entry = ui.current_cve()
 
 
-EVAL_INNER_HEIGHT = 370   # evaluation.json 세부 탭 높이. 넘치면 이 탭 안에서만 스크롤
+EVAL_INNER_HEIGHT = ui.vh(370)   # evaluation.json 세부 탭 높이. 넘치면 이 탭 안에서만 스크롤
+REASON_TABLE_MAX = ui.vh(213, 0.7)   # 사유 표 최대 높이 (5줄). 넘치면 표 안에서만 스크롤
+PER_CVE_HEIGHT = ui.vh(260)      # eval.json per_cve 표 (evaluation.json 이 없을 때만)
 
 
 def _evaluation(ev: dict) -> None:
@@ -61,13 +65,13 @@ def _evaluation(ev: dict) -> None:
             {"항목": "규칙 채택률 (PASS / HISTORICAL 제외 전체)",
              "값": f"{data.pct(rv.get('adoption_rate_target'))} (대상 {rv.get('target_non_historical', '–')})"},
         ]
-        st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto")
+        ui.table(pd.DataFrame(rows), hide_index=True, height="auto")
     with scan_tab:
-        st.dataframe(pd.DataFrame(data.scan_rows(ev)), hide_index=True, height="auto", placeholder="–")
+        ui.table(pd.DataFrame(data.scan_rows(ev)), hide_index=True, height="auto", placeholder="–")
     with acc_tab:
-        st.dataframe(pd.DataFrame(data.accuracy_rows(ev)), hide_index=True, height="auto", placeholder="–")
+        ui.table(pd.DataFrame(data.accuracy_rows(ev)), hide_index=True, height="auto", placeholder="–")
     with fp_tab:
-        st.dataframe(pd.DataFrame(data.fp_reason_rows(ev)), hide_index=True, height="auto", placeholder="–")
+        ui.table(pd.DataFrame(data.fp_reason_rows(ev)), hide_index=True, height="auto", placeholder="–")
     with retro_tab:
         _retro_tab()
     with reach_tab:
@@ -128,7 +132,7 @@ def _revision_check(revision: str, what: str) -> None:
 
 def _table(rows: list[dict]) -> None:
     if rows:
-        st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
+        ui.table(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
     else:
         st.caption("–")
 
@@ -192,7 +196,7 @@ def _eval_section() -> bool:
     st.caption(f"per_cve {len(per_cve)}건")
     if per_cve:
         rows = [{k: c.get(k) for k in data.EVAL_PER_CVE} for c in per_cve]
-        st.dataframe(pd.DataFrame(rows, columns=list(data.EVAL_PER_CVE)), hide_index=True, height=260,
+        ui.table(pd.DataFrame(rows, columns=list(data.EVAL_PER_CVE)), hide_index=True, height=PER_CVE_HEIGHT,
                      placeholder="–")
 
 
@@ -212,7 +216,7 @@ def _latest_section(compact: bool = False) -> None:
         return
     rows = [{"CVE": cve, "판정": c.get("verdict", "–"), "확인 위치": data.checked_in_text(c),
              "원래 위치 재탐지": c.get("rule_hits_at_original")} for cve, c in checks.items()]
-    st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
+    ui.table(pd.DataFrame(rows), hide_index=True, height="auto", placeholder="–")
 
 
 def _reason_table(items: list[data.ReasonCount], with_notes: bool) -> None:
@@ -222,7 +226,8 @@ def _reason_table(items: list[data.ReasonCount], with_notes: bool) -> None:
     if not rows:
         st.caption("없음")
         return
-    st.dataframe(pd.DataFrame(rows), hide_index=True, height="auto")
+    auto = 35 * (len(rows) + 1) + 3   # st.dataframe 의 "auto" 높이 (줄 35px + 머리 줄)
+    ui.table(pd.DataFrame(rows), hide_index=True, height=auto if auto <= REASON_TABLE_MAX else REASON_TABLE_MAX)
 
 
 def _scope_section() -> None:

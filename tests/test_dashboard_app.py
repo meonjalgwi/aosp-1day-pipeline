@@ -44,10 +44,12 @@ def _raw_hold_text(cve: str) -> str:
     return "보류 — " + ", ".join(f"{c} ({inv['hold_reason_codes'][c]})" for c in case["hold_reasons"])
 
 
-def _run(page: str, cve: str | None = None) -> AppTest:
+def _run(page: str, cve: str | None = None, viewport: int | None = None) -> AppTest:
     at = AppTest.from_file(str(APP), default_timeout=30)
     if cve:
         at.session_state["cve_id"] = cve
+    if viewport:
+        at.session_state["viewport_h"] = viewport   # AppTest 에서는 JS(창 높이 부품)가 돌지 않아 직접 넣음
     at.run()
     if page != "views/overview.py":
         at.switch_page(page)
@@ -912,7 +914,8 @@ def test_candidates_page_labels_and_l5(tmp_repo: Path) -> None:
     assert not at.exception, [e.value for e in at.exception]
     cap = next(c for c in at.caption if c.value.startswith("후보 "))
     assert cap.value == "후보 4개 · 위치 비공개 (L5) 3개"
-    assert cap.help == "- 공개 기준: 가짜 공개 기준\n- 라벨러 A: 가짜 1차 · B: 미정"
+    assert cap.help.startswith("- 공개 기준: 가짜 공개 기준\n- 라벨러 A: 가짜 1차 · B: 미정\n")   # + 점수 줄 (순위 결과 없음)
+    assert data.RANKING_NOTE in cap.help.splitlines()[-1]
     df = at.dataframe[0].value
     assert list(df["라벨"]) == ["fp", "tp", "hold", "unreviewed"]
     assert list(df["fp 사유"]) == ["FAKE_FP", "", "", ""]
@@ -1384,7 +1387,7 @@ LABEL_AGREEMENT_PATH = "evaluation/candidate-labeling/README.md"   # #83 병합�
 
 
 def _copy_label_agreement(root: Path) -> str:
-    return _copy_from_worktree(root, LABEL_AGREEMENT_PATH).decode("utf-8")
+    return _copy_from_worktree(root, LABEL_AGREEMENT_PATH).decode("utf-8").replace("\r\n", "\n")
 
 
 def _expected_kappa_text(root: Path) -> str:
@@ -1531,3 +1534,172 @@ def test_no_merge_pending_text_on_real_screens() -> None:
             texts.append(_screen_text(_select_row(_run("views/candidates.py", e.cve_id), e.cve_id, 0)))
     found = sum(t.count("병합 후 연결") for t in texts)
     assert found == 0, f"'병합 후 연결' {found}곳"
+
+
+# ----------------------------------------------------------------- 발표 화면 크기 (1440×765 · 1440×900)
+
+
+VIEWPORTS = (765, 900)   # 발표 노트북 1440×765 (DPR 2), 기본 1440×900
+
+
+def _tab_heights(at: AppTest) -> list[int]:
+    """화면에 있는 st.tabs 의 고정 높이(px), 위에서부터."""
+    from streamlit.testing.v1.element_tree import Block
+    out: list[int] = []
+
+    def walk(node) -> None:
+        if isinstance(node, Block) and node.type == "tab_container":
+            out.append(node.proto.height_config.pixel_height)
+        for child in getattr(node, "children", {}).values():
+            walk(child)
+
+    walk(at.main)
+    return out
+
+
+@pytest.mark.parametrize("cve", ["CVE-2023-40094", "CVE-2023-40109", "CVE-2023-21244"])
+@pytest.mark.parametrize("page", list(PAGES))
+def test_pages_follow_viewport_height(page: str, cve: str) -> None:
+    """창 높이 765·900 둘 다 예외 없음. 아래 여백을 줄였으므로(paddingBottom) 765 에서도 900 과 같은 높이,
+    900 보다 큰 창(1000)에서는 바깥 탭이 늘어난 만큼(100px) 커진다."""
+    heights = {}
+    for vp in (*VIEWPORTS, 1000):
+        at = _run(page, cve, viewport=vp)
+        assert not at.exception, (vp, [e.value for e in at.exception])
+        heights[vp] = _tab_heights(at)
+    assert heights[765] == heights[900], heights
+    assert heights[1000][0] - heights[900][0] == 1000 - 900, heights
+
+
+def test_viewport_default_is_smallest() -> None:
+    """창 높이를 아직 모르면(첫 화면·AppTest) 가장 작은 765 기준으로 그려 페이지가 넘치지 않게."""
+    at_default, at_765 = _run("views/candidates.py", "CVE-2023-40094"), _run("views/candidates.py", "CVE-2023-40094", 765)
+    assert _tab_heights(at_default) == _tab_heights(at_765)
+
+
+# ----------------------------------------------------------------- 변종 후보: 점수 · 라벨 판정 기준표
+
+
+def _caption_with(at: AppTest, text: str):
+    return next(c for c in at.caption if c.value.startswith(text))
+
+
+def test_candidate_score_dash_without_ranking() -> None:
+    """ranked_candidates.json(M7) 이 없으면 candidates.json 의 score(0.0 = 순위 안 매김)를 '–' 로. 개수는 파일에서 셈."""
+    cve = "CVE-2023-40094"
+    folder = ROOT / "examples/output" / cve
+    assert not (folder / "ranked_candidates.json").exists()
+    cands = json.loads((folder / "candidates.json").read_text(encoding="utf-8"))["candidates"]
+    at = _run("views/candidates.py", cve)
+    scores = list(at.dataframe[0].value["점수"])
+    assert scores == [data.SCORE_NONE] * len(cands)
+    assert {c["score"] for c in cands} == {0.0}   # 파일 값은 그대로 (화면만 '–')
+    cap = _caption_with(at, f"후보 {len(cands)}개")
+    assert data.RANKING_NOTE in cap.help and data.RANKING_NOTE == "M7 순위 결과 미반영 (#93)"
+
+
+def test_candidate_score_from_ranked_file(tmp_repo: Path) -> None:
+    """ranked_candidates.json 이 있으면 그 파일의 score 를 그대로 (연결 지점). ⓘ 에 '미반영' 문구 없음."""
+    _fake_candidates_with_labels(tmp_repo)
+    folder = tmp_repo / "examples/output/CVE-2023-40105"
+    ranked = json.loads((folder / "candidates.json").read_text(encoding="utf-8"))
+    for c, score in zip(ranked["candidates"], (0.83, 0.21)):
+        c["score"] = score
+    (folder / "ranked_candidates.json").write_text(json.dumps(ranked), encoding="utf-8")
+    at = _run("views/candidates.py", "CVE-2023-40105")
+    assert list(at.dataframe[0].value["점수"]) == [c["score"] for c in ranked["candidates"]]
+    assert data.RANKING_NOTE not in (_caption_with(at, "후보 ").help or "")
+
+
+def test_label_column_help_is_limitations_table() -> None:
+    """'라벨' 열 머리 ⓘ = docs/limitations.md 라벨 판정 기준표의 표 줄 그대로 (머리 줄 + tp·fp·hold)."""
+    doc = (ROOT / "docs/limitations.md").read_text(encoding="utf-8").splitlines()
+    want = [next(line for line in doc if line.startswith(f"| `{lab}` |")) for lab in ("tp", "fp", "hold")]
+    head = doc[doc.index(next(line for line in doc if line.startswith("## 라벨 판정 기준표"))) + 2]
+    at = _run("views/candidates.py", "CVE-2023-40094")
+    help_text = json.loads(at.dataframe[0].proto.columns)["라벨"]["help"]
+    assert help_text.splitlines() == [head, "| --- | --- |", *want]
+
+
+def test_padding_bottom_matches_reclaimed_height() -> None:
+    """config.toml paddingBottom 과 ui.PADDING_BOTTOM 이 같고, 줄인 여백이 765·900 차이(135px)와 같다."""
+    import tomllib
+    from aosp1day.dashboard import ui
+    theme = tomllib.loads((ROOT / ".streamlit/config.toml").read_text(encoding="utf-8"))["theme"]
+    assert theme["paddingBottom"] == f"{ui.PADDING_BOTTOM}px"
+    assert ui.PADDING_RECLAIMED == ui.VIEWPORT_DESIGN - ui.VIEWPORT_MIN == 135
+
+
+def test_views_draw_tables_through_ui_table() -> None:
+    """표는 ui.table 로만 그린다: st.dataframe 의 크기 조절 손잡이(right:-10px)가 고정 높이 탭에
+    가로 스크롤을 만들어 화면이 옆으로 밀리던 문제(보고서 > 평가 결과·변종 후보) 재발 방지. 실제 측정은 README."""
+    views = ROOT / "aosp1day/dashboard/views"
+    direct = {p.name: p.read_text(encoding="utf-8").count("st.dataframe(") for p in sorted(views.glob("*.py"))}
+    assert all(n == 0 for n in direct.values()), direct
+    from aosp1day.dashboard import ui
+    assert ui.TABLE_EDGE >= 10
+
+
+# ----------------------------------------------------------------- 상태 버튼 ↔ 선택한 CVE (#93 B안)
+
+
+def _status_buttons(at: AppTest):
+    return at.get("button_group")[0]
+
+
+def _first_with(status: str) -> str:
+    """상태 버튼이 고를 CVE: CVE 목록(data.load_cve_list 순서)에서 그 상태를 가진 첫 CVE."""
+    return next(e.cve_id for e in data.load_cve_list() if status in e.status_values)
+
+
+def _changed_notes(at: AppTest) -> list[str]:
+    return [c.value for c in at.caption if "로 바뀜" in c.value]
+
+
+def test_status_button_switches_cve_to_first_of_status() -> None:
+    """선택한 CVE 가 그 상태가 아니면 그 상태의 첫 CVE 로 바뀌고 'CVE-… 로 바뀜' 한 줄."""
+    at = _run("views/overview.py", "CVE-2023-40105")          # READY
+    _status_buttons(at).set_value("HISTORICAL").run()
+    want = _first_with("HISTORICAL")
+    assert at.session_state["cve_id"] == want
+    assert _changed_notes(at) == [f":material/swap_horiz: {want} 로 바뀜"]
+    assert "HISTORICAL" in next(c.help for c in at.caption if "로 바뀜" in c.value)
+    at.run()                                                  # 다음 실행에서는 문구가 사라짐
+    assert _changed_notes(at) == [] and at.session_state["cve_id"] == want
+
+
+def test_status_button_keeps_cve_of_same_status_and_all() -> None:
+    """이미 그 상태인 CVE 는 그대로, '전체' 는 CVE 를 바꾸지 않음."""
+    at = _run("views/overview.py", "CVE-2023-40109")          # READY (첫 READY 아님)
+    assert _first_with("READY") != "CVE-2023-40109"
+    _status_buttons(at).set_value("READY").run()
+    assert at.session_state["cve_id"] == "CVE-2023-40109" and _changed_notes(at) == []
+    _status_buttons(at).set_value("EXCLUDED").run()
+    moved = at.session_state["cve_id"]
+    assert moved == _first_with("EXCLUDED")
+    _status_buttons(at).set_value("전체").run()
+    assert at.session_state["cve_id"] == moved and _changed_notes(at) == []
+
+
+def test_picking_cve_sets_status_button() -> None:
+    """팝오버에서 CVE 를 고르면 상태 버튼이 그 CVE 의 상태로. 상태가 둘인 48549 는 '전체'."""
+    at = _run("views/overview.py", "CVE-2023-40105")
+    at.radio[0].set_value("CVE-2023-40091").run()            # '전체' 목록에서 고름
+    assert at.session_state["cve_id"] == "CVE-2023-40091"
+    assert _status_buttons(at).value == "EXCLUDED"
+    entry = {e.cve_id: e for e in data.load_cve_list()}["CVE-2025-48549"]
+    assert len(set(entry.status_values)) == 2                # 두 파일에 다른 상태 (파일에서 확인)
+    _status_buttons(at).set_value("NEEDS_WORK").run()
+    at.radio[0].set_value("CVE-2025-48549").run()
+    assert at.session_state["cve_id"] == "CVE-2025-48549" and _status_buttons(at).value == "전체"
+
+
+def test_status_and_cve_kept_across_pages() -> None:
+    """버튼으로 바뀐 CVE 와 버튼 상태가 페이지를 옮겨도 그대로."""
+    at = _run("views/overview.py", "CVE-2023-40105")
+    _status_buttons(at).set_value("NEEDS_WORK").run()
+    want = _first_with("NEEDS_WORK")
+    for page in ("views/rules.py", "views/candidates.py", "views/report.py"):
+        at.switch_page(page).run()
+        assert not at.exception, [e.value for e in at.exception]
+        assert at.session_state["cve_id"] == want and _status_buttons(at).value == "NEEDS_WORK"

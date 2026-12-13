@@ -12,8 +12,9 @@ import streamlit as st
 
 from aosp1day.dashboard import data, ui
 
-TAB_HEIGHT = 560
-CARD_HEIGHT = 480   # 탭 안 카드 높이. 항목이 많으면 카드 안에서만 스크롤
+# 높이 px 는 1440×900 기준. 발표 노트북(1440×765)까지는 그대로, 900 보다 큰 창에서는 ui.vh 가 늘린다.
+TAB_HEIGHT = ui.vh(560)
+CARD_HEIGHT = ui.vh(480)   # 탭 안 카드 높이. 항목이 많으면 카드 안에서만 스크롤
 
 # 역할 → 카드에 표시할 키 (D-0 에서 확인한 실제 키만)
 ROLE_FIELDS: dict[str, tuple[str, ...]] = {
@@ -133,7 +134,7 @@ def _changes_tab() -> None:
         st.caption("–")
         return
     rows = [{k: c.get(k, "") for k in CHANGE_COLUMNS} for c in changes]
-    st.dataframe(pd.DataFrame(rows, columns=list(CHANGE_COLUMNS)), hide_index=True, height="auto")
+    ui.table(pd.DataFrame(rows, columns=list(CHANGE_COLUMNS)), hide_index=True, height="auto")
 
 
 pattern_tab, evidence_tab, changes_tab = st.tabs(["패턴", "근거 코드", "변경 메서드"], height=TAB_HEIGHT)
