@@ -27,7 +27,7 @@
 
 | 산출물 | 위치 | 설명 |
 | --- | --- | --- |
-| 정답 데이터 (**초안, 셋 합의 필요**) | [`baselines/ground_truth.json`](../../baselines/ground_truth.json) | 기준선 2건(CVE-2023-40105, CVE-2024-0037). 공통 형식(`patch`/`vuln_pattern`/`rule`) + 합의용 `manual`(변경 메서드, 패치 전 문제 조건, 복구된 보안 조건, 탐지 위치) |
+| 정답 데이터 (**팀 합의 완료**) | [`baselines/ground_truth.json`](../../baselines/ground_truth.json) | 기준선 2건(CVE-2023-40105, CVE-2024-0037). 공통 형식(`patch`/`vuln_pattern`/`rule`) + 합의용 `manual`(변경 메서드, 패치 전 문제 조건, 복구된 보안 조건, 탐지 위치) |
 | Guard 사전 초안 | [`config/guard_dictionary.json`](../../config/guard_dictionary.json) | `PERMISSION` · `CALLER_UID` · `UID_PACKAGE_BINDING` · `APP_OPS` · `CROSS_USER` · `URI_USER_BOUNDARY` · `BINDER_IDENTITY` |
 | 추출기 | [`aosp1day/analysis/`](../../aosp1day/analysis/) | Tree-sitter 로 변경 클래스·메서드, 추가·삭제 조건문, 호출 API, 추가된 보안 검사 추출 + `pattern_type` 분류 |
 | 패턴 | [`patterns/<CVE>.json`](../../patterns/) | 추출기 출력. 공통 형식 그대로라 C 가 `ground_truth.json` 대신 바로 읽을 수 있다. `rule` 은 비워 두고 C 가 채움. 세부 추출 결과는 `analysis` |
