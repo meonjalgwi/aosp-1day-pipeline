@@ -1387,7 +1387,7 @@ LABEL_AGREEMENT_PATH = "evaluation/candidate-labeling/README.md"   # #83 병합�
 
 
 def _copy_label_agreement(root: Path) -> str:
-    return _copy_from_worktree(root, LABEL_AGREEMENT_PATH).decode("utf-8")
+    return _copy_from_worktree(root, LABEL_AGREEMENT_PATH).decode("utf-8").replace("\r\n", "\n")
 
 
 def _expected_kappa_text(root: Path) -> str:
