@@ -117,7 +117,7 @@ flowchart TB
 | **M7** Prioritizer | 도달성 점수 + LLM 질문 분해(앱 도달·검사 누락·영향). 외부 전송은 동의 시에만 | ✅ |
 | **M8** Verifier | AVD 수동 도달 확인 1건. 자동화·영향 재현은 향후 과제 | 🟨 일부 |
 | **M9** Reporter | 후보별 근거 보고서 (Markdown·JSON), 공개용 마스킹 `--public` | ✅ |
-| **M10** Dashboard | Streamlit, 5페이지(개요·취약 패턴·탐지 규칙·변종 후보·보고서) | ✅ 1차(#59) · 2차(#84) 완료 |
+| **M10** Dashboard | 내용(페이지 구성·표시 값·데이터 읽기 `data.py`·화면 안 L5 가림): #59·#84·#94 / 화면: 웹 판 #96(메인, [배포 주소](https://meonjalgwi.github.io/aosp-1day-pipeline/))·Streamlit 판 | ✅ 1차(#59) · 2차(#84) · 3차(#94) 완료 |
 | **M11** Evaluation | hold-out 2회, grep 비교, 회고 검증, 독립 라벨 일치도 | ✅ |
 
 ---
