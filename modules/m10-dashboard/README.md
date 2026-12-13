@@ -90,6 +90,41 @@
 - 변종 후보·보고서 위 "스캔 기준: Android 17 (android17-qpr2-release@008444ab)": revision 은 `candidates.json` 의 aosp_revision,
   브랜치는 `dataset/aosp_target.md`. 서로 다르면 경고 한 줄.
 
+## 웹 대시보드 (HTML/CSS + JSON API)
+
+Streamlit 판과 같은 기능을 프론트(HTML/CSS/JS)와 백엔드(JSON API)로 나눈 판입니다. 디자인은 Figma "먼잘귀 변종 탐지 대시보드"(Screens 페이지, 화면마다 기능 메모)를 따릅니다.
+
+```bash
+aosp1day web                  # http://127.0.0.1:8600 (다른 포트는 --port, 끌 때는 Ctrl+C)
+```
+
+- 추가 패키지 없음: 서버는 표준 라이브러리 `http.server`, 프론트는 빌드 없는 정적 파일.
+- 백엔드 [`aosp1day/web/api.py`](../../aosp1day/web/api.py): 페이지별 JSON. 파일 읽기는 전부 `data.py` 그대로 (새 숫자 계산 없음).
+  L5 는 `data.candidate_row`·`data.candidate_detail` 결과만 넘겨서 지킴 (비공개 후보 상세는 `null`).
+- 서버 [`aosp1day/web/server.py`](../../aosp1day/web/server.py): `/api/meta`, `/api/cve/<CVE>/{overview,patterns,rules,candidates}`, `/api/report[?cve=]`, `/api/report/file/<name>[?cve=]`.
+  요청마다 파일을 다시 읽음 (캐시 없음, 화면의 ↻ 버튼). 정적 파일은 폴더 밖으로 나갈 수 없음.
+- 프론트 [`aosp1day/web/static/`](../../aosp1day/web/static): `index.html` · `app.css`(Figma theme 변수와 같은 이름) · `app.js`.
+  주소에 상태가 남음 (`#/candidates?cve=CVE-2024-0037&row=0`). 언어 버튼(EN/KO)은 UI 문구만 바꾸고 파일 원문은 그대로, 선택은 localStorage.
+  글꼴: 영문·숫자 Poppins, 코드 IBM Plex Mono (Google Fonts, 오프라인이면 시스템 글꼴), 한글 Pretendard (`dashboard/static` 재사용).
+- 반응형: 1440×900 기준, 1280×800 에서 글자·여백 줄임, 1100 미만은 사이드바 아이콘만.
+- **정적 판 · GitHub Pages**: <https://meonjalgwi.github.io/aosp-1day-pipeline/> (main 에 머지될 때마다 자동 배포).
+  [`scripts/build_static_web.py`](../../scripts/build_static_web.py) 가 API 응답을 `data/*.json` 으로 미리 뽑아 서버 없이 열리는 폴더(`_site/`)를 만든다.
+  [`.github/workflows/pages.yml`](../../.github/workflows/pages.yml): `mask_l5.py --check` → `tests/test_web_api.py` → 빌드 → 배포. 마스킹 확인이 실패하면 배포하지 않는다.
+  처음 한 번: 레포 Settings → Pages → Source 를 "GitHub Actions" 로. 커밋된 데이터만 쓰므로 로컬 `output/` 결과는 들어가지 않는다.
+
+  ```bash
+  python scripts/build_static_web.py && python -m http.server -d _site 8700   # 로컬에서 정적 판 확인
+  ```
+- 테스트: `tests/test_web_api.py` — 모든 CVE × 4페이지 + 보고서 응답, 정적 파일 경로 막기, 그리고
+  **모든 API 응답과 내려받기 파일에 비공개 후보의 file:줄·snippet·note·원본 id 가 없는지** (Streamlit `check_no_private_leak` 과 같은 기준).
+  저장소 데이터는 이미 마스킹(#79)돼 있어 비교할 원본 값이 없으므로, **원본으로 실제 값 비교**는
+  `test_no_leak_with_original_unmasked_data` 가 한다. 원본(`output/private/labels.json`, `output/private/<CVE>/candidates.json`)이
+  있는 로컬에서만 돌고, 없으면 건너뜀. 다른 위치면 `AOSP1DAY_L5_PRIVATE_DIR=<폴더>`.
+
+  ```bash
+  python -m pytest -q tests/test_web_api.py -rs     # 원본이 있으면 1 skipped 가 아니라 전부 passed 여야 함
+  ```
+
 ## 공개 기준 (L5 마스킹)
 
 [docs/limitations.md](../../docs/limitations.md) L5, PR #79 `scripts/mask_l5.py` 와 같은 기준을 항상 적용합니다 (전환 버튼 없음).

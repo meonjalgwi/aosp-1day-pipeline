@@ -27,3 +27,6 @@ evaluation/holdout*/sources/*/after/
 # M10 대시보드 대표 결과 (#54)
 !examples/output/
 !examples/output/*/rules/
+
+# M10 웹 대시보드 정적 판 (scripts/build_static_web.py, Pages 배포용)
+_site/

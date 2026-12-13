@@ -14,6 +14,7 @@
     aosp1day eval      _ --baselines baselines/          # 여러 CVE 평가 (cve_id 자리는 무시)
     aosp1day run       CVE-2024-xxxx [--start pattern]   # 전체 또는 특정 단계부터
     aosp1day dashboard [--port 8501]                     # M10 Streamlit 대시보드
+    aosp1day web [--port 8600]                           # M10 웹 대시보드 (HTML/CSS + JSON API)
     aosp1day extract   CVE-2024-xxxx [--sources sources/<CVE>] [--out patterns/<CVE>.json]
                                                          # M2 추출기: 패치 전·후 소스 -> 수정 패턴
 """
@@ -136,6 +137,11 @@ def build_parser() -> argparse.ArgumentParser:
     dash = sub.add_parser("dashboard", help="M10 Web Dashboard (Streamlit) 실행")
     dash.add_argument("--port", type=int, default=8501)
 
+    # 웹 대시보드 (HTML/CSS 프론트 + JSON API, 표준 라이브러리 서버)
+    web = sub.add_parser("web", help="M10 웹 대시보드 (HTML/CSS + JSON API) 실행")
+    web.add_argument("--port", type=int, default=8600)
+    web.add_argument("--host", default="127.0.0.1")
+
     return parser
 
 
@@ -164,6 +170,11 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     config = Config.load(args.config)
     pipeline = Pipeline(config)
+
+    if args.command == "web":
+        from .web.server import serve
+        serve(args.host, args.port)
+        return 0
 
     if args.command == "dashboard":
         import subprocess
