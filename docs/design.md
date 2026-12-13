@@ -873,7 +873,7 @@ STANDALONE = (Evaluator, Harness, Verifier)    # Harness·Verifier 는 후속 �
 
 **1주차 마일스톤 (11/30 최소 완료선).** A: 후보 10건 상태 분류, 기준선 2건 전·후 코드 확보 · B: 기준선 2건 수동 정답, CVE-2023-40105 패턴 JSON · C: `perm_guard` 템플릿, CVE-2023-40105 차분 검증 · 공동: 유형 커버리지 표, 제외 사례 표, 기준선 1건 E2E 데모. (v2.1 의 "5주차 수직 관통"을 대체. M3·M4 는 1주차 E2E 에서 빼고 `ground_truth.json` 의 S·G·S 로 대신한다.)
 
-**기준선 (확정).** CVE-2023-40105 (`ActivityManagerService.backupAgentCreated`, `UID_PACKAGE_BINDING` 추가) · CVE-2024-0037 (Autofill `sanitizeSlice`·`sanitizeRemoteView`, `URI_USER_BOUNDARY` 추가). 둘 다 `GUARD_ADDITION`. CVE-2023-21113 은 Development 데이터 겸 대체 기준선. 정답: [`baselines/ground_truth.json`](../baselines/ground_truth.json) (셋 합의 전 초안). 이전 선정 메모(CVE-2024-31312·CVE-2025-48549·CVE-2023-21098 범위 판정)는 [walkthrough-cve-2023-40105.md](walkthrough-cve-2023-40105.md) 0절 참고.
+**기준선 (확정).** CVE-2023-40105 (`ActivityManagerService.backupAgentCreated`, `UID_PACKAGE_BINDING` 추가) · CVE-2024-0037 (Autofill `sanitizeSlice`·`sanitizeRemoteView`, `URI_USER_BOUNDARY` 추가). 둘 다 `GUARD_ADDITION`. CVE-2023-21113 은 Development 데이터 겸 대체 기준선. 정답: [`baselines/ground_truth.json`](../baselines/ground_truth.json) (팀 합의 완료, #41). 이전 선정 메모(CVE-2024-31312·CVE-2025-48549·CVE-2023-21098 범위 판정)는 [walkthrough-cve-2023-40105.md](walkthrough-cve-2023-40105.md) 0절 참고.
 
 <details>
 <summary>v2.1 시점 계획 (참고용, 더 이상 쓰지 않음)</summary>
@@ -929,7 +929,7 @@ STANDALONE = (Evaluator, Harness, Verifier)    # Harness·Verifier 는 후속 �
 
 - 스캔할 `aosp_revision` 과 회고 검증용 과거 리비전
 - LLM provider·model 과 CVE당 호출 상한 (M4 1회, M5 최대 3회, M7 최대 K회)
-- ~~기준선 CVE 3~5건 선정~~ → 2건 확정 (v2.5, §14). `ground_truth.json` 셋 합의
+- ~~기준선 CVE 3~5건 선정~~ → 2건 확정 (v2.5, §14). ~~`ground_truth.json` 셋 합의~~ → 완료 (#41)
 - ~~**[v2.5] 템플릿 이름 겹침**~~ → 1주차 템플릿은 `perm_guard`·`api_guard`·`api_usage`, T1·T2·T3 는 규칙 생성 단계로만 씀 (v2.5 표)
 - **[v2.5] 차분 검증 N값** (WARN 기준, 1주차는 다른 위치 탐지 건수만 수집)
 - `max_control_hits`·`max_scan_hits` 초기값 (기준선 3~5건으로 조정)

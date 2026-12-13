@@ -288,7 +288,7 @@ Streamlit 단독. 미리 생성된 JSON 만 읽고, 쓰는 것은 `labels.json` 
 
 - [ ] 범위 확장(v2.3) 확정 - 팀 리뷰 (PR #31)
 - [x] 기준선 CVE 확정 → CVE-2023-40105 · CVE-2024-0037 (v0.5)
-- [ ] `ground_truth.json` 셋 합의
+- [x] `ground_truth.json` 셋 합의 → 기준선 2건의 diff·수동 정답·탐지 위치 확정 (#41)
 - [ ] 차분 검증 N값 (WARN 기준)
 - [x] 템플릿 이름 겹침 정리 → 1주차 템플릿은 `perm_guard`·`api_guard`·`api_usage`, T1·T2·T3 는 규칙 생성 단계(템플릿·LLM 합성·탐색형)로만 씀
 - [x] 2주차 방향·담당 (1주차 주말 점검: 전체 스캔으로 진행, A·B·C 분담 유지)
