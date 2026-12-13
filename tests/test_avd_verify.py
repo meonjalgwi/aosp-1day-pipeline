@@ -164,11 +164,11 @@ def test_build_plan_and_bundle(tree: Path, tmp_path: Path):
     assert p.args_before == ["s"]
     assert p.expected_fqcn == "android.content.ComponentName"
     out = write_bundle(tmp_path / "bundle", probes, skipped, {"x": 1})
-    java = (out / "app/java/kr/meonjalgwi/m8probe/MainActivity.java").read_text()
+    java = (out / "app/java/kr/meonjalgwi/m8probe/MainActivity.java").read_text(encoding="utf-8")
     assert '{"p1", "widget", "com.example.svc.IWidgetService", "1", "0", "s",' in java
     assert (out / "run.ps1").read_bytes()[:3] == b"\xef\xbb\xbf"          # PS 5.1 용 BOM
     assert "__API__" not in (out / "run.ps1").read_text(encoding="utf-8-sig")
-    assert json.loads((out / "probes.json").read_text())["probes"][0]["candidate_id"] == "c1"
+    assert json.loads((out / "probes.json").read_text(encoding="utf-8"))["probes"][0]["candidate_id"] == "c1"
 
 
 def _log(*rows):

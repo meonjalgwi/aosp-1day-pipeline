@@ -113,6 +113,24 @@ def test_claude_cli_missing(monkeypatch):
         ClaudeCliClient(LlmConfig(provider="claude-cli")).generate_structured("x", prioritize.QUESTION_SCHEMA)
 
 
+def test_claude_cli_runs_without_tools(monkeypatch):
+    """순위 판정에는 도구가 필요 없다: 내장 도구·사용자 MCP 를 끄고 부른다 (#97 서진 리뷰)."""
+    import json as _json
+    import subprocess
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        ans = {"app_reachable": "no", "check_missing": "no", "impact": "none", "priority": 1, "reason": "x"}
+        return subprocess.CompletedProcess(cmd, 0, stdout=_json.dumps({"result": _json.dumps(ans)}), stderr="")
+
+    monkeypatch.setattr("shutil.which", lambda _: "/fake/claude")
+    monkeypatch.setattr("aosp1day.llm.subprocess.run", fake_run)
+    ClaudeCliClient(LlmConfig(provider="claude-cli")).generate_structured("x", prioritize.QUESTION_SCHEMA)
+    cmd = seen["cmd"]
+    assert cmd[cmd.index("--tools") + 1] == "" and "--strict-mcp-config" in cmd
+
+
 def test_prompt_v2_adds_static_context(root: Path):
     c = {**_c("a", 4, "a()"), "reachability": "resolved",
          "call_path": [{"file": "x/Svc.java", "cls": "Svc", "method": "b()", "line": 7, "guards": ["enforceX"]},

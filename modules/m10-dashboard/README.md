@@ -128,6 +128,9 @@ aosp1day web                  # http://127.0.0.1:8600 (다른 포트는 --port, 
   PR 마다 같은 워크플로가 exe 를 만들고 점검해 Actions 아티팩트로 올린다.
 - **실행**: exe 를 열면 콘솔 창이 뜨고 브라우저에서 `http://127.0.0.1:<port>/#/scan` 이 열린다. 콘솔 창을 닫으면 종료.
   개발 중에는 `aosp1day app` (같은 화면).
+- **exe 가 안 열릴 때**: exe 는 코드 서명이 없어서, Windows **스마트 앱 컨트롤**이 켜진 PC 에서는 "애플리케이션 제어 정책에서 이 파일을 차단했습니다" 로 막힌다.
+  이때는 리포를 받아 소스로 실행한다: `pip install -e ".[analysis]"` 후 `python -m aosp1day app` (UTF-8 모드 권장: `set PYTHONUTF8=1`). 코드 서명은 향후 과제.
+- **배포용 exe 는 CI 에서만 만든다**: `packaging/aosp1day-app.spec` 은 git 에 커밋된 파일만 넣지만, 배포는 깨끗한 저장소에서 빌드하는 CI 결과(Releases·Actions 아티팩트)만 쓴다.
 - **순서**: 폴더 선택 → 규칙(차분 검증 PASS 인 READY CVE) 선택 → 옵션 → 검사 시작
   1. 규칙 스캔 `scan-rules --aosp-root <폴더> --allow-revision-mismatch`
   2. 도달성 분석 `reach` (선택, 후보당 최대 40초)
@@ -168,7 +171,8 @@ aosp1day web                  # http://127.0.0.1:8600 (다른 포트는 --port, 
    | 5 | 0 | CVE-2024-0037 perm_guard | SaveUi.java:449 | none |
    | 6 | 0 | CVE-2024-0037 perm_guard | RemoteInlineSuggestionViewConnector.java | none |
 
-   - 후보 6건, 규칙 5/5 에서 후보. CVE-2025-0086 은 패턴 파일이 없어 규칙 목록에 없다.
+   - 후보 6건, 규칙 5/5 에서 후보. CVE-2025-0086 은 규칙 목록에 있지만 차분 검증 실패(`VALIDATION_FAIL (AFTER_HIT)`)로 스캔에서 제외된다.
+   - 논리 필터: CVE-2024-0037 두 건이 `REACH_NONE`(진입점 없음)으로 표시되고, 나머지 4건이 남는다(`kept 4`). 표시만 하고 빼지는 않는다.
    - 점수 = 도달성 점수(resolved 2 · restricted/unknown 1 · none 0) × 3 (+ LLM 을 켜면 LLM 점수)
    - 예시 트리는 git 저장소가 아니라 "기준 스냅샷과 revision 이 다름(예비 결과)" 이 표시되는 것이 정상.
    - 같은 확인을 CI 가 매 PR 마다 한다 (`app-selftest`, `.github/workflows/app-release.yml`).

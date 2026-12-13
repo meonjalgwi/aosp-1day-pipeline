@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import sys
 
+from aosp1day.llm import NO_TOOLS
+
 INSTALL_URL = "https://docs.claude.com/en/docs/claude-code/setup"
 TEST_TIMEOUT = 90
 
@@ -39,7 +41,7 @@ def test() -> dict:
         return {"ok": False, "reason": "not_installed", "message": "claude CLI 를 찾지 못했습니다."}
     try:
         # 프롬프트는 표준 입력으로 (Windows 의 claude.cmd 에 따옴표 인자를 넘기지 않도록. llm.ClaudeCliClient 와 같은 방식)
-        r = subprocess.run([exe, "-p", "Follow the instruction on stdin.", "--output-format", "json"],
+        r = subprocess.run([exe, "-p", "Follow the instruction on stdin.", "--output-format", "json", *NO_TOOLS],
                            input='Reply with exactly this JSON object and nothing else: {"ok": true}',
                            capture_output=True, text=True, encoding="utf-8", timeout=TEST_TIMEOUT, **_no_window())
     except subprocess.TimeoutExpired:

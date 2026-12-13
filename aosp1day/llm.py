@@ -64,6 +64,12 @@ def check_schema(obj: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
     return obj
 
 
+# 순위 판정은 프롬프트의 코드만 읽고 JSON 으로 답하면 되므로 도구가 필요 없다 (#97 서진 리뷰).
+# --tools "": 내장 도구(파일 읽기·검색·명령 실행)를 끈다. --strict-mcp-config: 사용자 설정의 MCP 서버를 불러오지 않는다.
+# 검사 대상 코드의 주석이 Claude 에게 도구 사용을 유도하거나, 실행 폴더에 따라 답이 흔들리는 것을 막는다.
+NO_TOOLS = ("--tools", "", "--strict-mcp-config")
+
+
 class ClaudeCliClient(LlmClient):
     """Claude Code CLI (`claude -p`) 를 부른다. 로그인한 계정(팀 Max 구독)의 한도를 쓰며 API 키가 필요 없다."""
 
@@ -75,7 +81,8 @@ class ClaudeCliClient(LlmClient):
     def generate_structured(self, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
         if not self.exe:
             raise LlmUnavailable("claude CLI 를 찾지 못함 (Claude Code 설치·로그인 필요)")
-        cmd = [self.exe, "-p", "표준 입력의 지시를 따르고, 요구한 JSON 객체 하나만 출력하라.", "--output-format", "json"]
+        cmd = [self.exe, "-p", "표준 입력의 지시를 따르고, 요구한 JSON 객체 하나만 출력하라.", "--output-format", "json",
+               *NO_TOOLS]
         if self.config.model:
             cmd += ["--model", self.config.model]
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
