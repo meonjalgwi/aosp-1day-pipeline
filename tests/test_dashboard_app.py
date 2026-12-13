@@ -1638,3 +1638,68 @@ def test_views_draw_tables_through_ui_table() -> None:
     assert all(n == 0 for n in direct.values()), direct
     from aosp1day.dashboard import ui
     assert ui.TABLE_EDGE >= 10
+
+
+# ----------------------------------------------------------------- 상태 버튼 ↔ 선택한 CVE (#93 B안)
+
+
+def _status_buttons(at: AppTest):
+    return at.get("button_group")[0]
+
+
+def _first_with(status: str) -> str:
+    """상태 버튼이 고를 CVE: CVE 목록(data.load_cve_list 순서)에서 그 상태를 가진 첫 CVE."""
+    return next(e.cve_id for e in data.load_cve_list() if status in e.status_values)
+
+
+def _changed_notes(at: AppTest) -> list[str]:
+    return [c.value for c in at.caption if "로 바뀜" in c.value]
+
+
+def test_status_button_switches_cve_to_first_of_status() -> None:
+    """선택한 CVE 가 그 상태가 아니면 그 상태의 첫 CVE 로 바뀌고 'CVE-… 로 바뀜' 한 줄."""
+    at = _run("views/overview.py", "CVE-2023-40105")          # READY
+    _status_buttons(at).set_value("HISTORICAL").run()
+    want = _first_with("HISTORICAL")
+    assert at.session_state["cve_id"] == want
+    assert _changed_notes(at) == [f":material/swap_horiz: {want} 로 바뀜"]
+    assert "HISTORICAL" in next(c.help for c in at.caption if "로 바뀜" in c.value)
+    at.run()                                                  # 다음 실행에서는 문구가 사라짐
+    assert _changed_notes(at) == [] and at.session_state["cve_id"] == want
+
+
+def test_status_button_keeps_cve_of_same_status_and_all() -> None:
+    """이미 그 상태인 CVE 는 그대로, '전체' 는 CVE 를 바꾸지 않음."""
+    at = _run("views/overview.py", "CVE-2023-40109")          # READY (첫 READY 아님)
+    assert _first_with("READY") != "CVE-2023-40109"
+    _status_buttons(at).set_value("READY").run()
+    assert at.session_state["cve_id"] == "CVE-2023-40109" and _changed_notes(at) == []
+    _status_buttons(at).set_value("EXCLUDED").run()
+    moved = at.session_state["cve_id"]
+    assert moved == _first_with("EXCLUDED")
+    _status_buttons(at).set_value("전체").run()
+    assert at.session_state["cve_id"] == moved and _changed_notes(at) == []
+
+
+def test_picking_cve_sets_status_button() -> None:
+    """팝오버에서 CVE 를 고르면 상태 버튼이 그 CVE 의 상태로. 상태가 둘인 48549 는 '전체'."""
+    at = _run("views/overview.py", "CVE-2023-40105")
+    at.radio[0].set_value("CVE-2023-40091").run()            # '전체' 목록에서 고름
+    assert at.session_state["cve_id"] == "CVE-2023-40091"
+    assert _status_buttons(at).value == "EXCLUDED"
+    entry = {e.cve_id: e for e in data.load_cve_list()}["CVE-2025-48549"]
+    assert len(set(entry.status_values)) == 2                # 두 파일에 다른 상태 (파일에서 확인)
+    _status_buttons(at).set_value("NEEDS_WORK").run()
+    at.radio[0].set_value("CVE-2025-48549").run()
+    assert at.session_state["cve_id"] == "CVE-2025-48549" and _status_buttons(at).value == "전체"
+
+
+def test_status_and_cve_kept_across_pages() -> None:
+    """버튼으로 바뀐 CVE 와 버튼 상태가 페이지를 옮겨도 그대로."""
+    at = _run("views/overview.py", "CVE-2023-40105")
+    _status_buttons(at).set_value("NEEDS_WORK").run()
+    want = _first_with("NEEDS_WORK")
+    for page in ("views/rules.py", "views/candidates.py", "views/report.py"):
+        at.switch_page(page).run()
+        assert not at.exception, [e.value for e in at.exception]
+        assert at.session_state["cve_id"] == want and _status_buttons(at).value == "NEEDS_WORK"

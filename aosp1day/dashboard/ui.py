@@ -17,6 +17,7 @@ from aosp1day.dashboard import data
 DEFAULT_CVE = "CVE-2023-40105"          # final-demo §1 GUARD_ADDITION 대표 (1주차 필수 E2E)
 CVE_KEY = "cve_id"
 STATUS_FILTER_KEY = "status_filter"
+CVE_CHANGED_KEY = "cve_changed_note"   # 상태 버튼이 CVE 를 바꿨을 때 한 번 보여 줄 문구
 ALL = "전체"
 
 # 상태 배지: 색 + 아이콘 + 글자 (색만으로 구분하지 않음)
@@ -209,9 +210,36 @@ def current_cve() -> data.CveEntry | None:
 
 
 def _on_pick(widget_key: str) -> None:
+    """팝오버에서 CVE 를 고르면 선택을 바꾸고, 상태 버튼을 그 CVE 의 상태로 맞춘다 (상태가 둘이면 '전체')."""
     picked = st.session_state.get(widget_key)
     if picked:
         st.session_state[CVE_KEY] = picked
+        st.session_state[STATUS_FILTER_KEY] = status_for(picked)
+        st.session_state.pop(CVE_CHANGED_KEY, None)
+
+
+def status_for(cve_id: str) -> str:
+    """CVE 하나에 맞는 상태 버튼: 상태가 하나면 그 상태, 둘 이상(48549 등)이거나 목록에 없으면 '전체'."""
+    entry = entries_by_id().get(cve_id)
+    values = list(dict.fromkeys(entry.status_values)) if entry else []
+    return values[0] if len(values) == 1 else ALL
+
+
+def _on_status() -> None:
+    """상태 버튼을 누르면: 선택한 CVE 가 그 상태가 아니면 그 상태의 첫 CVE 로 바꾸고 문구를 남긴다.
+    '전체'(또는 버튼을 다시 눌러 해제)는 CVE 를 바꾸지 않는다."""
+    status = st.session_state.get(STATUS_FILTER_KEY) or ALL
+    st.session_state.pop(CVE_CHANGED_KEY, None)
+    if status == ALL:
+        return
+    entry = current_cve()
+    if entry is not None and status in entry.status_values:
+        return
+    first = next((e for e in cve_list() if status in e.status_values), None)
+    if first is None:
+        return
+    st.session_state[CVE_KEY] = first.cve_id
+    st.session_state[CVE_CHANGED_KEY] = (f"{first.cve_id} 로 바뀜", f"{status} 버튼: 고른 CVE 가 {status} 가 아니어서 {status} 의 첫 CVE 로")
 
 
 # --------------------------------------------------------------------------- 배지
@@ -328,7 +356,11 @@ def _summary(entry: data.CveEntry | None) -> str:
 
 
 def filter_row() -> None:
-    """상태 세그먼트 + CVE 선택 팝오버. 충돌 CVE 면 오른쪽에 경고."""
+    """상태 세그먼트 + CVE 선택 팝오버. 충돌 CVE 면 오른쪽에 경고.
+
+    상태 버튼과 선택한 CVE 를 맞춘다 (#93 B안): 버튼을 누르면 그 상태가 아닌 CVE 는 그 상태의 첫 CVE 로 바뀌고
+    ("CVE-… 로 바뀜" 한 줄), 팝오버에서 CVE 를 고르면 버튼이 그 CVE 의 상태로 바뀐다 (상태가 둘이면 '전체').
+    """
     entries = cve_list()
     entry = current_cve()
     counts = data.status_counts(entries)
@@ -340,6 +372,7 @@ def filter_row() -> None:
             options,
             default=ALL,
             key=STATUS_FILTER_KEY,
+            on_change=_on_status,
             label_visibility="collapsed",
             format_func=lambda s: f"{s} {len(entries)}" if s == ALL else f"{s} {counts.get(s, 0)}",
             width="content",
@@ -364,10 +397,13 @@ def filter_row() -> None:
                     captions=[_pick_caption(e) for e in shown],
                 )
         st.space("stretch")
+        note = st.session_state.pop(CVE_CHANGED_KEY, None)   # 한 번만 (다음 동작 때 사라짐)
+        if note:   # 같은 줄에 짧게 (상태 충돌 안내와 함께여도 한 줄), 이유는 ⓘ
+            st.caption(f":material/swap_horiz: {note[0]}", help=note[1], width="content")
         if entry is not None and entry.conflict:
             # 같은 줄에 둬서 CVE 에 따라 페이지 높이가 달라지지 않게 함
             conflict_note(entry)
-        else:
+        elif not note:   # 바뀜 문구가 있으면 출처 문구는 생략 (한 줄 안에 두려고)
             st.caption(
                 f"CVE {len(entries)}개 · 출처 dataset/cve_inventory.json + excluded_cases.json",
                 width="content",

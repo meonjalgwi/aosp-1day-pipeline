@@ -37,7 +37,7 @@ def _table_help() -> str:
     """후보 수 캡션 ⓘ: 공개 기준·라벨러 + (순위 결과가 없으면) 점수가 '–' 인 이유."""
     lines = [data.labels_note(labels_doc)]
     if not ranked:
-        lines.append(f"- 점수: {data.RANKING_NOTE} — candidates.json 의 score 0.0 은 순위 안 매김 기본값이라 '{data.SCORE_NONE}'")
+        lines.append(f"- 점수 '{data.SCORE_NONE}': {data.RANKING_NOTE} — {data.RANKING_SCOPE}")
     return "\n".join(x for x in lines if x)
 
 

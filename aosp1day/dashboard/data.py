@@ -1218,6 +1218,16 @@ CANDIDATE_FILES = ("ranked_candidates.json", "candidates.json")   # M7 순위 �
 RANKED_FILE = CANDIDATE_FILES[0]
 
 
+class LoadedCandidate(dict):
+    """load_candidates 가 돌려주는 후보: 내용은 파일 그대로(dict 와 같다고 비교됨), 읽은 파일 이름만 속성 source 로.
+
+    candidate_row 가 ranked 인자 없이 불려도(웹 판 aosp1day/web/api.py) 점수 '–' 를 맞게 고르려고 둔다.
+    키로 넣지 않으므로 화면·API 응답·후보 내용 비교에는 나가지 않는다.
+    """
+
+    source: str = ""
+
+
 def load_candidates(
     cve_id: str, root: Path | None = None, local_output: bool | None = None
 ) -> list[dict] | None:
@@ -1225,7 +1235,10 @@ def load_candidates(
     for name in CANDIDATE_FILES:
         data = load_optional(cve_id, name, root, local_output)
         if data is not None:
-            return candidate_list(data)
+            items = [LoadedCandidate(c) for c in candidate_list(data)]
+            for c in items:
+                c.source = name
+            return items
     return None
 
 
@@ -1241,6 +1254,8 @@ def candidates_source(cve_id: str, root: Path | None = None, local_output: bool 
 # ranked_candidates.json(M7) 이 있으면 그 파일의 score 를 그대로 쓴다 (연결 지점: candidate_row(ranked=True)).
 SCORE_NONE = "–"
 RANKING_NOTE = "M7 순위 결과 미반영 (#93)"
+RANKING_SCOPE = ("순위 결과(ranked_candidates.json)가 남아 있지 않고 후보별 도달성 원본은 L5 로 커밋하지 않아, "
+                 "점수·순위·LLM 검토는 이번 범위에서 제외. 수치는 README·발표 자료 기준.")   # 모듈 README '남은 일' 과 같은 뜻
 
 
 # 변종 후보 표 열: design.md §12 candidate_table 열(서비스·메서드·Sink·누락 Guard·점수·검토·라벨)
@@ -1251,7 +1266,7 @@ RANKING_NOTE = "M7 순위 결과 미반영 (#93)"
 #   Sink     : matched["sink"] (CodeRef) → "file:start_line"
 #   누락 Guard: missing_guard
 #   점수     : score (ranked_candidates.json 일 때만. candidates.json 이면 SCORE_NONE)
-#   검토     : review.verdict (CandidateReview, M7) — 남은 일: LLM 검토 결과가 후보 파일에 없어 빈 칸
+#   검토     : review.verdict (CandidateReview, M7) — 점수·순위·LLM 검토는 이번 범위에서 제외 (#93, RANKING_SCOPE) → 빈 칸
 #   라벨     : label
 #   회고     : retro (RetroMatch, M11) → "later_cve · level"
 # Sink·회고의 문자열 모양은 대시보드 표시용 (Sink 는 candidates.json 의 matched.sink CodeRef 로 확인함).
@@ -1400,12 +1415,15 @@ def _code_ref_text(ref: Any) -> str:
     return f"{file}:{line}" if file and line else file
 
 
-def candidate_row(c: dict, labels_doc: dict | None = None, ranked: bool = True) -> dict[str, Any]:
+def candidate_row(c: dict, labels_doc: dict | None = None, ranked: bool | None = None) -> dict[str, Any]:
     """후보 하나 → 표 한 줄 (CANDIDATE_COLUMNS). 값이 없으면 빈 문자열.
 
     비공개 후보(is_private)는 서비스·메서드·Sink 를 PRIVATE_TEXT 로 (라벨·fp 사유·누락 Guard 는 보임).
     ranked=False (M7 순위 결과 없이 candidates.json 만 읽음) 이면 점수는 SCORE_NONE.
+    ranked=None(기본)이면 load_candidates 가 붙인 source 로 정한다 (그냥 dict 면 파일 값 그대로).
     """
+    if ranked is None:
+        ranked = (getattr(c, "source", "") or RANKED_FILE) == RANKED_FILE
     location = c.get("location") or {}
     review = c.get("review") or {}
     retro = c.get("retro") or {}

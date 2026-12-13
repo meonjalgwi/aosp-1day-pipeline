@@ -197,8 +197,7 @@ python scripts/check_latest_patch.py                 # examples/output 의 대�
   그래서 후보 상세의 도달성은 후보에 `reachability` 가 생기기 전까지 "후보별 결과는 저장소에 없음 (L5) · 집계는 보고서 > 도달성".
 - 배지 5종·superseded: 후보 상태 배지(inferred · flag_gated · superseded · synthesized · exploratory, design.md §12)는 아직 구현하지 않음. 지금 후보 파일에 `status`·`flag_gated` 값이 없음.
 - 라벨 저장: design.md §12 `save_label`(근거 줄 입력·라벨러 기록)은 만들지 않음. 대시보드는 읽기만.
-- LLM 검토: "검토" 열(`review.verdict`, M7)은 후보 파일에 값이 없어 빈 칸.
-- 점수: M7 순위 결과(`ranked_candidates.json`)가 생기면 자동으로 그 점수를 표시.
+- 점수·순위·LLM 검토: 순위 결과(ranked_candidates.json)가 남아 있지 않고 후보별 도달성 원본은 L5 로 커밋하지 않아, 점수·순위·LLM 검토는 이번 범위에서 제외 (#93). 수치는 README·발표 자료 기준.
 - 진입점 경로·원인 (D-3·D-4): `call_path.json`·`root_cause.json` 이 없어 개요에 표시하지 않음.
 - 한/영 보고서 전환 (D-9): M9 공개용 보고서는 한국어 하나.
 
