@@ -200,6 +200,8 @@ python scripts/check_latest_patch.py                 # examples/output 의 대�
 - 점수·순위·LLM 검토: 순위 결과(ranked_candidates.json)가 남아 있지 않고 후보별 도달성 원본은 L5 로 커밋하지 않아, 점수·순위·LLM 검토는 이번 범위에서 제외 (#93). 수치는 README·발표 자료 기준.
 - 진입점 경로·원인 (D-3·D-4): `call_path.json`·`root_cause.json` 이 없어 개요에 표시하지 않음.
 - 한/영 보고서 전환 (D-9): M9 공개용 보고서는 한국어 하나.
+- API 사용 점검 별도 탭 (D-13, P1): 줄이는 순서(design.md·roadmap.md·limitations.md L8 "Track C 탭")에 따라 이번 범위에서 제외. Track C 를 Precision 과 분리하는 목적은 보고서 > 평가 결과의 주 지표(Track A+B)와 후보 정확성 탭의 트랙별 행으로 충족. 지금 Track C 후보는 1건(tp, L5 비공개)이라 별도 탭에 보일 내용 없음.
+- 트랙 필터 (scope-v2.3 M10 제안): 만들지 않음. 후보 화면은 CVE 하나씩 보여 주고 CVE 마다 템플릿(트랙)이 하나라 CVE 선택이 곧 트랙 선택.
 
 ## 구현 위치
 
