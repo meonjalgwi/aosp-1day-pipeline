@@ -256,15 +256,15 @@
       "legacy_id": "CVE-2023-40094:services/core/java/com/android/server/wm/WindowManagerService.java:9550"
     },
     "CVE-2023-40094:masked-1": {
-      "label": "hold",
-      "fp_reason": null,
+      "label": "fp",
+      "fp_reason": "NO_SECURITY_EFFECT",
       "note": "(비공개: L5)",
       "labeler": "A",
       "verified": "(비공개: L5)",
       "legacy_id": "(비공개: L5)"
     },
     "CVE-2023-40109:masked-2": {
-      "label": "tp",
+      "label": "hold",
       "fp_reason": null,
       "note": "(비공개: L5)",
       "labeler": "A",

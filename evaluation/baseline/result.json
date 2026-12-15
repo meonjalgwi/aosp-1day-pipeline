@@ -3,24 +3,24 @@
     "grep_hits": 735,
     "scan_candidates": 35,
     "after_reach": 31,
-    "tp": 1,
+    "tp": 0,
     "hold": 1,
-    "fp": 33,
-    "tp_after_reach": 1,
-    "tp_hold_after_reach": 2,
+    "fp": 34,
+    "tp_after_reach": 0,
+    "tp_hold_after_reach": 1,
     "reach_used": true,
     "metrics": {
       "grep": {
-        "known_tp_hold_rate": 0.0027,
+        "known_tp_hold_rate": 0.0014,
         "note": "grep 결과 대부분이 미검토라 Precision 은 정할 수 없음 (미검토에 tp 가 있으면 더 높아짐)"
       },
       "scan": {
-        "confirmed_tp_precision": 0.0286,
-        "tp_hold_upper_bound": 0.0571
+        "confirmed_tp_precision": 0.0,
+        "tp_hold_upper_bound": 0.0286
       },
       "reach": {
-        "confirmed_tp_precision": 0.0323,
-        "tp_hold_upper_bound": 0.0645
+        "confirmed_tp_precision": 0.0,
+        "tp_hold_upper_bound": 0.0323
       }
     },
     "review_reduction": {
@@ -117,10 +117,10 @@
       "grep_files": 32,
       "scan_candidates": 1,
       "after_reach": 1,
-      "tp": 1,
-      "hold": 0,
+      "tp": 0,
+      "hold": 1,
       "fp": 0,
-      "tp_after_reach": 1,
+      "tp_after_reach": 0,
       "tp_hold_after_reach": 1
     },
     {
@@ -139,10 +139,10 @@
       "scan_candidates": 31,
       "after_reach": 27,
       "tp": 0,
-      "hold": 1,
-      "fp": 30,
+      "hold": 0,
+      "fp": 31,
       "tp_after_reach": 0,
-      "tp_hold_after_reach": 1
+      "tp_hold_after_reach": 0
     }
   ]
 }
