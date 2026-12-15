@@ -81,6 +81,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" AOSP1DAY-Scanner.exe \
-            --repo "${GITHUB_REPOSITORY}" --title "AOSP 1-Day Scanner ${GITHUB_REF_NAME#app-v}" \
-            --notes "Windows 앱 '내 코드 검사'. 실행 후 브라우저에서 frameworks/base 폴더를 골라 검사합니다. 사용법: modules/m10-dashboard/README.md"
+          # 웹에서 Release 를 먼저 만든 경우(태그가 그때 생김)에는 새로 만들지 않고 exe 만 CI 빌드로 덮어쓴다
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" AOSP1DAY-Scanner.exe --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" AOSP1DAY-Scanner.exe \
+              --repo "${GITHUB_REPOSITORY}" --title "AOSP 1-Day Scanner ${GITHUB_REF_NAME#app-v}" \
+              --notes "Windows 앱 '내 코드 검사'. 실행 후 브라우저에서 frameworks/base 폴더를 골라 검사합니다. 사용법: README 의 '사용법' 절"
+          fi

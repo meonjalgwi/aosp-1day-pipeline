@@ -13,14 +13,14 @@ import shutil
 import subprocess
 import sys
 
-from aosp1day.llm import NO_TOOLS
+from aosp1day.llm import NO_TOOLS, find_claude
 
 INSTALL_URL = "https://docs.claude.com/en/docs/claude-code/setup"
 TEST_TIMEOUT = 90
 
 
 def find() -> str | None:
-    return shutil.which("claude")
+    return find_claude()
 
 
 def status() -> dict:
