@@ -27,14 +27,14 @@
     }
   },
   "counts": {
-    "representative": {"tp": 1, "hold": 1, "fp": 33, "total": 35},
+    "representative": {"tp": 0, "hold": 1, "fp": 34, "total": 35},
     "expanded": {"tp": 0, "hold": 0, "fp": 18, "total": 18},
-    "total": {"tp": 1, "hold": 1, "fp": 51, "total": 53}
+    "total": {"tp": 0, "hold": 1, "fp": 52, "total": 53}
   },
   "precision": {
-    "lower_bound": {"numerator": 1, "denominator": 53, "value": 0.0188679245},
-    "upper_bound_hold_as_tp": {"numerator": 2, "denominator": 53, "value": 0.0377358491},
-    "excluding_hold": {"numerator": 1, "denominator": 52, "value": 0.0192307692}
+    "lower_bound": {"numerator": 0, "denominator": 53, "value": 0.0},
+    "upper_bound_hold_as_tp": {"numerator": 1, "denominator": 53, "value": 0.0188679245},
+    "excluding_hold": {"numerator": 0, "denominator": 52, "value": 0.0}
   },
   "agreement": {
     "scope": 35,
@@ -58,12 +58,15 @@
     }
   },
   "adjudication": {
-    "status": "proposed_pending_team_review",
+    "status": "final",
     "proposed_at": "2026-12-11",
     "proposed_by": ["gusdkcjs4", "Codex"],
+    "reviewed_by": ["seojinn0713", "zv9uvr"],
+    "finalized_at": "2026-12-15",
     "disagreements": 4,
     "proposal": {"keep_A_tp": 1, "keep_A_hold": 1, "keep_A_fp": 2},
-    "review_requested_from": ["zv9uvr", "seojinn0713"]
+    "final": {"A_tp_to_hold": 1, "A_hold_to_fp": 1, "keep_A_fp": 2},
+    "reason": "L4 ③(다른 앱·사용자 영향) 근거 없음 (#83 교차 검토)"
   },
   "disclosure": "Aggregate metrics only. Candidate identifiers, locations, code, and call paths are excluded under L5."
 }

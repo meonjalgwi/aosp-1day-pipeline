@@ -1021,7 +1021,8 @@ def test_real_labels_match_candidate_ids() -> None:
             lab = labels_doc["labels"][c["id"]]["label"]
             row = data.candidate_row(c, labels_doc)
             assert row["라벨"] == lab
-            assert (row["메서드"] == data.PRIVATE_TEXT) is (lab != "fp")
+            assert (row["메서드"] == data.PRIVATE_TEXT) is data.is_private(c, labels_doc)
+            assert data.is_private(c, labels_doc) is (lab != "fp" or ":masked-" in c["id"])
 
 
 # ----------------------------------------------------------------- 후보 평가 (evaluation.json) · 라벨 수

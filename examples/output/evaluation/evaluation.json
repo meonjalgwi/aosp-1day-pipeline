@@ -55,8 +55,8 @@
     "all": {
       "candidates": 35,
       "tp": 0,
-      "fp": 33,
-      "hold": 2,
+      "fp": 34,
+      "hold": 1,
       "unreviewed": 0,
       "precision": 0.0,
       "fp_rate": 1.0
@@ -64,8 +64,8 @@
     "track_A_B": {
       "candidates": 34,
       "tp": 0,
-      "fp": 33,
-      "hold": 1,
+      "fp": 34,
+      "hold": 0,
       "unreviewed": 0,
       "precision": 0.0,
       "fp_rate": 1.0
@@ -74,8 +74,8 @@
       "A": {
         "candidates": 33,
         "tp": 0,
-        "fp": 32,
-        "hold": 1,
+        "fp": 33,
+        "hold": 0,
         "unreviewed": 0,
         "precision": 0.0,
         "fp_rate": 1.0
@@ -103,8 +103,8 @@
       "CVE-2023-40094": {
         "candidates": 31,
         "tp": 0,
-        "fp": 30,
-        "hold": 1,
+        "fp": 31,
+        "hold": 0,
         "unreviewed": 0,
         "precision": 0.0,
         "fp_rate": 1.0
@@ -142,14 +142,14 @@
     "A": {
       "INTERNAL_ONLY": 21,
       "INTERPROCEDURAL_GUARD": 5,
-      "NO_SECURITY_EFFECT": 3,
+      "NO_SECURITY_EFFECT": 4,
       "DUPLICATE": 2,
       "GUARD_NOT_IN_DICT": 1
     },
     "all": {
       "INTERNAL_ONLY": 21,
       "INTERPROCEDURAL_GUARD": 5,
-      "NO_SECURITY_EFFECT": 3,
+      "NO_SECURITY_EFFECT": 4,
       "DUPLICATE": 2,
       "GUARD_NOT_IN_DICT": 1,
       "SOURCE_NOT_APP": 1

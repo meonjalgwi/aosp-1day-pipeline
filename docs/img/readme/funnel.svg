@@ -21,6 +21,6 @@
     <rect x="260" y="258" width="151" height="30" rx="6" fill="#3ddc84" fill-opacity="0.45"/>
     <rect x="260" y="258" width="60" height="30" rx="6" fill="#ffd166"/>
     <text x="425" y="279" fill="#ffffff" font-weight="800" font-size="20">5</text>
-    <text x="460" y="279" fill="#ffd166" font-size="16" font-weight="700">tp·hold 2건이 모두 상위 5 안 (1위·4위)</text>
+    <text x="460" y="279" fill="#ffd166" font-size="16" font-weight="700">#83 전 tp·hold 2건 모두 상위 5 안 (1위·4위)</text>
   </g>
 </svg>

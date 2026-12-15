@@ -998,7 +998,8 @@ def test_kpi_cards_real() -> None:
         labs = [labels[c["id"]]["label"] for c in cands]
         m = _metrics(_run("views/overview.py", cve))
         assert m["규칙 판정"] == (status, bm.label)
-        private = sum(lab != "fp" for lab in labs)
+        # #83 에서 fp 로 바뀐 후보도 이미 마스킹된 것은 계속 비공개 (data.is_private)
+        private = sum(lab != "fp" or ":masked-" in c["id"] for lab, c in zip(labs, cands))
         assert m["변종 후보 수"] == (f"{len(cands)}개", f"위치 비공개 (L5) {private}개" if private else "")
         if cands:
             assert m["판정 진행률"] == (f"{len(labs)} / {len(cands)}",
