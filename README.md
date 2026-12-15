@@ -181,6 +181,7 @@ flowchart TB
    irm https://claude.ai/install.ps1 | iex
    ```
 3. **새** PowerShell 창에서 `claude --version` 으로 설치를 확인하고, `claude` 를 실행해 브라우저 안내대로 로그인한 뒤 창을 닫습니다. Pro 이상 요금제가 필요합니다 (무료 요금제는 Claude Code 를 쓸 수 없음).
+   - 설치 끝에 "`...\.local\bin` is not in your PATH" 경고가 나오면 `claude` 대신 `& "$env:USERPROFILE\.local\bin\claude.exe"` 로 실행해 로그인합니다. 앱은 이 위치도 찾으므로 PATH 를 고치지 않아도 됩니다.
 4. exe 를 **다시** 실행합니다 (실행 중에 설치하면 새 경로를 못 읽음). Claude Code 카드에서 **연결 시험** 이 성공하면 "LLM 우선순위" 스위치가 켜집니다.
 
 LLM 을 켜면 후보의 파일·줄·메서드 코드, 원래 패치 요약, 도달성 결과가 내 Claude 계정으로 전송되고 계정 사용 한도가 적용됩니다. 설치 안내: [Claude Code setup](https://code.claude.com/docs/en/setup)

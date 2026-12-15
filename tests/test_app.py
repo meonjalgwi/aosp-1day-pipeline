@@ -220,3 +220,15 @@ def test_emulator_confirmed_rows_come_first(app):
     (job.out / "ranked_candidates.json").write_text(json.dumps({"candidates": [{"id": "a", "rank": 1}, {"id": "b", "rank": 2}, {"id": "c", "rank": 3}]}))
     _, rows = app_api._merged(job)
     assert [r["id"] for r in rows] == ["c", "b", "a"]
+
+
+def test_claude_found_in_default_install_dir_without_path(tmp_path, monkeypatch):
+    """Windows 설치 프로그램이 PATH 를 못 고쳐도 ~/.local/bin 의 claude 를 찾는다."""
+    from aosp1day import llm
+    bindir = tmp_path / ".local" / "bin"
+    bindir.mkdir(parents=True)
+    exe = bindir / ("claude.exe" if os.name == "nt" else "claude")
+    exe.write_text("")
+    monkeypatch.setattr(llm.shutil, "which", lambda name: None)
+    monkeypatch.setattr(llm.Path if hasattr(llm, "Path") else __import__("pathlib").Path, "home", staticmethod(lambda: tmp_path))
+    assert llm.find_claude() == str(exe)

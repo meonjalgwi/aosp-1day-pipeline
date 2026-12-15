@@ -70,12 +70,25 @@ def check_schema(obj: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
 NO_TOOLS = ("--tools", "", "--strict-mcp-config")
 
 
+def find_claude() -> str | None:
+    """PATH 의 claude, 없으면 공식 설치 위치(~/.local/bin). Windows 설치 프로그램이 PATH 를 못 고친 PC 가 있다."""
+    exe = shutil.which("claude")
+    if exe:
+        return exe
+    from pathlib import Path
+    for name in ("claude.exe", "claude"):
+        cand = Path.home() / ".local" / "bin" / name
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
 class ClaudeCliClient(LlmClient):
     """Claude Code CLI (`claude -p`) 를 부른다. 로그인한 계정(팀 Max 구독)의 한도를 쓰며 API 키가 필요 없다."""
 
     def __init__(self, config: LlmConfig, timeout: int = 300) -> None:
         super().__init__(config)
-        self.exe = shutil.which("claude")
+        self.exe = find_claude()
         self.timeout = timeout
 
     def generate_structured(self, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
