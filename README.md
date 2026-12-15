@@ -171,6 +171,20 @@ flowchart TB
 - 에뮬레이터 `확인된 후보` 는 **취약점 확정이 아닙니다.** 다른 앱·사용자에 대한 영향은 재현하지 않으므로 L4 기준으로는 hold 입니다.
 - 결과는 내 코드라 **마스킹하지 않습니다.** 결과를 공개 자료에 쓸 때는 위치를 가려 주세요 ([책임 있는 공개](#한계와-책임-있는-공개)).
 
+### LLM 우선순위 켜기 (선택)
+
+처음 화면의 **Agree and connect** 는 외부 전송 동의일 뿐이고, 실제 연결은 그 PC 에 **Claude Code(`claude` 명령)** 가 설치·로그인되어 있어야 켜집니다. Claude 데스크톱(채팅) 앱으로는 대신할 수 없습니다.
+
+1. 앱(콘솔 창)을 닫습니다.
+2. PowerShell 에서 Claude Code 를 설치합니다 (관리자 권한·git 불필요):
+   ```powershell
+   irm https://claude.ai/install.ps1 | iex
+   ```
+3. **새** PowerShell 창에서 `claude --version` 으로 설치를 확인하고, `claude` 를 실행해 브라우저 안내대로 로그인한 뒤 창을 닫습니다. Pro 이상 요금제가 필요합니다 (무료 요금제는 Claude Code 를 쓸 수 없음).
+4. exe 를 **다시** 실행합니다 (실행 중에 설치하면 새 경로를 못 읽음). Claude Code 카드에서 **연결 시험** 이 성공하면 "LLM 우선순위" 스위치가 켜집니다.
+
+LLM 을 켜면 후보의 파일·줄·메서드 코드, 원래 패치 요약, 도달성 결과가 내 Claude 계정으로 전송되고 계정 사용 한도가 적용됩니다. 설치 안내: [Claude Code setup](https://code.claude.com/docs/en/setup)
+
 ### 5. 예시로 해 보기 (AOSP 소스 없이)
 
 저장소의 대표 CVE 패치 전 원본(`sources/<CVE>/before/`)을 한 폴더로 합치면 작은 예시 트리가 됩니다.
@@ -200,6 +214,7 @@ git clone --depth 1 -b android17-qpr2-release https://android.googlesource.com/p
 | Windows 의 PC 보호(SmartScreen) 창 | **추가 정보 → 실행** |
 | 에뮬레이터 단계 `NEED_ADMIN` | 하이퍼바이저 드라이버(AEHD) 설치에 관리자 권한이 필요합니다. 결과 폴더의 `avd\run.bat` 을 한 번 실행한 뒤 다시 검사합니다 |
 | 에뮬레이터 단계 `no stable emulator setting` | CPU 가상화(BIOS 의 VT-x/AMD-V)가 꺼져 있거나 그래픽 드라이버가 맞지 않습니다. `avd\out\emu*-out.txt` 를 확인합니다 |
+| 동의(Agree and connect)했는데 LLM 우선순위 스위치가 안 켜짐 | 그 PC 에 Claude Code 가 없거나 로그인 전입니다. [LLM 우선순위 켜기](#llm-우선순위-켜기-선택) 순서대로 설치·로그인 후 exe 를 다시 실행합니다 |
 | 화면이 "Failed to fetch" | 앱(콘솔 창)이 꺼진 상태입니다. exe 를 다시 실행하면 새 탭이 열립니다 |
 | 결과가 "예비" 로 표시됨 | 검사한 트리가 기준 스냅샷(`android17-qpr2-release@008444ab`)과 다르다는 표시입니다. 결과는 그대로 유효합니다 |
 
@@ -207,6 +222,11 @@ git clone --depth 1 -b android17-qpr2-release https://android.googlesource.com/p
 
 - 검사 결과: `%LOCALAPPDATA%\aosp1day` (후보 위치가 들어 있으니 공용 PC 에서는 꼭 지웁니다)
 - 에뮬레이터 SDK·이미지·AVD: 여유 공간이 가장 많은 드라이브의 `meonjalgwi-work` 폴더. 결과 폴더의 `avd\cleanup.bat` 으로 에뮬레이터를 끄고 함께 지울 수 있습니다
+- Claude Code (공용 PC 라면 로그인 정보까지): `claude` 실행 → `/logout` 후
+  ```powershell
+  Remove-Item "$env:USERPROFILE\.local\bin\claude.exe","$env:USERPROFILE\.claude.json" -Force
+  Remove-Item "$env:USERPROFILE\.local\share\claude","$env:USERPROFILE\.claude" -Recurse -Force
+  ```
 
 ### 명령줄로 쓰기
 
