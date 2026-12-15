@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="168" viewBox="0 0 820 168" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',sans-serif">
+<line x1="230.0" y1="14" x2="230.0" y2="126" stroke="#30363d" stroke-width="1"/>
+<text x="230.0" y="144" font-size="13" fill="#9198a1" text-anchor="middle">0</text>
+<line x1="360.0" y1="14" x2="360.0" y2="126" stroke="#30363d" stroke-width="1"/>
+<text x="360.0" y="144" font-size="13" fill="#9198a1" text-anchor="middle">200</text>
+<line x1="490.0" y1="14" x2="490.0" y2="126" stroke="#30363d" stroke-width="1"/>
+<text x="490.0" y="144" font-size="13" fill="#9198a1" text-anchor="middle">400</text>
+<line x1="620.0" y1="14" x2="620.0" y2="126" stroke="#30363d" stroke-width="1"/>
+<text x="620.0" y="144" font-size="13" fill="#9198a1" text-anchor="middle">600</text>
+<line x1="750.0" y1="14" x2="750.0" y2="126" stroke="#30363d" stroke-width="1"/>
+<text x="750.0" y="144" font-size="13" fill="#9198a1" text-anchor="middle">800</text>
+<text x="218" y="37" font-size="15" font-weight="700" fill="#e6edf3" text-anchor="end">도구 (규칙 + 도달성 필터)</text>
+<rect x="230" y="23" width="20.2" height="20" rx="3" fill="#3ddc84"/>
+<text x="258.1" y="38" font-size="14" font-weight="700" fill="#e6edf3">31곳</text>
+<text x="218" y="71" font-size="15" font-weight="400" fill="#e6edf3" text-anchor="end">도구 (규칙 스캔만)</text>
+<rect x="230" y="57" width="22.8" height="20" rx="3" fill="#2a9d63"/>
+<text x="260.8" y="72" font-size="14" font-weight="400" fill="#e6edf3">35곳</text>
+<text x="218" y="105" font-size="15" font-weight="400" fill="#e6edf3" text-anchor="end">grep (같은 API 이름 검색)</text>
+<rect x="230" y="91" width="477.8" height="20" rx="3" fill="#656c76"/>
+<text x="715.8" y="106" font-size="14" font-weight="400" fill="#e6edf3">735곳</text>
+<text x="490" y="164" font-size="13" fill="#9198a1" text-anchor="middle">검토할 위치 수 (적을수록 좋음)</text>
+</svg>
