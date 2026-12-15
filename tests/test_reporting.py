@@ -92,3 +92,25 @@ def test_restricted_inapplicable_rule_and_paths():
     assert rep["summary"]["app_reachable"] == 1                # resolved 1 (restricted·none 제외)
     pub = reporting.render_markdown(reporting.build(doc, labels_doc=LABELS, reach_doc=REACH, public=True))
     assert "checkCallerIsSystemOrShell" not in pub             # 비공개 후보의 제한 근거도 가림
+
+
+def test_public_masks_fp_if_already_masked(tmp_path: Path):
+    """#79 마스킹 후보(<CVE>:masked-N, 위치는 MASK)는 라벨이 fp 로 바뀌어도 가린다 (대시보드 is_private 와 같은 기준, #102)."""
+    m = reporting.MASK
+    doc = {**DOC, "candidates": DOC["candidates"] + [
+        {"id": "CVE-2023-0001:masked-1", "cve_id": "CVE-2023-0001", "rule_id": "CVE-2023-0001-perm_guard",
+         "template_id": "perm_guard", "file": m, "cls": m, "method": m, "line": None, "api": m, "receiver": m,
+         "snippet": m, "masked": True, "missing_check": {"kind": "guard", "guard_types": ["PERMISSION"]},
+         "reason": "missing_guard_before_sink"}]}
+    labels = {"labels": {**LABELS["labels"],
+                         "CVE-2023-0001:masked-1": {"label": "fp", "fp_reason": "NO_SECURITY_EFFECT", "note": "n"}}}
+    rep = reporting.build(doc, labels_doc=labels, reach_doc=REACH, public=True)
+    items = {c["id"]: c for c in rep["candidates"]}
+    it = items["CVE-2023-0001:masked-1"]
+    assert it["masked"] and it["label"] == "fp" and it["file"] == m and it["line"] == m
+    assert not items["CVE-2023-0001:b"]["masked"]      # 마스킹 안 된 fp 는 그대로 공개
+    md = reporting.render_markdown(rep)
+    sec = md.split("CVE-2023-0001 오탐(fp)")
+    masked_sec = next(s for s in sec if "`CVE-2023-0001:masked-1`" in s.split("###")[0])
+    head = masked_sec.split("###")[0]
+    assert f"- 위치: {m}\n" in head and "```java" not in head and ":None" not in head
