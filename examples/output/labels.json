@@ -264,7 +264,7 @@
       "legacy_id": "(비공개: L5)"
     },
     "CVE-2023-40109:masked-2": {
-      "label": "tp",
+      "label": "hold",
       "fp_reason": null,
       "note": "(비공개: L5)",
       "labeler": "A",
