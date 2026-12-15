@@ -623,6 +623,34 @@ def test_candidates_table_from_fake_file(tmp_repo: Path) -> None:
     assert "public" not in df.columns
 
 
+def _web_scores(cve: str) -> list:
+    from aosp1day.web import api
+    return [r["score"] for r in api.candidates(cve)["rows"]]
+
+
+@pytest.mark.parametrize("cve", sorted(p.parent.name for p in (ROOT / "examples/output").glob("CVE-*/candidates.json")))
+def test_candidate_score_same_on_streamlit_and_web(cve: str) -> None:
+    """Streamlit 후보 화면과 웹 API 후보 응답의 점수 칸이 같다 (둘 다 data.is_ranked). 지금 데이터는 모두 '–'."""
+    st.cache_data.clear()
+    at = _run("views/candidates.py", cve)
+    assert not at.exception, [e.value for e in at.exception]
+    shown = list(at.dataframe[0].value["점수"]) if at.dataframe else []   # 후보 0개면 표 없음 (CVE-2023-40105)
+    assert shown == _web_scores(cve)
+    assert set(shown) <= {data.SCORE_NONE}   # ranked_candidates.json 없음 (M7 순위 결과 미반영)
+
+
+def test_candidate_score_same_on_streamlit_and_web_when_ranked(tmp_repo: Path) -> None:
+    """ranked_candidates.json 이 있으면 두 화면 모두 파일 score 그대로."""
+    folder = tmp_repo / "examples/output/CVE-2023-40105"
+    folder.mkdir(parents=True)
+    cand = {"id": "c0ffee000001", "location": {"file": "services/X.java", "method": "doX(int)"}, "score": 0.7}
+    (folder / "ranked_candidates.json").write_text(
+        json.dumps({"candidates": [cand, dict(cand, id="c0ffee000002", score=0.4)]}), encoding="utf-8")
+    at = _run("views/candidates.py", "CVE-2023-40105")
+    assert not at.exception, [e.value for e in at.exception]
+    assert list(at.dataframe[0].value["점수"]) == _web_scores("CVE-2023-40105") == [0.7, 0.4]
+
+
 def test_rules_hide_absolute_paths(tmp_repo: Path) -> None:
     """validation_result·규칙 json 에 절대 경로가 있어도 화면에는 상대 경로만 (파일은 그대로)."""
     _write_result(tmp_repo, "CVE-2023-40105", "PASS")
