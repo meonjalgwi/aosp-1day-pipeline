@@ -1,0 +1,556 @@
+{
+  "schema_version": "0.1",
+  "purpose": "docs/limitations.md L7 — Vanir 베이스라인 비교 (대표 CVE 5건, android17@008444ab)",
+  "l5": "우리 도구 후보의 위치·ID·코드·호출 경로는 넣지 않음. 시그니처 대상 파일은 대표 CVE 원래 패치 위치(공개 OSV 정보)",
+  "reproduction": {
+    "vanir": {
+      "repo": "https://github.com/google/vanir",
+      "commit": "493630b2df32fb14daa9bff1fc147015df81a19a",
+      "bazel_version": "bazel 9.0.0",
+      "bazel_version_source": "$VANIR/.bazeliskrc USE_BAZEL_VERSION, Bazelisk v1.31.0",
+      "python": "3.10.19",
+      "binary": "$VANIR/bazel-bin/detector_runner"
+    },
+    "target": {
+      "repo": "platform/frameworks/base",
+      "revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+      "sparse_checkout": {
+        "script": "scripts/fetch_aosp_target.sh",
+        "script_line": "SPARSE_DIRS=(services core/java)   # config scan.paths_by_template · scan.aidl_paths 가 이 안에 있음",
+        "mode": "cone",
+        "working_tree_list": [
+          "core/java",
+          "services"
+        ]
+      },
+      "java_files_in_commit": 20542,
+      "java_files_in_working_tree": 11147
+    },
+    "signatures": [
+      {
+        "cve": "CVE-2023-40094",
+        "osv_id": "ASB-A-288896339",
+        "aliases": [
+          "A-288896339",
+          "CVE-2023-40094"
+        ],
+        "modified": "2026-12-11T16:29:06.863300520Z",
+        "affected_versions": [
+          "11",
+          "12",
+          "12L",
+          "13",
+          "14",
+          "14-next"
+        ],
+        "signatures": 12,
+        "signatures_line": 6,
+        "signatures_function": 6,
+        "signatures_deprecated": 0,
+        "signature_field": "affected[].ecosystem_specific.vanir_signatures",
+        "target_files": [
+          "services/core/java/com/android/server/wm/ActivityTaskManagerService.java"
+        ],
+        "sha256_osv_original": "5a3ca6ada029707135b089f4157e95d3c75b39ec3dc93952a717524594b0a4ff",
+        "file_osv_original": "output/vanir/sigs/ASB-A-288896339.json",
+        "sha256_list_wrapped": "b9576a7b11a86c4c51c07b8cdcb4e5d3f803ac46efeb272d5ebc7aac6fd19bff",
+        "file_list_wrapped": "output/vanir/sigs_list/ASB-A-288896339.json"
+      },
+      {
+        "cve": "CVE-2023-40105",
+        "osv_id": "ASB-A-289549315",
+        "aliases": [
+          "A-289549315",
+          "CVE-2023-40105"
+        ],
+        "modified": "2026-12-11T16:29:06.863300520Z",
+        "affected_versions": [
+          "11",
+          "12",
+          "12L",
+          "13",
+          "14",
+          "14-next"
+        ],
+        "signatures": 12,
+        "signatures_line": 6,
+        "signatures_function": 6,
+        "signatures_deprecated": 0,
+        "signature_field": "affected[].ecosystem_specific.vanir_signatures",
+        "target_files": [
+          "services/core/java/com/android/server/am/ActivityManagerService.java"
+        ],
+        "sha256_osv_original": "e2e48384f5d981b00856e415c67c60c09b703db0240b2899c10ce717e15d7f5e",
+        "file_osv_original": "output/vanir/sigs/ASB-A-289549315.json",
+        "sha256_list_wrapped": "4bac979840c307ddefd6ca166c5a1cb8a70ea85f7c01e7a7e6b7f21af4aa2778",
+        "file_list_wrapped": "output/vanir/sigs_list/ASB-A-289549315.json"
+      },
+      {
+        "cve": "CVE-2023-40109",
+        "osv_id": "ASB-A-291299076",
+        "aliases": [
+          "A-291299076",
+          "CVE-2023-40109"
+        ],
+        "modified": "2026-12-11T16:29:06.863300520Z",
+        "affected_versions": [
+          "11",
+          "12",
+          "12L",
+          "13",
+          "14",
+          "14-next"
+        ],
+        "signatures": 12,
+        "signatures_line": 6,
+        "signatures_function": 6,
+        "signatures_deprecated": 0,
+        "signature_field": "affected[].ecosystem_specific.vanir_signatures",
+        "target_files": [
+          "core/java/android/hardware/usb/UsbConfiguration.java"
+        ],
+        "sha256_osv_original": "92803040629a9e68d823344baa594464ec1248b7c374610ed269dababbe1d863",
+        "file_osv_original": "output/vanir/sigs/ASB-A-291299076.json",
+        "sha256_list_wrapped": "01bd864a8774ab2e80952f963c96b2eec84a24c26950a920ac8893c80508c065",
+        "file_list_wrapped": "output/vanir/sigs_list/ASB-A-291299076.json"
+      },
+      {
+        "cve": "CVE-2023-40111",
+        "osv_id": "ASB-A-272024837",
+        "aliases": [
+          "A-272024837",
+          "CVE-2023-40111"
+        ],
+        "modified": "2026-12-11T16:29:06.863300520Z",
+        "affected_versions": [
+          "14",
+          "14-next"
+        ],
+        "signatures": 8,
+        "signatures_line": 4,
+        "signatures_function": 4,
+        "signatures_deprecated": 0,
+        "signature_field": "affected[].ecosystem_specific.vanir_signatures",
+        "target_files": [
+          "media/java/android/media/session/MediaSession.java",
+          "services/core/java/com/android/server/media/MediaSessionRecord.java"
+        ],
+        "sha256_osv_original": "92404ab17112914ec65f502be10d1d45fdb39c08e888fc983fb157d6207bb6d5",
+        "file_osv_original": "output/vanir/sigs/ASB-A-272024837.json",
+        "sha256_list_wrapped": "b0f469c82201a1fa33702466785ea54f9aaa5cd2beb05abb4f8c003fddbb1f49",
+        "file_list_wrapped": "output/vanir/sigs_list/ASB-A-272024837.json"
+      },
+      {
+        "cve": "CVE-2024-0037",
+        "osv_id": "ASB-A-292104015",
+        "aliases": [
+          "A-292104015",
+          "CVE-2024-0037"
+        ],
+        "modified": "2026-12-11T16:29:06.863300520Z",
+        "affected_versions": [
+          "12",
+          "12L",
+          "13",
+          "14",
+          "15",
+          "15-next"
+        ],
+        "signatures": 62,
+        "signatures_line": 31,
+        "signatures_function": 31,
+        "signatures_deprecated": 0,
+        "signature_field": "affected[].ecosystem_specific.vanir_signatures",
+        "target_files": [
+          "services/autofill/java/com/android/server/autofill/Helper.java",
+          "services/autofill/java/com/android/server/autofill/ui/DialogFillUi.java",
+          "services/autofill/java/com/android/server/autofill/ui/FillUi.java",
+          "services/autofill/java/com/android/server/autofill/ui/RemoteInlineSuggestionViewConnector.java",
+          "services/autofill/java/com/android/server/autofill/ui/SaveUi.java"
+        ],
+        "sha256_osv_original": "e6f27869467cf688e67e63aae1f89af3c2ea55ef0ce1e73cf49de7124523d1a6",
+        "file_osv_original": "output/vanir/sigs/ASB-A-292104015.json",
+        "sha256_list_wrapped": "3f06c1b29e3ad5e3694d4484c027805276606a4cf6e7bb4505021d799b481ef1",
+        "file_list_wrapped": "output/vanir/sigs_list/ASB-A-292104015.json"
+      }
+    ],
+    "signature_input_note": "OSV API(api.osv.dev/v1/vulns/<ID>) 응답(객체 1개)을 그대로 저장하고, Vanir 가 기대하는 리스트 형식으로 [obj] 로만 감쌈. 버전 항목을 고르지 않음"
+  },
+  "runs": {
+    "A": {
+      "target_selection_strategy": "exact_path_match",
+      "scanner": "package_scanner Android platform/frameworks/base",
+      "target_dir": "aosp/frameworks/base",
+      "command": "$VANIR/bazel-bin/detector_runner --target_selection_strategy=exact_path_match --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-288896339.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-289549315.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-291299076.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-272024837.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-292104015.json --report_file_name_prefix=$REPO/output/vanir/A_exact_path_match package_scanner Android platform/frameworks/base $REPO/aosp/frameworks/base",
+      "command_file": "output/vanir/A_cmd.txt",
+      "scanned_files": 9,
+      "skipped_files": 11315,
+      "timing": {
+        "elapsed_s": 10,
+        "source": "실행 당시 셸 출력 (시간 파일 없음). 파일 mtime(*_cmd.txt → 보고서 json)으로 교차 확인"
+      },
+      "covered_cves": [
+        "CVE-2023-40094",
+        "CVE-2023-40105",
+        "CVE-2023-40109",
+        "CVE-2023-40111",
+        "CVE-2024-0037"
+      ],
+      "covered_cves_only_the_5": true,
+      "missing_patches_total": 0,
+      "missing_patches_by_cve": {
+        "CVE-2023-40094": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40105": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40109": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40111": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2024-0037": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        }
+      },
+      "parse_warnings": {
+        "syntax_error_files": 0,
+        "line_chunk_no_hash": 0
+      },
+      "signature_target_files_absent_in_target": [
+        "media/java/android/media/session/MediaSession.java"
+      ],
+      "report_files": [
+        "output/vanir/A_exact_path_match.json",
+        "output/vanir/A_exact_path_match.html"
+      ],
+      "role": "원래 패치 위치(시그니처 대상 파일 경로 그대로)"
+    },
+    "B": {
+      "target_selection_strategy": "all_files",
+      "scanner": "package_scanner Android platform/frameworks/base",
+      "target_dir": "aosp/frameworks/base",
+      "command": "$VANIR/bazel-bin/detector_runner --target_selection_strategy=all_files --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-288896339.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-289549315.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-291299076.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-272024837.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-292104015.json --report_file_name_prefix=$REPO/output/vanir/B_all_files package_scanner Android platform/frameworks/base $REPO/aosp/frameworks/base",
+      "command_file": "output/vanir/B_cmd.txt",
+      "scanned_files": 11324,
+      "skipped_files": 0,
+      "timing": {
+        "elapsed_s": 159,
+        "start": "2026-12-12 04:29:15",
+        "end": "2026-12-12 04:31:54",
+        "source": "output/vanir/B_time.txt"
+      },
+      "covered_cves": [
+        "CVE-2023-40094",
+        "CVE-2023-40105",
+        "CVE-2023-40109",
+        "CVE-2023-40111",
+        "CVE-2024-0037"
+      ],
+      "covered_cves_only_the_5": true,
+      "missing_patches_total": 0,
+      "missing_patches_by_cve": {
+        "CVE-2023-40094": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40105": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40109": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40111": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2024-0037": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        }
+      },
+      "parse_warnings": {
+        "syntax_error_files": 8,
+        "line_chunk_no_hash": 1
+      },
+      "signature_target_files_absent_in_target": [
+        "media/java/android/media/session/MediaSession.java"
+      ],
+      "report_files": [
+        "output/vanir/B_all_files.json",
+        "output/vanir/B_all_files.html"
+      ],
+      "role": "작업 폴더 전체(core/java + services) — 우리 도구 범위를 포함하는 더 넓은 범위, 참고"
+    },
+    "B2": {
+      "target_selection_strategy": "all_files",
+      "scanner": "package_scanner Android platform/frameworks/base",
+      "target_dir": "output/vanir/scope_ours",
+      "command": "$VANIR/bazel-bin/detector_runner --target_selection_strategy=all_files --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-288896339.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-289549315.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-291299076.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-272024837.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-292104015.json --report_file_name_prefix=$REPO/output/vanir/B2_all_files package_scanner Android platform/frameworks/base $REPO/output/vanir/scope_ours",
+      "command_file": "output/vanir/B2_cmd.txt",
+      "scanned_files": 7724,
+      "skipped_files": 0,
+      "timing": {
+        "elapsed_s": 101,
+        "start": "2026-12-14 02:56:08",
+        "end": "2026-12-14 02:57:49",
+        "source": "output/vanir/B2_time.txt"
+      },
+      "covered_cves": [
+        "CVE-2023-40094",
+        "CVE-2023-40105",
+        "CVE-2023-40109",
+        "CVE-2023-40111",
+        "CVE-2024-0037"
+      ],
+      "covered_cves_only_the_5": true,
+      "missing_patches_total": 0,
+      "missing_patches_by_cve": {
+        "CVE-2023-40094": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40105": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40109": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40111": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2024-0037": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        }
+      },
+      "parse_warnings": {
+        "syntax_error_files": 8,
+        "line_chunk_no_hash": 1
+      },
+      "signature_target_files_absent_in_target": [
+        "media/java/android/media/session/MediaSession.java"
+      ],
+      "report_files": [
+        "output/vanir/B2_all_files.json",
+        "output/vanir/B2_all_files.html"
+      ],
+      "role": "7724개 = 우리 규칙 5개의 스캔 범위를 모두 포함 (perm_guard·api_guard 규칙은 그 안의 3833개, api_usage 규칙은 7724개) — 주 비교"
+    },
+    "C_before": {
+      "target_selection_strategy": "exact_path_match",
+      "scanner": "package_scanner Android platform/frameworks/base",
+      "target_dir": "output/vanir/ctrl_before",
+      "command": "$VANIR/bazel-bin/detector_runner --target_selection_strategy=exact_path_match --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-288896339.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-289549315.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-291299076.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-272024837.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-292104015.json --report_file_name_prefix=$REPO/output/vanir/C_before package_scanner Android platform/frameworks/base $REPO/output/vanir/ctrl_before",
+      "command_file": "output/vanir/C_before_cmd.txt",
+      "scanned_files": 8,
+      "skipped_files": 0,
+      "timing": {
+        "elapsed_s": 14,
+        "source": "실행 당시 셸 출력 (시간 파일 없음). 파일 mtime(*_cmd.txt → 보고서 json)으로 교차 확인"
+      },
+      "covered_cves": [
+        "CVE-2023-40094",
+        "CVE-2023-40105",
+        "CVE-2023-40109",
+        "CVE-2023-40111",
+        "CVE-2024-0037"
+      ],
+      "covered_cves_only_the_5": true,
+      "missing_patches_total": 4,
+      "missing_patches_by_cve": {
+        "CVE-2023-40094": {
+          "missing_patch_entries": 1,
+          "matched_signatures": 5
+        },
+        "CVE-2023-40105": {
+          "missing_patch_entries": 1,
+          "matched_signatures": 11
+        },
+        "CVE-2023-40109": {
+          "missing_patch_entries": 1,
+          "matched_signatures": 12
+        },
+        "CVE-2023-40111": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2024-0037": {
+          "missing_patch_entries": 1,
+          "matched_signatures": 27
+        }
+      },
+      "parse_warnings": {
+        "syntax_error_files": 0,
+        "line_chunk_no_hash": 0
+      },
+      "signature_target_files_absent_in_target": [
+        "services/autofill/java/com/android/server/autofill/ui/DialogFillUi.java",
+        "services/autofill/java/com/android/server/autofill/ui/FillUi.java"
+      ],
+      "report_files": [
+        "output/vanir/C_before.json",
+        "output/vanir/C_before.html"
+      ],
+      "role": "대조군: sources/<CVE>/before/*.java (패치 전)"
+    },
+    "C_after": {
+      "target_selection_strategy": "exact_path_match",
+      "scanner": "package_scanner Android platform/frameworks/base",
+      "target_dir": "output/vanir/ctrl_after",
+      "command": "$VANIR/bazel-bin/detector_runner --target_selection_strategy=exact_path_match --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-288896339.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-289549315.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-291299076.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-272024837.json --vulnerability_file_name=$REPO/output/vanir/sigs_list/ASB-A-292104015.json --report_file_name_prefix=$REPO/output/vanir/C_after package_scanner Android platform/frameworks/base $REPO/output/vanir/ctrl_after",
+      "command_file": "output/vanir/C_after_cmd.txt",
+      "scanned_files": 8,
+      "skipped_files": 0,
+      "timing": {
+        "elapsed_s": 9,
+        "source": "실행 당시 셸 출력 (시간 파일 없음). 파일 mtime(*_cmd.txt → 보고서 json)으로 교차 확인"
+      },
+      "covered_cves": [
+        "CVE-2023-40094",
+        "CVE-2023-40105",
+        "CVE-2023-40109",
+        "CVE-2023-40111",
+        "CVE-2024-0037"
+      ],
+      "covered_cves_only_the_5": true,
+      "missing_patches_total": 0,
+      "missing_patches_by_cve": {
+        "CVE-2023-40094": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40105": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40109": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2023-40111": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        },
+        "CVE-2024-0037": {
+          "missing_patch_entries": 0,
+          "matched_signatures": 0
+        }
+      },
+      "parse_warnings": {
+        "syntax_error_files": 0,
+        "line_chunk_no_hash": 0
+      },
+      "signature_target_files_absent_in_target": [
+        "services/autofill/java/com/android/server/autofill/ui/DialogFillUi.java",
+        "services/autofill/java/com/android/server/autofill/ui/FillUi.java"
+      ],
+      "report_files": [
+        "output/vanir/C_after.json",
+        "output/vanir/C_after.html"
+      ],
+      "role": "대조군: sources/<CVE>/after/*.java (패치 후)"
+    }
+  },
+  "b2_scope": {
+    "method": "aosp1day/ruleengine/scanner.py scan_files 와 같게: Path.glob(패턴) + is_file() + _TEST_DIR 제외",
+    "test_dir_regex": "(^|/)(tests?|testing|mock\\w*)/",
+    "patterns": {
+      "services/*/java/com/android/server/**/*.java": 3833,
+      "core/java/android/**/*.java": 3891
+    },
+    "total": 7724,
+    "copy_verified": "원본과 cmp 불일치 0, aosp/ 작업 폴더 변경 0",
+    "relation_to_our_rules": "7724개 = 우리 규칙 5개의 스캔 범위를 모두 포함. perm_guard·api_guard 규칙(4건)은 그 안의 services 3833개, api_usage 규칙(CVE-2023-40109)은 7724개 전체"
+  },
+  "our_tool": {
+    "revision": "008444ab4b0b846a884dcbe6de97d8d5cd4e7451",
+    "scan_candidates": {
+      "value": 35,
+      "source": "examples/output/candidates.json candidates (길이); evaluation/baseline/result.json summary.scan_candidates"
+    },
+    "scan_candidates_check": 35,
+    "after_reach": {
+      "value": 31,
+      "source": "evaluation/baseline/result.json summary.after_reach; examples/output/report/report_public.json summary.after_reach_filter"
+    },
+    "after_reach_check": 31,
+    "by_cve": {
+      "CVE-2023-40094": {
+        "template_id": "perm_guard",
+        "scan_paths": [
+          "services/*/java/com/android/server/**/*.java"
+        ],
+        "files_in_scope": 3833,
+        "candidates": 31,
+        "after_reach": 27
+      },
+      "CVE-2023-40105": {
+        "template_id": "perm_guard",
+        "scan_paths": [
+          "services/*/java/com/android/server/**/*.java"
+        ],
+        "files_in_scope": 3833,
+        "candidates": 0,
+        "after_reach": 0
+      },
+      "CVE-2023-40109": {
+        "template_id": "api_usage",
+        "scan_paths": [
+          "services/*/java/com/android/server/**/*.java",
+          "core/java/android/**/*.java"
+        ],
+        "files_in_scope": 7724,
+        "candidates": 1,
+        "after_reach": 1
+      },
+      "CVE-2023-40111": {
+        "template_id": "api_guard",
+        "scan_paths": [
+          "services/*/java/com/android/server/**/*.java"
+        ],
+        "files_in_scope": 3833,
+        "candidates": 1,
+        "after_reach": 1
+      },
+      "CVE-2024-0037": {
+        "template_id": "perm_guard",
+        "scan_paths": [
+          "services/*/java/com/android/server/**/*.java"
+        ],
+        "files_in_scope": 3833,
+        "candidates": 2,
+        "after_reach": 2
+      }
+    },
+    "by_cve_source": "examples/output/<CVE>/candidates.json rule.{template_id,scan_paths,files_in_scope,candidates}; evaluation/baseline/result.json rules[].after_reach",
+    "labels": {
+      "value": {
+        "오탐(fp)": 33,
+        "판단 보류(hold)": 1,
+        "정탐(tp)": 1
+      },
+      "source": "examples/output/report/report_public.json summary.labels",
+      "note": "라벨은 report_public.json 기준이며, #98 에뮬레이터 동적 확인 결과가 반영됐는지는 확인하지 않음"
+    }
+  },
+  "not_comparable": {
+    "candidate_labeling_53": {
+      "value": 53,
+      "source": "evaluation/candidate-labeling/README.md (1. 평가 스냅샷)",
+      "note": "대표 5건 범위가 아님: 대표 35 + 확장 18, PR #78 반영 전 스냅샷. 이 비교에 쓰지 않음"
+    }
+  }
+}
