@@ -107,8 +107,13 @@ def test_revision_check(root: Path):
     assert not prioritize.revision_check({"aosp_revision": head}, root, {"summary": {"aosp_revision": "1" * 40}})["match"]
 
 
-def test_claude_cli_missing(monkeypatch):
+def test_claude_cli_missing(monkeypatch, tmp_path):
+    """PATH·~/.local/bin 둘 다 없으면 LlmUnavailable. 실제 claude 가 깔린 PC 에서도 호출이 나가지 않게 홈을 바꾼다 (#108)."""
+    from pathlib import Path
+    from aosp1day import llm
     monkeypatch.setattr("shutil.which", lambda _: None)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert llm.find_claude() is None
     with pytest.raises(LlmUnavailable):
         ClaudeCliClient(LlmConfig(provider="claude-cli")).generate_structured("x", prioritize.QUESTION_SCHEMA)
 
