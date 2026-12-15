@@ -73,11 +73,6 @@ def candidates(cve_id: str) -> list[dict] | None:
 
 
 @st.cache_data(show_spinner=False)
-def candidates_source(cve_id: str) -> str | None:
-    return data.candidates_source(cve_id)
-
-
-@st.cache_data(show_spinner=False)
 def label_criteria() -> str | None:
     return data.label_criteria()
 

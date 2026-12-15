@@ -1184,7 +1184,36 @@ def test_candidate_row_score_dash_when_not_ranked() -> None:
     """candidates.json(M6) 만 있으면 점수는 SCORE_NONE, ranked 이면 파일 값 그대로 (#93)."""
     c = {"id": "X:1", "score": 0.0, "location": {"file": "a/B.java", "method": "m()"}}
     assert data.candidate_row(c, None, ranked=False)["점수"] == data.SCORE_NONE == "–"
-    assert data.candidate_row(c, None)["점수"] == 0.0
+    assert data.candidate_row(c, None, ranked=True)["점수"] == 0.0
+
+
+def test_score_dash_when_source_unknown() -> None:
+    """source 를 모르는 그냥 dict 는 '순위 없음' 으로 본다 → 점수 '–' (#94 리뷰: 모를 때는 '–' 가 기본)."""
+    c = {"id": "X:1", "score": 0.7, "location": {"file": "a/B.java", "method": "m()"}}
+    assert not data.is_ranked(c)
+    assert data.candidate_row(c)["점수"] == data.SCORE_NONE
+    assert data.candidate_row(data.LoadedCandidate(c))["점수"] == data.SCORE_NONE   # source 안 붙인 LoadedCandidate
+
+
+def _loaded(c: dict, source: str) -> data.LoadedCandidate:
+    out = data.LoadedCandidate(c)
+    out.source = source
+    return out
+
+
+def test_score_from_ranked_file_kept() -> None:
+    """LoadedCandidate(source=RANKED_FILE) 이고 score 가 있으면 파일 score 그대로."""
+    c = _loaded({"id": "X:1", "score": 0.7}, data.RANKED_FILE)
+    assert data.is_ranked(c)
+    assert data.candidate_row(c)["점수"] == 0.7
+
+
+def test_score_dash_from_candidates_file() -> None:
+    """LoadedCandidate(source=candidates.json, M6) → 점수 '–'."""
+    c = _loaded({"id": "X:1", "score": 0.7}, "candidates.json")
+    assert data.CANDIDATE_FILES[1] == "candidates.json"
+    assert not data.is_ranked(c)
+    assert data.candidate_row(c)["점수"] == data.SCORE_NONE
 
 
 def test_candidates_source(tmp_path: Path) -> None:

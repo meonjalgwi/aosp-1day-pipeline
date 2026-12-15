@@ -25,7 +25,7 @@ candidates = ui.candidates(entry.cve_id) if entry else None
 processing = ui.processing(entry.cve_id) if entry else None
 labels_doc = ui.labels()
 columns = list(data.CANDIDATE_COLUMNS)
-ranked = (ui.candidates_source(entry.cve_id) if entry else None) == data.RANKED_FILE
+ranked = any(data.is_ranked(c) for c in candidates or [])   # 읽어 온 후보의 source 로 (data.is_ranked)
 COLUMN_CONFIG = {
     "fp 사유": st.column_config.TextColumn("fp 사유", help=data.fp_reason_help(labels_doc) or None),
     # 라벨 판정 기준표: docs/limitations.md L4 표를 문서 그대로 (라벨 저장 기능은 없음)
@@ -89,7 +89,7 @@ with list_tab:
         private = sum(data.is_private(c, labels_doc) for c in candidates)
         st.caption(f"후보 {len(candidates)}개" + (f" · 위치 {data.PRIVATE_TEXT} {private}개" if private else ""),
                    help=_table_help())
-        rows = [data.candidate_row(c, labels_doc, ranked=ranked) for c in candidates]
+        rows = [data.candidate_row(c, labels_doc) for c in candidates]   # 점수 칸: 웹 판과 같은 is_ranked(c)
         event = ui.table(pd.DataFrame(rows, columns=columns), hide_index=True, column_config=COLUMN_CONFIG,
                              height=TABLE_HEIGHT if len(rows) > 6 else "auto", on_select="rerun",
                              selection_mode="single-row", key=f"{TABLE_KEY}_{entry.cve_id}")

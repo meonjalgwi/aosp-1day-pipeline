@@ -1221,11 +1221,19 @@ RANKED_FILE = CANDIDATE_FILES[0]
 class LoadedCandidate(dict):
     """load_candidates 가 돌려주는 후보: 내용은 파일 그대로(dict 와 같다고 비교됨), 읽은 파일 이름만 속성 source 로.
 
-    candidate_row 가 ranked 인자 없이 불려도(웹 판 aosp1day/web/api.py) 점수 '–' 를 맞게 고르려고 둔다.
+    점수 '–' 판단(is_ranked)에 쓴다: Streamlit 후보 화면·웹 판(aosp1day/web/api.py) 모두 이 값 하나로 정한다.
     키로 넣지 않으므로 화면·API 응답·후보 내용 비교에는 나가지 않는다.
     """
 
     source: str = ""
+
+
+def is_ranked(c: Any) -> bool:
+    """후보가 M7 순위 결과(RANKED_FILE)에서 읽혔는지. 점수 '–'(SCORE_NONE) 를 정하는 유일한 판단.
+
+    load_candidates 가 붙인 source 로만 본다. source 를 모르면(그냥 dict, 빈 값) False = 점수 '–'.
+    """
+    return getattr(c, "source", "") == RANKED_FILE
 
 
 def load_candidates(
@@ -1420,10 +1428,10 @@ def candidate_row(c: dict, labels_doc: dict | None = None, ranked: bool | None =
 
     비공개 후보(is_private)는 서비스·메서드·Sink 를 PRIVATE_TEXT 로 (라벨·fp 사유·누락 Guard 는 보임).
     ranked=False (M7 순위 결과 없이 candidates.json 만 읽음) 이면 점수는 SCORE_NONE.
-    ranked=None(기본)이면 load_candidates 가 붙인 source 로 정한다 (그냥 dict 면 파일 값 그대로).
+    ranked=None(기본)이면 is_ranked(c) 로 정한다 (source 를 모르는 그냥 dict 면 SCORE_NONE).
     """
     if ranked is None:
-        ranked = (getattr(c, "source", "") or RANKED_FILE) == RANKED_FILE
+        ranked = is_ranked(c)
     location = c.get("location") or {}
     review = c.get("review") or {}
     retro = c.get("retro") or {}
