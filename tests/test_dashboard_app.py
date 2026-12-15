@@ -1451,6 +1451,10 @@ OLD_REPORT_COMMIT = "0275ba7"   # #79 마스킹 전 후보로 만든 공개용 �
 def test_leak_check_catches_original_ids_in_old_report(tmp_repo: Path) -> None:
     """예전 공개용 보고서(원본 tp·hold id 가 남아 있음)와 그때 labels·candidates 로 돌리면 검사가 실패해야 한다.
     값은 출력하지 않고 개수만 (L5)."""
+    has_commit = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{OLD_REPORT_COMMIT}^{{commit}}"],
+                                capture_output=True).returncode == 0
+    if not has_commit:   # 이 커밋이 있던 feature/m10-dashboard-2 브랜치가 지워져 새 클론에는 없음 (#97 나연 리뷰)
+        pytest.skip(f"{OLD_REPORT_COMMIT} 커밋 없음: git fetch origin pull/84/head 후 실행")
     _with_real_outputs(tmp_repo)
     out = tmp_repo / "examples/output"
     for path in ("examples/output/labels.json", "examples/output/candidates.json",
