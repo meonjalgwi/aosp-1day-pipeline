@@ -24,12 +24,12 @@ PRIMITIVES = {"int", "long", "boolean", "byte", "char", "short", "float", "doubl
 @dataclass
 class AidlParam:
     direction: str      # in | out | inout
-    type: str           # 공백 정리한 원래 타입 (예: List<String>, AlarmManager.AlarmClockInfo)
+    type: str           # 공백 정리한 원래 타입 (예: List<String>, Outer.Widget)
     name: str
 
     @property
     def simple(self) -> str:
-        """제네릭·배열을 뺀 마지막 이름 (AlarmManager.AlarmClockInfo -> AlarmClockInfo)."""
+        """제네릭·배열을 뺀 마지막 이름 (Outer.Widget -> Widget)."""
         t = re.sub(r"<.*>", "", self.type).replace("[]", "").strip()
         return t.rsplit(".", 1)[-1]
 
