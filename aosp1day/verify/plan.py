@@ -60,7 +60,7 @@ class Probe:
     id: str                     # p1, p2 ... (후보 id 는 candidate_id 에)
     candidate_id: str
     cve_id: str
-    target_class: str           # Parcelable 단순 이름 (JobInfo)
+    target_class: str           # Parcelable 단순 이름 (예: Widget)
     target_api: str
     expected_type: str          # 필드 선언 타입 (A 대조군용). 범용이면 ""
     expected_fqcn: str          # 그 타입의 전체 이름 (앱이 Class.forName 으로 씀)
