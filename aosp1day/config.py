@@ -25,6 +25,24 @@ DEFAULT_PATHS_BY_TEMPLATE = {
 # M3 Binder 진입점 분석용 .aidl (M6 스캔 대상 아님)
 DEFAULT_AIDL_PATHS = ("core/java/android/**/*.aidl",)
 
+# 확장 범위 (선택, AOSP1DAY_SCOPE=extended). 기본 범위(PR #53 팀 결정)는 그대로 둔다.
+# 공지 2023~2025 Framework 패치 중 기본 범위 밖: apex 서비스(system_server 안), SystemUI·WM Shell,
+# media, SettingsProvider·SettingsLib
+APEX_SERVICES_JAVA = "apex/*/service/java/com/android/server/**/*.java"
+EXTENDED_FRAMEWORK_JAVA = ("apex/*/framework/java/android/**/*.java", "media/java/android/**/*.java")
+EXTENDED_APPS_JAVA = ("packages/SystemUI/src/**/*.java", "libs/WindowManager/Shell/src/**/*.java",
+                      "packages/SettingsProvider/src/**/*.java", "packages/SettingsLib/src/**/*.java")
+EXTENDED_PATHS_BY_TEMPLATE = {
+    "perm_guard": (SERVICES_JAVA, APEX_SERVICES_JAVA, "packages/SettingsProvider/src/**/*.java"),
+    "api_guard": (SERVICES_JAVA, APEX_SERVICES_JAVA, *EXTENDED_APPS_JAVA),
+    "api_usage": (SERVICES_JAVA, FRAMEWORK_JAVA, APEX_SERVICES_JAVA, *EXTENDED_FRAMEWORK_JAVA, *EXTENDED_APPS_JAVA),
+    "default": (SERVICES_JAVA, APEX_SERVICES_JAVA),
+}
+EXTENDED_AIDL_PATHS = ("core/java/android/**/*.aidl", "apex/*/framework/java/**/*.aidl", "media/java/**/*.aidl")
+if os.environ.get("AOSP1DAY_SCOPE") == "extended":
+    DEFAULT_PATHS_BY_TEMPLATE = EXTENDED_PATHS_BY_TEMPLATE
+    DEFAULT_AIDL_PATHS = EXTENDED_AIDL_PATHS
+
 
 @dataclass
 class LlmConfig:

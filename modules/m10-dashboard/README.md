@@ -125,6 +125,85 @@ aosp1day web                  # http://127.0.0.1:8600 (다른 포트는 --port, 
   python -m pytest -q tests/test_web_api.py -rs     # 원본이 있으면 1 skipped 가 아니라 전부 passed 여야 함
   ```
 
+## 데스크톱 앱: 내 코드 검사 (Windows exe)
+
+공개 패치에서 만든 규칙을 **사용자가 가진 frameworks/base** 에 돌려, 같은 결함이 남은 위치를 찾는다.
+웹 대시보드와 같은 화면에 "내 코드 검사" 페이지가 더해진다.
+
+- **받기**: GitHub Releases 의 `AOSP1DAY-Scanner.exe` (태그 `app-v*` 를 올리면 `.github/workflows/app-release.yml` 이 빌드·첨부).
+  PR 마다 같은 워크플로가 exe 를 만들고 점검해 Actions 아티팩트로 올린다.
+- **실행**: exe 를 열면 콘솔 창이 뜨고 브라우저에서 `http://127.0.0.1:<port>/#/scan` 이 열린다. 콘솔 창을 닫으면 종료.
+  개발 중에는 `aosp1day app` (같은 화면).
+- **exe 가 안 열릴 때**: exe 는 코드 서명이 없어서, Windows **스마트 앱 컨트롤**이 켜진 PC 에서는 "애플리케이션 제어 정책에서 이 파일을 차단했습니다" 로 막힌다.
+  이때는 리포를 받아 소스로 실행한다: `pip install -e ".[analysis]"` 후 `python -m aosp1day app` (UTF-8 모드 권장: `set PYTHONUTF8=1`). 코드 서명은 향후 과제.
+- **배포용 exe 는 CI 에서만 만든다**: `packaging/aosp1day-app.spec` 은 git 에 커밋된 파일만 넣지만, 배포는 깨끗한 저장소에서 빌드하는 CI 결과(Releases·Actions 아티팩트)만 쓴다.
+- **순서**: 폴더 선택 → 규칙(차분 검증 PASS 인 READY CVE) 선택 → 옵션 → 검사 시작
+  1. 규칙 스캔 `scan-rules --aosp-root <폴더> --allow-revision-mismatch`
+  2. 도달성 분석 `reach` (선택, 후보당 최대 40초)
+  3. 논리 필터 `filter-candidates` — 중복·진입점 없음·낡은 규칙·시스템 전용 진입점·모든 경로 보호를 표시 (빼지는 않음)
+  4. 우선순위 `rank-candidates` — 기본은 규칙 점수(도달성)만, LLM 우선순위를 켜면 `--provider claude-cli --send-to-llm`
+  5. 에뮬레이터 확인 `verify-avd run` (선택, Windows) — 타입 없는 Parcelable 읽기 후보를 Android 17 에뮬레이터에서
+     권한 없는 시험 앱으로 확인. 처음에는 SDK·ATD 이미지 설치(30분~1시간, 약 14GB). 다른 OS 에서는 시험 묶음만 만든다.
+     자세한 방법·판정 기준: [docs/avd-verify.md](../../docs/avd-verify.md)
+  - 옵션 "확장 범위" 를 켜면 apex 모듈·media·SystemUI 등도 스캔한다 (`AOSP1DAY_SCOPE=extended`)
+- **결과**: 순위·점수·도달성·논리 필터 사유·에뮬레이터 판정·LLM 판단과, 사용자 트리에서 읽은 탐지 위치 앞뒤 코드. JSON 으로 내보낼 수 있다.
+  사용자 자신의 코드라 **L5 마스킹을 하지 않는다**. 결과는 `%LOCALAPPDATA%\aosp1day\scans\` (그 외 OS: `~/.aosp1day/scans/`) 에만 쓴다. 리포의 `output/` 과 섞이지 않는다.
+- **revision**: 사용자 트리는 기준 스냅샷(android17-qpr2-release@008444ab)과 다를 수 있어 결과는 "예비"로 표시한다.
+
+### 예시로 확인하기 (AOSP 소스 없이)
+
+대표 CVE 들의 **패치 전 원본 파일**(`sources/<CVE>/before/`)은 이미 frameworks/base 와 같은 폴더 구조로 들어 있다.
+이것들을 한 폴더로 합치면 규칙이 찾아내야 하는 코드만 담긴 작은 예시 트리가 된다 (공개 AOSP 파일 9개).
+
+1. 리포를 받는다. git 이 없으면 GitHub 에서 **Code → Download ZIP** 후 압축 풀기.
+2. 예시 폴더를 만든다. 리포 폴더에서 PowerShell:
+   ```powershell
+   New-Item -ItemType Directory -Force demo\frameworks_base | Out-Null
+   Get-ChildItem sources -Directory -Filter "CVE-*" | ForEach-Object {
+     Copy-Item -Recurse -Force (Join-Path $_.FullName "before\*") demo\frameworks_base
+   }
+   ```
+   macOS·Linux: `mkdir -p demo/frameworks_base && for d in sources/CVE-*/before; do cp -R "$d"/. demo/frameworks_base/; done`
+   (`demo/` 는 커밋하지 않는다.)
+3. `AOSP1DAY-Scanner.exe` 실행 → **Browse** 로 `demo\frameworks_base` 선택 → **Run scan**.
+4. 기대 결과 (도달성 분석 켬, LLM 끔):
+
+   | 순위 | 점수 | 규칙 | 위치 | 도달성 |
+   |---|---|---|---|---|
+   | 1 | 6 | CVE-2023-40105 perm_guard | ActivityManagerService.java:12943 | resolved |
+   | 2 | 6 | CVE-2023-40111 api_guard | MediaSessionRecord.java:1066 | resolved |
+   | 3 | 3 | CVE-2023-40094 perm_guard | ActivityTaskManagerService.java:3406 | restricted |
+   | 4 | 3 | CVE-2023-40109 api_usage | UsbConfiguration.java:175 | unknown |
+   | 5 | 0 | CVE-2024-0037 perm_guard | SaveUi.java:449 | none |
+   | 6 | 0 | CVE-2024-0037 perm_guard | RemoteInlineSuggestionViewConnector.java | none |
+
+   - 후보 6건, 규칙 5/5 에서 후보. CVE-2025-0086 은 규칙 목록에 있지만 차분 검증 실패(`VALIDATION_FAIL (AFTER_HIT)`)로 스캔에서 제외된다.
+   - 논리 필터: CVE-2024-0037 두 건이 `REACH_NONE`(진입점 없음)으로 표시되고, 나머지 4건이 남는다(`kept 4`). 표시만 하고 빼지는 않는다.
+   - 점수 = 도달성 점수(resolved 2 · restricted/unknown 1 · none 0) × 3 (+ LLM 을 켜면 LLM 점수)
+   - 예시 트리는 git 저장소가 아니라 "기준 스냅샷과 revision 이 다름(예비 결과)" 이 표시되는 것이 정상.
+   - 같은 확인을 CI 가 매 PR 마다 한다 (`app-selftest`, `.github/workflows/app-release.yml`).
+
+### Claude Code 연동 (선택)
+
+앱에 별도 로그인은 없다. LLM 우선순위는 **그 PC 에 설치·로그인된 Claude Code**(`claude -p`) 를 쓴다.
+
+- 첫 실행 때 외부 전송 동의를 묻는다. 동의하지 않으면 규칙 점수만 쓰고, Claude Code 카드에서 언제든 바꿀 수 있다.
+- 동의 + 설치가 확인되어야 "LLM 우선순위" 스위치가 켜진다. 서버도 동의 없이 오는 LLM 요청을 거절한다.
+- 보내는 것: 후보의 파일·줄·클래스·메서드 코드, 원래 패치 요약, 도달성 결과. 사용자의 Claude 계정 한도가 적용된다.
+- "로그인 창 열기" 는 새 터미널에서 `claude` 를 실행한다 (그 창에서 로그인 후 닫고 "연결 시험").
+
+### 보안
+
+- 서버는 127.0.0.1 에만 열고, `/api/app/*` 는 실행마다 새로 만드는 토큰(`X-App-Token`)과 Host 헤더를 확인한다.
+  다른 웹사이트가 이 로컬 서버로 스캔을 돌리거나 결과(원래 코드)를 읽지 못하게 하기 위함.
+- exe 에는 리포의 공개 데이터(마스킹된 상태)만 들어간다 (`packaging/aosp1day-app.spec`, 워크플로에서 `mask_l5.py --check` 먼저).
+
+### 점검
+
+- `pytest tests/test_app.py`: 토큰·입력 검사, 패치 전 원본 소스(`sources/<CVE>/before`)로 만든 트리를 실제로 스캔해 대표 CVE 후보가 나오는지, 가짜 `claude` 로 LLM 경로.
+- `AOSP1DAY-Scanner.exe app-selftest <폴더>`: 배포 파일이 앱과 같은 경로로 스캔까지 되는지 (CI 에서 실행).
+- 실제 Claude 호출은 CI·개발 환경에서 확인하지 않았다. Claude Code 가 로그인된 PC 에서 "연결 시험" 과 LLM 우선순위 검사를 한 번 돌려 확인할 것.
+
 ## 공개 기준 (L5 마스킹)
 
 [docs/limitations.md](../../docs/limitations.md) L5, PR #79 `scripts/mask_l5.py` 와 같은 기준을 항상 적용합니다 (전환 버튼 없음).

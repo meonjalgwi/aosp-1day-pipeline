@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- aosp1day verify-avd 생성 시험 앱: 권한을 하나도 요청하지 않는 일반 앱 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="M8 probe">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

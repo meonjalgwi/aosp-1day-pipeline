@@ -7,11 +7,14 @@
 - LLM 질문 분해 (후보마다 한 번): 앱 도달, 검사 누락, 보안 영향을 따로 묻고 근거를 받는다.
   LLM 답은 보조 정보(inferred)이고 판정(tp·fp·hold)은 사람이 한다. 라벨은 프롬프트에 넣지 않는다.
 - LLM 을 부를 수 없으면(CLI 없음 등) 규칙 점수만으로 순위를 매기고 그 사실을 기록한다.
+- 프롬프트 v2 (기본): 정적 분석 문맥(클래스 선언, Binder 진입점, 경로별 권한 검사, 진입점 코드)을 추가한다.
+  블라인드 변종 심기 실험(후보 24건)에서 AI 점수만 AUC 0.78 -> 0.87. v1 은 --prompt-version v1 로 재현.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -100,7 +103,44 @@ def patch_added(pattern: dict | None) -> tuple[str, str]:
     return vp.get("pattern_type", ""), "; ".join(o for o in out if o)[:600] or "(기록 없음)"
 
 
-def build_prompt(c: dict, *, root: Path, pattern: dict | None, reach: dict | None, follow_name: bool = False) -> str:
+PROMPT_VERSIONS = ("v1", "v2")
+DEFAULT_PROMPT_VERSION = "v2"
+
+
+def class_decl(root: Path, rel: str, cls: str | None) -> str:
+    """후보 클래스의 선언 줄 (extends·implements 로 Binder 구현인지 알 수 있게)."""
+    leaf = (cls or "").split(".")[0]
+    p = root / rel
+    if not leaf or not p.is_file():
+        return "(찾지 못함)"
+    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        if re.search(rf"\b(class|interface|enum)\s+{re.escape(leaf)}\b", line):
+            return line.strip().rstrip("{").strip()
+    return "(찾지 못함)"
+
+
+def static_context(c: dict, *, root: Path, status: str | None) -> str:
+    """v2 프롬프트의 "추가 문맥 (정적 분석)" 블록."""
+    path = c.get("call_path") or []
+    extra = [f"- 클래스 선언: `{class_decl(root, c['file'], c.get('cls'))}`"]
+    if path and status in ("resolved", "guarded", "restricted"):
+        e = path[0]
+        extra.append(f"- 정적 분석이 찾은 Binder 진입점: {e['cls']}.{e['method']} (AIDL 인터페이스에 선언된 메서드)")
+        for h in path:
+            g = ", ".join(h.get("guards") or []) or "없음"
+            extra.append(f"  - {h['cls']}.{h['method'].split('(')[0]}: 이 메서드 안의 권한 검사 = {g}")
+        if len(path) > 1 and e.get("file") and e.get("line"):
+            code = method_code(root, e["file"], int(e["line"]), e["method"])
+            extra.append(f"- 진입점(호출자) 코드:\n```java\n{code}\n```")
+    else:
+        extra.append("- 정적 분석이 찾은 Binder 진입점: 없음 또는 찾지 못함")
+    return "## 추가 문맥 (정적 분석)\n" + "\n".join(extra) + "\n\n"
+
+
+def build_prompt(c: dict, *, root: Path, pattern: dict | None, reach: dict | None, follow_name: bool = False,
+                 prompt_version: str = DEFAULT_PROMPT_VERSION) -> str:
+    if prompt_version not in PROMPT_VERSIONS:
+        raise ValueError(f"prompt_version: {prompt_version}")
     ptype, added = patch_added(pattern)
     status = (reach or {}).get("status") or c.get("reachability")
     path = c.get("call_path") or []
@@ -109,16 +149,19 @@ def build_prompt(c: dict, *, root: Path, pattern: dict | None, reach: dict | Non
     mc = c.get("missing_check") or {}
     missing = ", ".join(mc.get("guard_types") or mc.get("predicate_apis") or
                         [s.get("name", "") for s in mc.get("safe", [])] or []) or "-"
-    return PROMPT.format(cve=c["cve_id"], ptype=ptype, added=added, rule=c.get("rule_id"), template=c.get("template_id"),
-                         file=c["file"], line=c["line"], cls=c.get("cls"), method=c.get("method"), api=c.get("api"),
-                         missing=missing, reach=status or "측정 안 함", path=path_txt,
-                         code=method_code(root, c["file"], int(c["line"]), c.get("method", ""),
-                                          follow_name=follow_name))
+    prompt = PROMPT.format(cve=c["cve_id"], ptype=ptype, added=added, rule=c.get("rule_id"),
+                           template=c.get("template_id"), file=c["file"], line=c["line"], cls=c.get("cls"),
+                           method=c.get("method"), api=c.get("api"), missing=missing, reach=status or "측정 안 함",
+                           path=path_txt, code=method_code(root, c["file"], int(c["line"]), c.get("method", ""),
+                                                           follow_name=follow_name))
+    if prompt_version == "v2":
+        prompt = prompt.replace("## 질문", static_context(c, root=root, status=status) + "## 질문", 1)
+    return prompt
 
 
 def rank(candidates: list[dict], *, root: Path, client: LlmClient | None, patterns_dir: Path,
          reach_rows: dict[str, dict] | None = None, log=None, skip_llm_ids: set[str] = frozenset(),
-         follow_name: bool = False) -> dict[str, Any]:
+         follow_name: bool = False, prompt_version: str = DEFAULT_PROMPT_VERSION) -> dict[str, Any]:
     """skip_llm_ids: LLM 에 보내지 않을 후보 (tp·hold 등 비공개 후보, #74 리뷰). 규칙 점수만 매긴다."""
     reach_rows = reach_rows or {}
     patterns: dict[str, dict | None] = {}
@@ -136,7 +179,8 @@ def rank(candidates: list[dict], *, root: Path, client: LlmClient | None, patter
         if client is not None and c["id"] in skip_llm_ids:
             item["llm_skipped"] = "private"
         elif client is not None:
-            prompt = build_prompt(c, root=root, pattern=patterns[cve], reach=reach, follow_name=follow_name)
+            prompt = build_prompt(c, root=root, pattern=patterns[cve], reach=reach, follow_name=follow_name,
+                                  prompt_version=prompt_version)
             if isinstance(client, ManualClient):
                 client.key = c["id"].replace(":", "_")
             try:
@@ -145,7 +189,8 @@ def rank(candidates: list[dict], *, root: Path, client: LlmClient | None, patter
                 item["llm_score"] = YES[ans["app_reachable"]] + YES[ans["check_missing"]] + IMPACT[ans["impact"]] \
                     + int(ans["priority"])
                 prov = client.provenance(prompt)
-                item["provenance"] = {"provider": prov.provider, "model": prov.model, "prompt_hash": prov.prompt_hash}
+                item["provenance"] = {"provider": prov.provider, "model": prov.model, "prompt_hash": prov.prompt_hash,
+                                      "prompt_version": prompt_version}
                 item["status"] = "inferred"
                 llm_used += 1
             except (LlmUnavailable, ValueError, KeyError, json.JSONDecodeError) as e:
@@ -160,13 +205,14 @@ def rank(candidates: list[dict], *, root: Path, client: LlmClient | None, patter
     return {"weights": {"rule_score": "도달성 resolved 2 / unknown 1 / guarded·none 0, 가중치 3",
                         "llm_score": "app_reachable·check_missing (yes 2/unknown 1/no 0) + impact (high 2/medium·unknown 1)"
                                      " + priority(1~5)"},
+            "prompt_version": prompt_version,
             "llm_used": llm_used, "llm_errors": llm_errors[:20], "candidates": items}
 
 
 def revision_check(candidates_doc: dict, root: Path, reach_doc: dict | None = None) -> dict:
     """후보·AOSP 소스·도달성 결과가 같은 revision 인지 (#74 리뷰)."""
-    import subprocess
-    head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    from .ruleengine.scanner import git_revision   # git 이 없거나 git 저장소가 아니면 "" (앱 사용자 PC, #97)
+    head = git_revision(root)
     revs = {"candidates": candidates_doc.get("aosp_revision", "") or "", "aosp_root": head,
             "reach": ((reach_doc or {}).get("summary") or {}).get("aosp_revision", "") or ""}
     short = {k: v[:12] for k, v in revs.items() if v}

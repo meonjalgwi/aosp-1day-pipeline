@@ -111,3 +111,38 @@ def test_claude_cli_missing(monkeypatch):
     monkeypatch.setattr("shutil.which", lambda _: None)
     with pytest.raises(LlmUnavailable):
         ClaudeCliClient(LlmConfig(provider="claude-cli")).generate_structured("x", prioritize.QUESTION_SCHEMA)
+
+
+def test_claude_cli_runs_without_tools(monkeypatch):
+    """순위 판정에는 도구가 필요 없다: 내장 도구·사용자 MCP 를 끄고 부른다 (#97 서진 리뷰)."""
+    import json as _json
+    import subprocess
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        ans = {"app_reachable": "no", "check_missing": "no", "impact": "none", "priority": 1, "reason": "x"}
+        return subprocess.CompletedProcess(cmd, 0, stdout=_json.dumps({"result": _json.dumps(ans)}), stderr="")
+
+    monkeypatch.setattr("shutil.which", lambda _: "/fake/claude")
+    monkeypatch.setattr("aosp1day.llm.subprocess.run", fake_run)
+    ClaudeCliClient(LlmConfig(provider="claude-cli")).generate_structured("x", prioritize.QUESTION_SCHEMA)
+    cmd = seen["cmd"]
+    assert cmd[cmd.index("--tools") + 1] == "" and "--strict-mcp-config" in cmd
+
+
+def test_prompt_v2_adds_static_context(root: Path):
+    c = {**_c("a", 4, "a()"), "reachability": "resolved",
+         "call_path": [{"file": "x/Svc.java", "cls": "Svc", "method": "b()", "line": 7, "guards": ["enforceX"]},
+                       {"file": "x/Svc.java", "cls": "Svc", "method": "a()", "line": 4, "guards": []}]}
+    v2 = prioritize.build_prompt(c, root=root, pattern=None, reach=None)
+    v1 = prioritize.build_prompt(c, root=root, pattern=None, reach=None, prompt_version="v1")
+    assert "## 추가 문맥 (정적 분석)" in v2 and "## 추가 문맥" not in v1
+    assert "클래스 선언:" in v2 and "Binder 진입점: Svc.b()" in v2 and "권한 검사 = enforceX" in v2
+    assert "진입점(호출자) 코드" in v2
+    assert v2.index("## 추가 문맥") < v2.index("## 질문")
+
+
+def test_prompt_v2_without_entry(root: Path):
+    p = prioritize.build_prompt({**_c("a", 4, "a()"), "reachability": "unknown"}, root=root, pattern=None, reach=None)
+    assert "Binder 진입점: 없음 또는 찾지 못함" in p

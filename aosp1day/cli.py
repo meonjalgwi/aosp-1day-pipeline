@@ -102,6 +102,39 @@ def build_parser() -> argparse.ArgumentParser:
     rc.add_argument("--max-depth", type=int, default=8)
     rc.add_argument("--time-budget", type=float, default=40.0, help="후보 1건당 탐색 시간 상한(초)")
 
+    # 논리 필터 (M3 뒤): 근거 있는 경우만 제외 (중복·진입점 없음·모든 경로 보호·낡은 규칙·시스템 전용 진입점)
+    lf = sub.add_parser("filter-candidates", help="M3 결과에 논리 필터 적용 (filters.logic 기록, --drop 이면 제외)")
+    lf.add_argument("--candidates", required=True, help="reach 를 거친 후보 파일")
+    lf.add_argument("--aosp-root", required=True, help="frameworks/base 루트 (core/res/AndroidManifest.xml 포함 권장)")
+    lf.add_argument("--out", required=True)
+    lf.add_argument("--drop", action="store_true", help="제외 사유가 있는 후보를 결과에서 뺌 (기본은 표시만)")
+
+    # M8 자동 동적 확인 (AVD): 계획·시험 앱 묶음 생성 / logcat 판정
+    va = sub.add_parser("verify-avd", help="M8 AVD 동적 확인: plan(후보 -> 시험 앱·PC 실행 묶음) / judge(logcat -> 판정)")
+    vsub = va.add_subparsers(dest="avd_cmd", required=True)
+    vp = vsub.add_parser("plan", help="타입 없는 Parcelable 읽기 후보 -> probes.json + 시험 앱 + run.bat (저장소 밖 폴더에)")
+    vp.add_argument("--candidates", required=True)
+    vp.add_argument("--aosp-root", required=True)
+    vp.add_argument("--out", required=True, help="묶음 폴더 (후보 위치가 들어가므로 저장소 밖, L5)")
+    vp.add_argument("--only", action="append", default=[], help="이 후보 id 만 (여러 번 가능)")
+    vp.add_argument("--service", action="append", default=[], help="서비스 이름 지정: IFoo=name (여러 번 가능)")
+    vp.add_argument("--api", default="37", help="에뮬레이터 Android API (기본 37 = Android 17)")
+    vp.add_argument("--image-kind", default="aosp_atd", help="시스템 이미지 종류 (기본 aosp_atd: 화면 부담 적음)")
+    vr = vsub.add_parser("run", help="plan + (Windows 면) 에뮬레이터 실행 + judge + 후보 파일에 filters.avd 기록 (앱 단계)")
+    vr.add_argument("--candidates", required=True)
+    vr.add_argument("--aosp-root", required=True)
+    vr.add_argument("--work", required=True, help="묶음·로그 폴더")
+    vr.add_argument("--out", help="후보 출력 (기본: --candidates 에 덮어씀)")
+    vr.add_argument("--service", action="append", default=[])
+    vr.add_argument("--api", default="37")
+    vr.add_argument("--image-kind", default="aosp_atd")
+    vj = vsub.add_parser("judge", help="PC 에서 가져온 logcat -> 판정 (미리 정한 기준, docs/avd-verify.md)")
+    vj.add_argument("--plan", required=True, help="plan 이 만든 probes.json")
+    vj.add_argument("--logcat", required=True)
+    vj.add_argument("--out", required=True, help="판정 결과 JSON")
+    vj.add_argument("--candidates", help="있으면 filters.avd 를 기록한 후보 파일을 --candidates-out 에 씀")
+    vj.add_argument("--candidates-out")
+
     # M7 후보 우선순위 (규칙 점수 + LLM 질문 분해)
     rk = sub.add_parser("rank-candidates", help="M7 후보 우선순위: 도달성 점수 + LLM(claude CLI) 질문 분해 -> ranked_candidates.json")
     rk.add_argument("--candidates", help="후보 파일 (기본: <output-root>/candidates.json)")
@@ -114,6 +147,8 @@ def build_parser() -> argparse.ArgumentParser:
     rk.add_argument("--output-root", help="산출물 루트 (기본: config.output_root)")
     rk.add_argument("--out", help="출력 (기본: <output-root>/ranked_candidates.json)")
     rk.add_argument("--limit", type=int, default=0, help="앞에서 N건만 (시험용)")
+    rk.add_argument("--prompt-version", choices=("v1", "v2"), default="v2",
+                    help="M7 프롬프트 (v2 기본: 클래스 선언·Binder 진입점·경로별 검사·진입점 코드 추가, v1: 이전 결과 재현)")
     rk.add_argument("--send-to-llm", action="store_true",
                     help="후보 위치·코드를 외부 LLM(claude-cli)로 보내는 데 동의. 없으면 규칙 점수만 (manual 은 로컬 파일만 씀)")
     rk.add_argument("--include-private", action="store_true",
@@ -141,6 +176,11 @@ def build_parser() -> argparse.ArgumentParser:
     web = sub.add_parser("web", help="M10 웹 대시보드 (HTML/CSS + JSON API) 실행")
     web.add_argument("--port", type=int, default=8600)
     web.add_argument("--host", default="127.0.0.1")
+
+    # 데스크톱 앱 "내 코드 검사" (웹 대시보드 + 사용자 폴더 스캔)
+    app = sub.add_parser("app", help="M10 앱: 내 frameworks/base 폴더를 검증된 규칙으로 스캔 (로컬 전용)")
+    app.add_argument("--port", type=int, default=0, help="0 이면 빈 포트")
+    app.add_argument("--no-browser", action="store_true")
 
     return parser
 
@@ -175,6 +215,10 @@ def main(argv: list[str] | None = None) -> int:
         from .web.server import serve
         serve(args.host, args.port)
         return 0
+
+    if args.command == "app":
+        from .app.main import run_app
+        return run_app(args.port, open_browser=not args.no_browser)
 
     if args.command == "dashboard":
         import subprocess
@@ -235,6 +279,63 @@ def main(argv: list[str] | None = None) -> int:
             f"after_other={result.after.other_hits}"
         )
         return 0 if result.status in {"PASS", "WARN"} else 1
+
+    if args.command == "verify-avd":
+        import json as _json
+        from pathlib import Path
+        if args.avd_cmd == "run":
+            from .verify.runner import run as _avd_run
+            return _avd_run(Path(args.candidates), Path(args.aosp_root), Path(args.work),
+                            Path(args.out) if args.out else None, api=args.api, image_kind=args.image_kind,
+                            service_overrides=dict(x.split("=", 1) for x in args.service))
+        if args.avd_cmd == "plan":
+            from .verify.bundle import write_bundle
+            from .verify.plan import build_plan
+            doc = _json.loads(Path(args.candidates).read_text(encoding="utf-8"))
+            cands = doc["candidates"] if isinstance(doc, dict) else doc
+            if args.only:
+                cands = [c for c in cands if c.get("id") in set(args.only)]
+            overrides = dict(x.split("=", 1) for x in args.service)
+            probes, skipped = build_plan(cands, Path(args.aosp_root), overrides)
+            out = write_bundle(Path(args.out), probes, skipped,
+                               {"candidates": str(args.candidates), "aosp_root": str(args.aosp_root)},
+                               api=args.api, image_kind=args.image_kind)
+            print(f"[verify-avd] probes {len(probes)}, skipped {len(skipped)} -> {out} (run.bat 을 PC 에서 실행)")
+            for p in probes:
+                if p.warnings:
+                    print(f"  {p.id} 경고: " + " / ".join(p.warnings))
+            return 0
+        from .verify.judge import judge as _judge, merge_into_candidates, read_logcat
+        plan = _json.loads(Path(args.plan).read_text(encoding="utf-8"))
+        verdicts, meta = _judge(plan, read_logcat(Path(args.logcat)))
+        Path(args.out).write_text(_json.dumps({"meta": meta, "verdicts": [v.to_dict() for v in verdicts]},
+                                              ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        from collections import Counter
+        print(f"[verify-avd] {dict(Counter(v.verdict for v in verdicts))} -> {args.out}")
+        if args.candidates:
+            doc = _json.loads(Path(args.candidates).read_text(encoding="utf-8"))
+            cands = doc["candidates"] if isinstance(doc, dict) else doc
+            n = merge_into_candidates(cands, verdicts)
+            dst = Path(args.candidates_out or args.candidates)
+            dst.write_text(_json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            print(f"[verify-avd] filters.avd {n}건 기록 -> {dst}")
+        return 0
+
+    if args.command == "filter-candidates":
+        import json as _json
+        from pathlib import Path
+        from .filter import apply as _apply_filter
+        doc = _json.loads(Path(args.candidates).read_text(encoding="utf-8"))
+        cands = doc["candidates"] if isinstance(doc, dict) else doc
+        kept, stats = _apply_filter(cands, Path(args.aosp_root), drop=args.drop)
+        if isinstance(doc, dict):
+            doc["candidates"] = kept
+            doc.setdefault("meta", {})["logic_filter"] = dict(stats, drop=args.drop)
+        else:
+            doc = kept
+        Path(args.out).write_text(_json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"[filter] {stats} -> {args.out}")
+        return 0
 
     if args.command == "reach":
         import json as _json
@@ -310,7 +411,7 @@ def main(argv: list[str] | None = None) -> int:
         reach = {r["id"]: r for r in reach_doc["rows"]} if reach_doc and "rows" in reach_doc else {}
         ranked = prioritize.rank(cands, root=aosp_root, client=client, patterns_dir=Path(args.patterns),
                                  reach_rows=reach, log=print, skip_llm_ids=private,
-                                 follow_name=args.allow_revision_mismatch)
+                                 follow_name=args.allow_revision_mismatch, prompt_version=args.prompt_version)
         ranked["revision_check"] = rc
         ranked["private_skipped"] = sorted(private & {c["id"] for c in cands})
         ranked["provider"] = llm_cfg.provider or "none"
