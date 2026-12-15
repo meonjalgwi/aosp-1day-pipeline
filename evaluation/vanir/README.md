@@ -59,6 +59,7 @@
        package_scanner Android platform/frameworks/base $REPO/output/vanir/ctrl_after
   ```
 - `result.json` 은 `scripts/eval_vanir.py` 로 `output/vanir/` 에서 만든다.
+- 원본 파일의 SHA-256 은 [`manifest.sha256`](manifest.sha256) (`output/vanir/` 기준)
 
 ## 결과
 
@@ -97,7 +98,7 @@
 | **합계** | | **35** | **31** | **0** |
 
 - 우리 도구 숫자 출처: `examples/output/<CVE>/candidates.json` `rule.files_in_scope`·`rule.candidates`, `evaluation/baseline/result.json` `summary.scan_candidates`·`summary.after_reach`·`rules[].after_reach` ([evaluation/baseline](../baseline)).
-- 우리 후보 35건의 라벨 (`examples/output/report/report_public.json` `summary.labels`): 정탐(tp) 1 · 판단 보류(hold) 1 · 오탐(fp) 33. 라벨은 report_public.json 기준이며, #98 에뮬레이터 동적 확인 결과가 반영됐는지는 확인하지 않았습니다.
+- 우리 후보 35건의 라벨 (`examples/output/report/report_public.json` `summary.labels`): 판단 보류(hold) 1 · 오탐(fp) 34. #83 최종 판정(#102) 반영. 동적 확인 후보는 L4 ③ 근거가 없어 hold.
 - `evaluation/candidate-labeling` 의 53건은 대표 35건 + 확장 18건(#78 반영 전 스냅샷)이라 대표 5건 범위가 아니어서 이 비교에 쓰지 않았습니다.
 
 ## 해석

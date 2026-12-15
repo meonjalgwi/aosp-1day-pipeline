@@ -200,7 +200,7 @@ def our_tool() -> dict:
         "by_cve_source": "examples/output/<CVE>/candidates.json rule.{template_id,scan_paths,files_in_scope,candidates}; "
                          "evaluation/baseline/result.json rules[].after_reach",
         "labels": {"value": rep["labels"], "source": "examples/output/report/report_public.json summary.labels",
-                   "note": "라벨은 report_public.json 기준이며, #98 에뮬레이터 동적 확인 결과가 반영됐는지는 확인하지 않음"},
+                   "note": "라벨은 report_public.json 기준 (#83 최종 판정 반영, #102)"},
     }
 
 
