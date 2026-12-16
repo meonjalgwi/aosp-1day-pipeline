@@ -36,11 +36,11 @@ def _raw_hold_counts() -> list[tuple[str, int]]:
 
 
 def test_cve_list_has_one_row_per_cve() -> None:
-    """기록은 18줄(inventory 15 + excluded 3)이지만 서로 다른 CVE 는 17개 → 17줄."""
+    """기록은 27줄(inventory 24 + excluded 3)이지만 서로 다른 CVE 는 26개 → 26줄 (12/17 ASB 2026-03 9건 추가)."""
     entries = data.load_cve_list()
-    assert len(entries) == 17
-    assert len({e.cve_id for e in entries}) == 17
-    assert sum(len(e.statuses) for e in entries) == 18
+    assert len(entries) == 26
+    assert len({e.cve_id for e in entries}) == 26
+    assert sum(len(e.statuses) for e in entries) == 27
     assert [e.cve_id for e in entries].count("CVE-2025-48549") == 1
 
 
