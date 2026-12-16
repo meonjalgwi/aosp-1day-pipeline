@@ -206,7 +206,7 @@ def _latest_section(compact: bool = False) -> None:
     checks = ui.latest_checks()
     target = ui.scan_target()
     name = target.name if target else "최신 Android"
-    title = f"{name} 패치 반영 (대표 {len(checks)}건)"
+    title = f"{name} 패치 반영 ({len(checks)}건)"
     if compact:
         st.caption(title, help=data.LATEST_METHOD_HELP)
     else:

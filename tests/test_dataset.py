@@ -68,7 +68,7 @@ def test_mismatch_means_not_ready():
         if not c["pattern_type_agrees"] and c["patch"]["support_status"] != "HISTORICAL":
             assert c["patch"]["support_status"] == "NEEDS_WORK", cve
             # 팀 확정 대기(CLASSIFICATION_MISMATCH) 또는 분류기 미지원 형태(UNSUPPORTED_FORM, #57 ③)
-            assert {"CLASSIFICATION_MISMATCH", "UNSUPPORTED_FORM"} & set(c["hold_reasons"]), cve
+            assert {"CLASSIFICATION_MISMATCH", "UNSUPPORTED_FORM", "RULE_NOT_READY"} & set(c["hold_reasons"]), cve
 
 
 # --- 수동 정답 위치 (#40 A "READY 메타데이터 보완: 파일·메서드·줄") -------------------

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -902,7 +903,7 @@ def test_report_latest_table(tmp_repo: Path) -> None:
     _fake_latest(tmp_repo, "CVE-2023-40094", "미반영 의심")
     at = _run("views/report.py", "CVE-2023-40105")
     assert not at.exception, [e.value for e in at.exception]
-    assert f"**{_target_name()} 패치 반영 (대표 3건)**" in [m.value for m in at.markdown]
+    assert f"**{_target_name()} 패치 반영 (3건)**" in [m.value for m in at.markdown]
     df = next(d.value for d in at.dataframe if "판정" in d.value.columns)
     assert list(df["CVE"]) == ["CVE-2023-40094", "CVE-2023-40105", "CVE-2023-40111"]
     assert list(df["판정"]) == ["미반영 의심", "반영됨", "반영됨"]
@@ -1055,8 +1056,8 @@ def test_report_evaluation_real() -> None:
     assert inner == [f"{data.load_scan_target().name} 반영", "규칙 유효성", "유사 결함 탐지", "후보 정확성", "fp 사유",
                      "회고 검증", "도달성", "grep 비교", "라벨 일치도"]
     # Android 17 표는 첫 안쪽 탭 안에만 (평가 아래 예전 자리에는 굵은 제목이 없음)
-    assert not any(m.value.endswith("패치 반영 (대표 5건)**") for m in at.markdown)
-    assert any(c.value.endswith("패치 반영 (대표 5건)") for c in at.caption)
+    assert not any(m.value.endswith("건)**") and "패치 반영 (" in m.value for m in at.markdown)
+    assert any(re.search(r"패치 반영 \(\d+건\)$", c.value) for c in at.caption)
     frames = [d.value for d in at.dataframe]
     scan = next(f for f in frames if "파싱" in f.columns)
     assert list(scan["CVE"]) == [s["cve"] for s in ev["scan"]]

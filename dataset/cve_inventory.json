@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1",
   "status": "draft",
-  "updated_at": "2026-12-09",
+  "updated_at": "2026-12-17",
   "owner": "A 조서진 (seojinn0713)",
   "description": "1주차 A(#37) CVE 인벤토리, 2주차 A(#40)에서 상태·수동 정답 위치·보류 사유·공지 메타데이터 정리(#57 논의 결과 반영). patch 객체는 1주차 공통 형식과 같은 필드. 모든 커밋은 AOSP 미러에서 diff 를 직접 열어 확인.",
   "status_values": {
@@ -901,6 +901,473 @@
       "hold_reasons": [
         "NEEDS_FETCH"
       ]
+    },
+    {
+      "patch": {
+        "cve": "CVE-2026-0005",
+        "commit": "92b109b6041452f6e713dcce512fa8de18556360",
+        "parent_commit": "b98e69170ae0c54091e15193ffa6f5bff03df6e9",
+        "repository": "platform/frameworks/base",
+        "changed_files": [
+          "core/java/android/app/IActivityTaskManager.aidl",
+          "packages/SystemUI/src/com/android/systemui/keyguard/KeyguardViewMediator.java",
+          "services/core/java/com/android/server/policy/keyguard/KeyguardServiceDelegate.java",
+          "services/core/java/com/android/server/wm/ActivityTaskManagerService.java",
+          "services/core/java/com/android/server/wm/LockTaskController.java",
+          "services/tests/wmtests/src/com/android/server/wm/LockTaskControllerTest.java"
+        ],
+        "support_status": "NEEDS_WORK",
+        "exclude_reason": ""
+      },
+      "pattern_type": "OTHER",
+      "guard_type": null,
+      "language": "Java",
+      "bulletin": "2026-03",
+      "role": "asb_2026",
+      "commit_subject": "[RESTRICT AUTOMERGE] Stay in app pinned mode upon SystemUI crash",
+      "change_id": "Ia9f54b229b998e29da53436ed6ed64214903724c",
+      "changed_methods": [],
+      "sources": "sources/CVE-2026-0005/",
+      "notes": "[12/17 2026 추가] ASB 2026-03 Framework. 자동 파이프라인 결과: OTHER (분류기)",
+      "classifier_pattern_type": "OTHER",
+      "pattern_type_agrees": null,
+      "advisory": {
+        "bulletin": "2026-03-01",
+        "bulletin_url": "https://source.android.com/docs/security/bulletin/2026/2026-03-01",
+        "component": "Framework",
+        "type": "ID",
+        "severity": "High",
+        "affected_versions": [
+          "14",
+          "15",
+          "16"
+        ],
+        "checked_at": "2026-12-17",
+        "sources": [
+          "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
+        ],
+        "bug_id": "A-366405211"
+      },
+      "hold_reasons": [
+        "RULE_NOT_READY"
+      ]
+    },
+    {
+      "patch": {
+        "cve": "CVE-2026-0011",
+        "commit": "51368785bd09cd652ed9851727b16545cb92c4e5",
+        "parent_commit": "73ad07fe2736c8a34fc7f5788b849a558045d07b",
+        "repository": "platform/frameworks/base",
+        "changed_files": [
+          "services/core/java/com/android/server/pm/Settings.java",
+          "services/tests/mockingservicestests/src/com/android/server/pm/MockSystem.kt"
+        ],
+        "support_status": "NEEDS_WORK",
+        "exclude_reason": ""
+      },
+      "pattern_type": "PRECONDITION_ADDITION",
+      "guard_type": null,
+      "language": "Java",
+      "bulletin": "2026-03",
+      "role": "asb_2026",
+      "commit_subject": "[UidMigration] fix update uninstallation with sharedUserMaxSdkVersion",
+      "change_id": "I417cec27697a210416027e862a5e5d207d268b82",
+      "changed_methods": [],
+      "sources": "sources/CVE-2026-0011/",
+      "notes": "[12/17 2026 추가] ASB 2026-03 Framework. 자동 파이프라인 결과: 규칙 입력 부족 (api_guard 조건·대상 API 못 찾음)",
+      "classifier_pattern_type": "PRECONDITION_ADDITION",
+      "pattern_type_agrees": null,
+      "advisory": {
+        "bulletin": "2026-03-01",
+        "bulletin_url": "https://source.android.com/docs/security/bulletin/2026/2026-03-01",
+        "component": "Framework",
+        "type": "EoP",
+        "severity": "High",
+        "affected_versions": [
+          "14",
+          "15",
+          "16",
+          "16-qpr2"
+        ],
+        "checked_at": "2026-12-17",
+        "sources": [
+          "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
+        ]
+      },
+      "hold_reasons": [
+        "RULE_NOT_READY"
+      ]
+    },
+    {
+      "patch": {
+        "cve": "CVE-2026-0012",
+        "commit": "ef2a8e20316405ce6b704e800b1808c3aaf5ee43",
+        "parent_commit": "bc34b284c508cc5ffaa27b153acdeb896c3eb9ca",
+        "repository": "platform/frameworks/base",
+        "changed_files": [
+          "packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ExpandableNotificationRow.java"
+        ],
+        "support_status": "NEEDS_WORK",
+        "exclude_reason": ""
+      },
+      "pattern_type": "OTHER",
+      "guard_type": null,
+      "language": "Java",
+      "bulletin": "2026-03",
+      "role": "asb_2026",
+      "commit_subject": "[ENR] Only skip hide sensitive anim for showing public",
+      "change_id": "Ia417a27dcb7d26609df5629bae9bbba1785983a0",
+      "changed_methods": [],
+      "sources": "sources/CVE-2026-0012/",
+      "notes": "[12/17 2026 추가] ASB 2026-03 Framework. 자동 파이프라인 결과: OTHER (분류기)",
+      "classifier_pattern_type": "OTHER",
+      "pattern_type_agrees": null,
+      "advisory": {
+        "bulletin": "2026-03-01",
+        "bulletin_url": "https://source.android.com/docs/security/bulletin/2026/2026-03-01",
+        "component": "Framework",
+        "type": "ID",
+        "severity": "High",
+        "affected_versions": [
+          "14",
+          "15",
+          "16"
+        ],
+        "checked_at": "2026-12-17",
+        "sources": [
+          "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
+        ],
+        "bug_id": "A-414782247"
+      },
+      "hold_reasons": [
+        "RULE_NOT_READY"
+      ]
+    },
+    {
+      "patch": {
+        "cve": "CVE-2026-0014",
+        "commit": "b51a58ecec96558e1c6b1d47728f45a8795dc7ab",
+        "parent_commit": "ef2a8e20316405ce6b704e800b1808c3aaf5ee43",
+        "repository": "platform/frameworks/base",
+        "changed_files": [
+          "services/core/java/com/android/server/appop/AppOpsService.java"
+        ],
+        "support_status": "READY",
+        "exclude_reason": ""
+      },
+      "pattern_type": "PRECONDITION_ADDITION",
+      "guard_type": null,
+      "language": "Java",
+      "bulletin": "2026-03",
+      "role": "asb_2026",
+      "commit_subject": "Ensure sandboxed UIDs are treated as untrusted in Appops",
+      "change_id": "I0c4ac8eaa8966027ad01375dde58b05febec3ffb",
+      "changed_methods": [
+        "AppOpsService.isPackageNullOrSystem (modified)"
+      ],
+      "sources": "sources/CVE-2026-0014/",
+      "notes": "[12/17 2026 추가] ASB 2026-03 Framework. 자동 파이프라인 결과: PASS / 수동 확인: Process.isSdkSandboxUid(uid) 이면 false 를 돌려주는 조건 추가 → PRECONDITION_ADDITION, 분류기와 일치",
+      "classifier_pattern_type": "PRECONDITION_ADDITION",
+      "pattern_type_agrees": true,
+      "advisory": {
+        "bulletin": "2026-03-01",
+        "bulletin_url": "https://source.android.com/docs/security/bulletin/2026/2026-03-01",
+        "component": "Framework",
+        "type": "DoS",
+        "severity": "High",
+        "affected_versions": [
+          "14",
+          "15",
+          "16",
+          "16-qpr2"
+        ],
+        "checked_at": "2026-12-17",
+        "sources": [
+          "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
+        ],
+        "bug_id": "A-443742082"
+      },
+      "manual_pattern_type": "PRECONDITION_ADDITION",
+      "manual_answer": {
+        "changed_methods": [
+          {
+            "file": "services/core/java/com/android/server/appop/AppOpsService.java",
+            "class": "AppOpsService",
+            "signature": "isPackageNullOrSystem(String,int)",
+            "status": "modified",
+            "role": "changed",
+            "pattern_type": "PRECONDITION_ADDITION",
+            "before": {
+              "start_line": 5042,
+              "end_line": 5051
+            },
+            "after": {
+              "start_line": 5042,
+              "end_line": 5054
+            },
+            "added_preconditions": [
+              {
+                "text": "Process.isSdkSandboxUid(uid)",
+                "exit": "return false",
+                "line": 5046
+              }
+            ],
+            "notes": "packageName null 검사 뒤에 SDK 샌드박스 uid 면 false 를 돌려주는 조건 추가. 이후 isSystemPackage(packageName) 호출이 대상 API"
+          }
+        ],
+        "detection_locations": {
+          "before_hits": [
+            {
+              "file": "services/core/java/com/android/server/appop/AppOpsService.java",
+              "method": "isPackageNullOrSystem(String,int)",
+              "api_line": 5050
+            }
+          ],
+          "after_must_not_hit": [
+            {
+              "file": "services/core/java/com/android/server/appop/AppOpsService.java",
+              "method": "isPackageNullOrSystem(String,int)",
+              "api_line": 5053
+            }
+          ]
+        },
+        "notes": "12/17 2026 추가분 수동 정답 (Claude Code 작성, 나연 확인 필요)"
+      }
+    },
+    {
+      "patch": {
+        "cve": "CVE-2026-0015",
+        "commit": "a4523e227733ae20eafe4ec3e85474a5b7ebf7c6",
+        "parent_commit": "b51a58ecec96558e1c6b1d47728f45a8795dc7ab",
+        "repository": "platform/frameworks/base",
+        "changed_files": [
+          "services/core/java/com/android/server/appop/AppOpsService.java",
+          "services/core/java/com/android/server/appop/AttributedOp.java"
+        ],
+        "support_status": "NEEDS_WORK",
+        "exclude_reason": ""
+      },
+      "pattern_type": "GUARD_ADDITION",
+      "guard_type": null,
+      "language": "Java",
+      "bulletin": "2026-03",
+      "role": "asb_2026",
+      "commit_subject": "Prohibit untrusted proxys from specifying proxied attribution tags",
+      "change_id": "I14ab1389384fd28009edd9cceceaacdb97fb96e5",
+      "changed_methods": [],
+      "sources": "sources/CVE-2026-0015/",
+      "notes": "[12/17 2026 추가] ASB 2026-03 Framework. 자동 파이프라인 결과: 차분 검증 FAIL (BEFORE_MISS)",
+      "classifier_pattern_type": "GUARD_ADDITION",
+      "pattern_type_agrees": null,
+      "advisory": {
+        "bulletin": "2026-03-01",
+        "bulletin_url": "https://source.android.com/docs/security/bulletin/2026/2026-03-01",
+        "component": "Framework",
+        "type": "DoS",
+        "severity": "High",
+        "affected_versions": [
+          "14",
+          "15",
+          "16",
+          "16-qpr2"
+        ],
+        "checked_at": "2026-12-17",
+        "sources": [
+          "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
+        ],
+        "bug_id": "A-445917646"
+      },
+      "hold_reasons": [
+        "RULE_NOT_READY"
+      ]
+    },
+    {
+      "patch": {
+        "cve": "CVE-2026-0020",
+        "commit": "e770e9f0234158f4631c7147b64a1d70e0843d0b",
+        "parent_commit": "a4523e227733ae20eafe4ec3e85474a5b7ebf7c6",
+        "repository": "platform/frameworks/base",
+        "changed_files": [
+          "core/java/com/android/internal/pm/pkg/component/ParsedPermissionUtils.java"
+        ],
+        "support_status": "NEEDS_WORK",
+        "exclude_reason": ""
+      },
+      "pattern_type": "OTHER",
+      "guard_type": null,
+      "language": "Java",
+      "bulletin": "2026-03",
+      "role": "asb_2026",
+      "commit_subject": "Trim permission, permission group names",
+      "change_id": "I673ad83d05c9825177967e4f0a960e8841610b71",
+      "changed_methods": [],
+      "sources": "sources/CVE-2026-0020/",
+      "notes": "[12/17 2026 추가] ASB 2026-03 Framework. 자동 파이프라인 결과: OTHER (분류기)",
+      "classifier_pattern_type": "OTHER",
+      "pattern_type_agrees": null,
+      "advisory": {
+        "bulletin": "2026-03-01",
+        "bulletin_url": "https://source.android.com/docs/security/bulletin/2026/2026-03-01",
+        "component": "Framework",
+        "type": "EoP",
+        "severity": "High",
+        "affected_versions": [
+          "14",
+          "15",
+          "16",
+          "16-qpr2"
+        ],
+        "checked_at": "2026-12-17",
+        "sources": [
+          "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
+        ],
+        "bug_id": "A-453649815"
+      },
+      "hold_reasons": [
+        "RULE_NOT_READY"
+      ]
+    },
+    {
+      "patch": {
+        "cve": "CVE-2026-0023",
+        "commit": "09055276288a68cf35b0f84ba32e28822f74ecf9",
+        "parent_commit": "c148b4fae6347652231d1c4a633f5cc9a8f057f8",
+        "repository": "platform/frameworks/base",
+        "changed_files": [
+          "services/core/java/com/android/server/pm/PackageInstallerService.java"
+        ],
+        "support_status": "NEEDS_WORK",
+        "exclude_reason": ""
+      },
+      "pattern_type": "OTHER",
+      "guard_type": null,
+      "language": "Java",
+      "bulletin": "2026-03",
+      "role": "asb_2026",
+      "commit_subject": "Explicitly unset INSTALL_FROM_MANAGED_USER_OR_PROFILE flag",
+      "change_id": "I21bbbf628e97244d469eb23ce0558dbf560b7618",
+      "changed_methods": [],
+      "sources": "sources/CVE-2026-0023/",
+      "notes": "[12/17 2026 추가] ASB 2026-03 Framework. 자동 파이프라인 결과: OTHER (분류기)",
+      "classifier_pattern_type": "OTHER",
+      "pattern_type_agrees": null,
+      "advisory": {
+        "bulletin": "2026-03-01",
+        "bulletin_url": "https://source.android.com/docs/security/bulletin/2026/2026-03-01",
+        "component": "Framework",
+        "type": "EoP",
+        "severity": "High",
+        "affected_versions": [
+          "14",
+          "15",
+          "16",
+          "16-qpr2"
+        ],
+        "checked_at": "2026-12-17",
+        "sources": [
+          "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
+        ],
+        "bug_id": "A-459461121"
+      },
+      "hold_reasons": [
+        "RULE_NOT_READY"
+      ]
+    },
+    {
+      "patch": {
+        "cve": "CVE-2026-0025",
+        "commit": "014dea279c49d532bc4fbbdebbc024133967b6a8",
+        "parent_commit": "1e6af3296d50e3786f33afbbdcc80aa115a18172",
+        "repository": "platform/frameworks/base",
+        "changed_files": [
+          "core/java/android/app/Notification.java",
+          "services/tests/uiservicestests/src/com/android/server/notification/NotificationManagerServiceTest.java"
+        ],
+        "support_status": "NEEDS_WORK",
+        "exclude_reason": ""
+      },
+      "pattern_type": "GUARD_ADDITION",
+      "guard_type": null,
+      "language": "Java",
+      "bulletin": "2026-03",
+      "role": "asb_2026",
+      "commit_subject": "Be more strict about content types for message array",
+      "change_id": "I3022e010de95f14dcd0d09d123684ee265101e0a",
+      "changed_methods": [],
+      "sources": "sources/CVE-2026-0025/",
+      "notes": "[12/17 2026 추가] ASB 2026-03 Framework. 자동 파이프라인 결과: 규칙 입력 부족 (perm_guard Guard·Sink 못 찾음)",
+      "classifier_pattern_type": "GUARD_ADDITION",
+      "pattern_type_agrees": null,
+      "advisory": {
+        "bulletin": "2026-03-01",
+        "bulletin_url": "https://source.android.com/docs/security/bulletin/2026/2026-03-01",
+        "component": "Framework",
+        "type": "ID",
+        "severity": "High",
+        "affected_versions": [
+          "14",
+          "15",
+          "16",
+          "16-qpr2"
+        ],
+        "checked_at": "2026-12-17",
+        "sources": [
+          "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
+        ],
+        "bug_id": "A-433746973"
+      },
+      "hold_reasons": [
+        "RULE_NOT_READY"
+      ]
+    },
+    {
+      "patch": {
+        "cve": "CVE-2026-0034",
+        "commit": "e363f82104566378b4b9936d6caf27c3ee631d80",
+        "parent_commit": "d17f6214cd67705baf1f15089adcba382df1abda",
+        "repository": "platform/frameworks/base",
+        "changed_files": [
+          "services/core/java/com/android/server/notification/ManagedServices.java",
+          "services/core/java/com/android/server/notification/NotificationManagerService.java",
+          "services/tests/uiservicestests/src/com/android/server/notification/ManagedServicesTest.java",
+          "services/tests/uiservicestests/src/com/android/server/notification/NotificationManagerServiceTest.java"
+        ],
+        "support_status": "NEEDS_WORK",
+        "exclude_reason": ""
+      },
+      "pattern_type": "PRECONDITION_ADDITION",
+      "guard_type": null,
+      "language": "Java",
+      "bulletin": "2026-03",
+      "role": "asb_2026",
+      "commit_subject": "Limit the number of services (NLSes, etc) that can be approved per user",
+      "change_id": "Iddd8044997c41f97369b768f4da5e49efc43ad06",
+      "changed_methods": [],
+      "sources": "sources/CVE-2026-0034/",
+      "notes": "[12/17 2026 추가] ASB 2026-03 Framework. 자동 파이프라인 결과: 규칙 입력 부족 (api_guard 조건·대상 API 못 찾음)",
+      "classifier_pattern_type": "PRECONDITION_ADDITION",
+      "pattern_type_agrees": null,
+      "advisory": {
+        "bulletin": "2026-03-01",
+        "bulletin_url": "https://source.android.com/docs/security/bulletin/2026/2026-03-01",
+        "component": "Framework",
+        "type": "EoP",
+        "severity": "High",
+        "affected_versions": [
+          "14",
+          "15",
+          "16",
+          "16-qpr2"
+        ],
+        "checked_at": "2026-12-17",
+        "sources": [
+          "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
+        ],
+        "bug_id": "A-428701593"
+      },
+      "hold_reasons": [
+        "RULE_NOT_READY"
+      ]
     }
   ],
   "notion_source": "김현아의 Notion / 먼잘귀 / 후보 CVE 조사 템플릿 (10건)",
@@ -934,6 +1401,7 @@
     "EXTRA_COMMIT_UNCHECKED": "관련 추가 커밋을 아직 확인하지 않음",
     "OUT_OF_RANGE": "분석 범위(ASB 2023~2025) 밖 - HISTORICAL 참고용",
     "NEEDS_FETCH": "분류는 확정됐지만 sources/ 에 전·후 소스가 없음 (status_rule ②). 템플릿이 없는 OTHER 건이라 소스를 받을지·READY 로 볼지는 예외 처리 논의 때 정함 (#57)",
-    "UNSUPPORTED_FORM": "수동 분류는 확정됐지만 분류기가 아직 지원하지 않는 패치 형태 (#57 ③ 합의). 수동 분류는 그대로 두고 unsupported_form 에 형태, tracking_issue 에 확장 이슈를 적음. 확장 이슈 반영 후 재분류"
+    "UNSUPPORTED_FORM": "수동 분류는 확정됐지만 분류기가 아직 지원하지 않는 패치 형태 (#57 ③ 합의). 수동 분류는 그대로 두고 unsupported_form 에 형태, tracking_issue 에 확장 이슈를 적음. 확장 이슈 반영 후 재분류",
+    "RULE_NOT_READY": "2026 추가분: 자동 규칙 생성·차분 검증을 통과하지 못함 (분류기 OTHER·규칙 입력 부족·FAIL). 사유는 notes 에 기록, 수동 분류 전"
   }
 }

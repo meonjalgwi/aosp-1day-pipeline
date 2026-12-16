@@ -294,6 +294,62 @@
       "labeler": "A",
       "verified": "android17-qpr2-release@008444ab 실제 파일",
       "legacy_id": "CVE-2024-0037:services/autofill/java/com/android/server/autofill/ui/RemoteInlineSuggestionUi.java:150"
+    },
+    "CVE-2026-0014:8ff0ae488d4d": {
+      "label": "fp",
+      "fp_reason": "GUARD_NOT_IN_DICT",
+      "note": "[android17 확인] 같은 메서드에 getPackageUid(packageName)!=uid 이면 false 를 돌려주는 검사가 있어 SDK 샌드박스 uid 를 막음. 원래 패치(isSdkSandboxUid)와 다른 모양으로 이미 고쳐진 것으로 판단",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
+    },
+    "CVE-2026-0014:49ebda3ea04b": {
+      "label": "fp",
+      "fp_reason": "SOURCE_NOT_APP",
+      "note": "[android17 확인] DefaultPermissionGrantPolicy 의 기본 권한 부여 흐름. 패키지 이름은 시스템 설정·기본 핸들러에서 오며 앱이 고르지 않음",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
+    },
+    "CVE-2026-0014:587d7eb341c2": {
+      "label": "fp",
+      "fp_reason": "SOURCE_NOT_APP",
+      "note": "[android17 확인] DefaultPermissionGrantPolicy 의 기본 권한 부여 흐름. 패키지 이름은 시스템 설정·기본 핸들러에서 오며 앱이 고르지 않음",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
+    },
+    "CVE-2026-0014:54e024acad6b": {
+      "label": "fp",
+      "fp_reason": "SOURCE_NOT_APP",
+      "note": "[android17 확인] DefaultPermissionGrantPolicy 의 기본 권한 부여 흐름. 패키지 이름은 시스템 설정·기본 핸들러에서 오며 앱이 고르지 않음",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
+    },
+    "CVE-2026-0014:2754b51129de": {
+      "label": "fp",
+      "fp_reason": "SOURCE_NOT_APP",
+      "note": "[android17 확인] DefaultPermissionGrantPolicy 의 기본 권한 부여 흐름. 패키지 이름은 시스템 설정·기본 핸들러에서 오며 앱이 고르지 않음",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
+    },
+    "CVE-2026-0014:e97ba8c5a994": {
+      "label": "fp",
+      "fp_reason": "SOURCE_NOT_APP",
+      "note": "[android17 확인] DefaultPermissionGrantPolicy 의 기본 권한 부여 흐름. 패키지 이름은 시스템 설정·기본 핸들러에서 오며 앱이 고르지 않음",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
+    },
+    "CVE-2026-0014:71d8b5fad229": {
+      "label": "fp",
+      "fp_reason": "SOURCE_NOT_APP",
+      "note": "[android17 확인] DefaultPermissionGrantPolicy 의 기본 권한 부여 흐름. 패키지 이름은 시스템 설정·기본 핸들러에서 오며 앱이 고르지 않음",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
+    },
+    "CVE-2026-0014:2883bff3408c": {
+      "label": "fp",
+      "fp_reason": "SOURCE_NOT_APP",
+      "note": "[android17 확인] 패키지 이름이 시스템 리소스 config_powerSaveModeChangedListenerPackage 에서 옴",
+      "labeler": "A",
+      "verified": "android17-qpr2-release@008444ab 실제 파일"
     }
   },
   "note_tool_limit": "dump_candidate_context.py 의 [Stub] 표시는 감싸는 클래스가 *.Stub 인지만 본다. 메서드가 AIDL 에 있는지는 aidl 파일로 따로 확인했다",
