@@ -121,8 +121,10 @@ def _latest(cve_id: str) -> dict:
     verdict = str(check.get("verdict", "") or "")
     rev = str(check.get("aosp_revision", "") or "")[:8]
     if verdict == data.LATEST_SUSPECT:   # L5: 위치·줄·원문 없이
+        n_fp = data.suspect_all_fp(cve_id)
         return {"state": "suspect", "name": target.name if target else None, "revision": rev, "verdict": verdict,
-                "help": data.LATEST_METHOD_HELP}
+                "all_fp": n_fp,
+                "help": data.LATEST_METHOD_HELP + ("\n\n" + data.SUSPECT_FP_HELP if n_fp else "")}
     found = data._found_checks(check)
     return {
         "state": "checked",

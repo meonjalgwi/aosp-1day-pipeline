@@ -72,6 +72,13 @@ def test_overview_matches_streamlit_numbers() -> None:
     assert o["latest"]["state"] == "checked" and o["latest"]["evidence"]
 
 
+def test_overview_suspect_all_fp_real() -> None:
+    """CVE-2026-0014: 원래 패치 모양은 없지만(미반영 의심) 후보 8건 모두 fp → all_fp 로 L5 문구를 바꾼다."""
+    o = api.overview("CVE-2026-0014")
+    assert o["latest"]["state"] == "suspect" and o["latest"]["all_fp"] == 8
+    assert data.SUSPECT_FP_HELP in o["latest"]["help"] and "evidence" not in o["latest"]
+
+
 def test_rules_raw_json_has_no_absolute_paths() -> None:
     for cve in _cves():
         r = api.rules(cve)
