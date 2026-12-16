@@ -921,6 +921,22 @@ def checked_in_text(check: dict) -> str:
     return ", ".join(CHECKED_IN_TEXT.get(k, k) for k in kinds) or "–"
 
 
+SUSPECT_FP_HELP = (
+    "자동 점검은 원래 패치가 추가한 코드 모양만 찾습니다. 그 모양은 없지만, "
+    "이 CVE 규칙의 후보를 모두 사람이 확인해 fp 로 판정했습니다 (다른 검사가 이미 막음). "
+    "그래서 L5 확인 대상이 아닙니다."
+)
+
+
+def suspect_all_fp(cve_id: str) -> int:
+    """미반영 의심인 CVE 의 후보가 1건 이상이고 모두 fp 면 그 수, 아니면 0 (그때만 L5 문구를 바꾼다)."""
+    if not cve_id:
+        return 0
+    counts = label_counts(load_candidates(cve_id), load_labels()) or {}
+    n = sum(counts.values())
+    return n if n and counts.get("fp", 0) == n else 0
+
+
 def latest_summary(check: dict | None, target: ScanTarget | None) -> tuple[str, str]:
     """개요 한 줄과 ⓘ. (문구, 도움말 markdown)."""
     name = target.name if target else "최신 Android"
@@ -931,6 +947,10 @@ def latest_summary(check: dict | None, target: ScanTarget | None) -> tuple[str, 
     head = f"{name} ({rev}): "
     verdict = str(check.get("verdict", "") or "–")
     if verdict == LATEST_SUSPECT:   # L5: 위치·줄·원문 없이
+        n_fp = suspect_all_fp(str(check.get("cve_id", "") or ""))
+        if n_fp:
+            return head + f"원래 패치 코드 없음 · 후보 {n_fp}건 모두 fp (다른 검사로 막힘)", \
+                LATEST_METHOD_HELP + "\n\n" + SUSPECT_FP_HELP
         return head + "미반영 의심 (L5, 팀 확인 중)", LATEST_METHOD_HELP
     found = _found_checks(check)
     text = head + verdict

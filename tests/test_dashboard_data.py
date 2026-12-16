@@ -871,6 +871,23 @@ def test_latest_summary_suspect_has_no_location() -> None:
     assert data.checked_in_text(leaky) == "–"
 
 
+def test_latest_summary_suspect_all_fp(monkeypatch: pytest.MonkeyPatch) -> None:
+    """미반영 의심이어도 후보를 모두 fp 로 확인했으면 L5 문구 대신 '모두 fp' 로 보인다. 하나라도 fp 가 아니면 그대로."""
+    leaky = _latest("반영됨")
+    leaky.update(verdict="미반영 의심", cve_id="CVE-0000-0001")
+    monkeypatch.setattr(data, "load_candidates", lambda cve, *a, **k: [{}, {}, {}])
+    monkeypatch.setattr(data, "load_labels", lambda *a, **k: None)
+    monkeypatch.setattr(data, "candidate_label", lambda c, doc: "fp")
+    text, help_text = data.latest_summary(leaky, TARGET)
+    assert text == "Android 99 (abcdef01): 원래 패치 코드 없음 · 후보 3건 모두 fp (다른 검사로 막힘)"
+    assert data.SUSPECT_FP_HELP in help_text and "Svc" not in text + help_text
+    labels = iter(["fp", "hold", "fp"])
+    monkeypatch.setattr(data, "candidate_label", lambda c, doc: next(labels))
+    assert data.latest_summary(leaky, TARGET)[0] == "Android 99 (abcdef01): 미반영 의심 (L5, 팀 확인 중)"
+    monkeypatch.setattr(data, "load_candidates", lambda cve, *a, **k: [])
+    assert data.suspect_all_fp("CVE-0000-0001") == 0
+
+
 def test_latest_summary_no_file() -> None:
     text, help_text = data.latest_summary(None, TARGET)
     assert text == "Android 99 (abcdef01): 확인 안 함 (대표 결과 5건만)" and help_text == ""

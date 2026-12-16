@@ -69,7 +69,7 @@ const T = {
     patchInfo: "Patch info", diff: "diff", component: "Component", type: "Type", checkClass: "Check class", affected: "Affected versions",
     vulnType: "Vulnerability type", severity: "Severity", vulnMethods: "Vulnerable methods", noAdvisory: "No advisory",
     patchedIn: (n) => `Patched in ${n}`, evidence: "Evidence", delegated: "found in a delegated method",
-    notChecked: (n, r) => `${n} (${r}): not checked (representative 5 only)`, suspect: (n) => `${n}: possibly unpatched (L5, team checking)`,
+    notChecked: (n, r) => `${n} (${r}): not checked (representative 5 only)`, suspect: (n) => `${n}: possibly unpatched (L5, team checking)`, suspectFp: (n, k) => `${n}: original patch code not found · all ${k} candidates fp (blocked by another check)`,
     excluded: "Excluded", exclReason: "Exclusion reason", scope: "Scope",
     originalPatch: (d, v) => `Original patch (${d}, affects ${v})`, commit: "Commit", parent: "Parent", changedFiles: "Changed files",
     noDiff: (c) => `diff is available only for CVEs with sources/${c}/patch.diff`,
@@ -126,7 +126,7 @@ const T = {
     patchInfo: "패치 정보", diff: "diff", component: "컴포넌트", type: "유형", checkClass: "검사 분류", affected: "영향 버전",
     vulnType: "취약점 종류", severity: "심각도", vulnMethods: "취약 메서드", noAdvisory: "advisory 없음",
     patchedIn: (n) => `${n} 반영됨`, evidence: "근거", delegated: "위임된 메서드에서 확인",
-    notChecked: (n, r) => `${n} (${r}): 확인 안 함 (대표 결과 5건만)`, suspect: (n) => `${n}: 미반영 의심 (L5, 팀 확인 중)`,
+    notChecked: (n, r) => `${n} (${r}): 확인 안 함 (대표 결과 5건만)`, suspect: (n) => `${n}: 미반영 의심 (L5, 팀 확인 중)`, suspectFp: (n, k) => `${n}: 원래 패치 코드 없음 · 후보 ${k}건 모두 fp (다른 검사로 막힘)`,
     excluded: "제외", exclReason: "제외 사유", scope: "범위",
     originalPatch: (d, v) => `원래 패치 (${d}, 영향 버전 ${v})`, commit: "커밋", parent: "부모 커밋", changedFiles: "바뀐 파일",
     noDiff: (c) => `diff 는 sources/${c}/patch.diff 가 있는 CVE 만 제공`,
@@ -429,7 +429,7 @@ async function pageOverview() {
     const p = d.processing, l = d.latest, info = d.info;
     let latest;
     if (l.state === "not_checked") latest = `<span class="caption">${esc(t("notChecked", l.name || "Android", l.revision || "–"))}</span>`;
-    else if (l.state === "suspect") latest = `${st("WARN", t("suspect", `${l.name} (${l.revision})`))}${tip(l.help)}`;
+    else if (l.state === "suspect") latest = l.all_fp ? `${st("READY", t("suspectFp", `${l.name} (${l.revision})`, l.all_fp))}${tip(l.help)}` : `${st("WARN", t("suspect", `${l.name} (${l.revision})`))}${tip(l.help)}`;
     else latest = `${st(l.verdict === "반영됨" ? "READY" : "WARN", l.verdict === "반영됨" ? t("patchedIn", l.name) : `${l.name}: ${L(l.verdict)}`)}
       ${l.evidence && l.evidence.length ? `<span class="caption">${esc(t("evidence"))} ${esc(l.evidence.join(", "))}${l.delegate ? ` · ${esc(t("delegated"))}` : ""}</span>` : ""}${tip(l.help)}`;
     const status = p.short ? `${st(p.representative ? "READY" : (d.cve.statuses.find((s) => s !== "EXCLUDED") || d.cve.statuses[0]), procText(p.short))}${tip(procText(p.help))}` : "";
