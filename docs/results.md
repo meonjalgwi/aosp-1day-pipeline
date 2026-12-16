@@ -76,6 +76,7 @@ flowchart TB
 | grep 대비 | 같은 Sink 이름 검색과 비교 | 검토 위치 735 → 31 (95.8% 감소) | [evaluation/baseline](../evaluation/baseline) |
 | 도달성 필터 | 라벨 대비 제거 결과 | fp 33건 중 4건 제거, tp·hold 유지 | [evaluation/reach](../evaluation/reach) |
 | 회고 검증 | 2023-12 시점 규칙으로 2024 패치 위치를 미리 잡는가 (LLM 끔) | 메서드 일치 0건 → 같은 유형이라도 API 가 다르면 못 잡음 | [evaluation/retro](../evaluation/retro) |
+| Vanir 비교 | 대표 CVE 5건 OSV 시그니처를 같은 Android 17 트리에 실행 (대조군 포함) | 대조군 4/5 동작 확인. 원래 위치는 패치 전 코드 없음(우리 판정과 모순 없음). 같은 범위에서 다른 위치 매칭 0건 vs 우리 후보 35건 (tp 0 · hold 1) | [evaluation/vanir](../evaluation/vanir) |
 | 독립 라벨 | 35건을 서로 보지 않고 두 번 라벨 | 3분류 κ 0.157, 이진 κ 0.356, PABAK 0.829 (#83) | - |
 
 **정직하게 본 결론**

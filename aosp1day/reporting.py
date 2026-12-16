@@ -100,7 +100,9 @@ def build(candidates_doc: dict, *, labels_doc: dict | None = None, reach_doc: di
             "reachability": r["status"], "call_path": r["call_path"], "present_guards": r["present_guards"],
             "unresolved": r["unresolved"], "entry_restrictions": r.get("entry_restrictions", []),
         }
-        item["masked"] = public and item["label"] != "fp"
+        # 비공개 기준은 대시보드 is_private(dashboard/data.py)와 같다: fp 라도 #79 마스킹 후보(id·masked·file)면 가림 (#102)
+        item["masked"] = public and (item["label"] != "fp" or ":masked-" in str(c["id"]) or bool(c.get("masked"))
+                                     or c.get("file") == MASK)
         if item["masked"]:
             for k in LOCATION_KEYS:
                 item[k] = [] if isinstance(item[k], list) else MASK

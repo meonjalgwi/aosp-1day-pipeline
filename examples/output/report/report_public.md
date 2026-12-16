@@ -2,9 +2,9 @@
 
 - 스캔 대상: `008444ab4b0b`
 - 후보: 35건, 도달성 필터 후 31건 (none·guarded 제외. 목록에는 모두 표시), 일반 앱 경로 후보(resolved·unknown) 31건
-- 판정: 오탐(fp) 33, 정탐(tp) 1, 판단 보류(hold) 1
+- 판정: 오탐(fp) 34, 판단 보류(hold) 1
 - 도달성: guarded 1, none 3, resolved 13, unknown 18
-- 오탐 이유: INTERNAL_ONLY 21, INTERPROCEDURAL_GUARD 5, NO_SECURITY_EFFECT 3, DUPLICATE 2, GUARD_NOT_IN_DICT 1, SOURCE_NOT_APP 1
+- 오탐 이유: INTERNAL_ONLY 21, INTERPROCEDURAL_GUARD 5, NO_SECURITY_EFFECT 4, DUPLICATE 2, GUARD_NOT_IN_DICT 1, SOURCE_NOT_APP 1
 - 공개용: 오탐으로 확인된 후보만 위치를 남기고, 나머지는 위치·코드를 지웠습니다 (책임 있는 공개, L5).
 
 ## 규칙
@@ -31,7 +31,7 @@
 
 ## 후보
 
-### 1. CVE-2023-40109 정탐(tp)
+### 1. CVE-2023-40109 판단 보류(hold)
 
 - ID: `CVE-2023-40109:masked-2`
 - 규칙: CVE-2023-40109-api_usage (api_usage)
@@ -40,7 +40,7 @@
 - 누락으로 본 검사: 안전 API: readParcelableArray(2)
 - 도달성: unknown (판단 못 함 (콜백·Handler·탐색 상한 등))
 
-### 2. CVE-2023-40094 판단 보류(hold)
+### 2. CVE-2023-40094 오탐(fp)
 
 - ID: `CVE-2023-40094:masked-1`
 - 규칙: CVE-2023-40094-perm_guard (perm_guard)
@@ -48,6 +48,7 @@
 - 탐지 API: `(비공개: L5)`
 - 누락으로 본 검사: PERMISSION
 - 도달성: resolved (Binder 진입점에서 필요한 검사 없이 도달 (진입점의 호출자 제한도 없음))
+- 오탐 이유: NO_SECURITY_EFFECT - (비공개: L5)
 
 ### 3. CVE-2023-40094 오탐(fp)
 

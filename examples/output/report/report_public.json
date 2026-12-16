@@ -9,14 +9,13 @@
     "revision_matches": true,
     "candidates": 35,
     "labels": {
-      "오탐(fp)": 33,
-      "판단 보류(hold)": 1,
-      "정탐(tp)": 1
+      "오탐(fp)": 34,
+      "판단 보류(hold)": 1
     },
     "fp_reasons": {
       "INTERPROCEDURAL_GUARD": 5,
       "INTERNAL_ONLY": 21,
-      "NO_SECURITY_EFFECT": 3,
+      "NO_SECURITY_EFFECT": 4,
       "GUARD_NOT_IN_DICT": 1,
       "DUPLICATE": 2,
       "SOURCE_NOT_APP": 1
@@ -881,8 +880,8 @@
       "snippet": "(비공개: L5)",
       "missing": "PERMISSION",
       "reason": "(비공개: L5)",
-      "label": "hold",
-      "fp_reason": null,
+      "label": "fp",
+      "fp_reason": "NO_SECURITY_EFFECT",
       "note": "(비공개: L5)",
       "reachability": "resolved",
       "call_path": [],
@@ -905,7 +904,7 @@
       "snippet": "(비공개: L5)",
       "missing": "안전 API: readParcelableArray(2)",
       "reason": "(비공개: L5)",
-      "label": "tp",
+      "label": "hold",
       "fp_reason": null,
       "note": "(비공개: L5)",
       "reachability": "unknown",
