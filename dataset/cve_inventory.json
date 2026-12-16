@@ -928,13 +928,13 @@
       "change_id": "Ia9f54b229b998e29da53436ed6ed64214903724c",
       "changed_methods": [],
       "sources": "sources/CVE-2026-0005/",
-      "notes": "[12/17 2026 추가] ASB 2026-03 Framework. 자동 파이프라인 결과: OTHER (분류기)",
+      "notes": "[12/17 2026 추가] ASB 2026-03 System (고친 파일은 frameworks/base). 자동 파이프라인 결과: OTHER (분류기)",
       "classifier_pattern_type": "OTHER",
       "pattern_type_agrees": null,
       "advisory": {
         "bulletin": "2026-03-01",
         "bulletin_url": "https://source.android.com/docs/security/bulletin/2026/2026-03-01",
-        "component": "Framework",
+        "component": "System",
         "type": "ID",
         "severity": "High",
         "affected_versions": [
@@ -992,7 +992,8 @@
         "checked_at": "2026-12-17",
         "sources": [
           "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
-        ]
+        ],
+        "bug_id": "A-454062218"
       },
       "hold_reasons": [
         "RULE_NOT_READY"
@@ -1037,7 +1038,7 @@
         "sources": [
           "https://source.android.com/docs/security/bulletin/2026/2026-03-01"
         ],
-        "bug_id": "A-414782247"
+        "bug_id": "A-392614656"
       },
       "hold_reasons": [
         "RULE_NOT_READY"
@@ -1131,7 +1132,7 @@
             }
           ]
         },
-        "notes": "12/17 2026 추가분 수동 정답 (Claude Code 작성, 나연 확인 필요)"
+        "notes": "12/17 2026 추가분 수동 정답 (줄 번호는 before/after 소스와 대조해 확인함)"
       }
     },
     {
